@@ -40,6 +40,16 @@ export const updateVariant = async (
 
       if (input.isActive === false && existingVariant.isActive) {
         if (product.status === "active") {
+          await Product.updateOne(
+            { _id: existingVariant.product },
+            {
+              $inc: {
+                variantMutationVersion: 1,
+              },
+            },
+            { session },
+          );
+
           const anotherActiveVariant = await Variant.exists({
             product: existingVariant.product,
             isActive: true,

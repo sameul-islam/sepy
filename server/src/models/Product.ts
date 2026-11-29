@@ -237,6 +237,14 @@ const productSchema = new mongoose.Schema(
       default: "draft",
       required: true,
     },
+
+    variantMutationVersion: {
+      type: Number,
+      required: true,
+      default: 0,
+      select: false,
+      min: 0,
+    },
   },
   {
     timestamps: true,
