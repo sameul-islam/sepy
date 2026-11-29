@@ -1,4 +1,3 @@
-
 import mongoose from "mongoose";
 
 import AppError from "../utils/AppError.js";
@@ -77,7 +76,7 @@ export const updateVariant = async (
         variantId,
         { $set: updates },
         {
-          new: true,
+          returnDocument: "after",
           runValidators: true,
           session,
         },
