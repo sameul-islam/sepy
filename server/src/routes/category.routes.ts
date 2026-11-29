@@ -6,6 +6,7 @@ import {
   updateCategoryImagesController,
   updateHomepageCategoriesController,
   getAdminCategoriesController,
+  updateCategoryController,
 } from "../controllers/category.controller.js";
 import requireAdmin from "../middleware/requireAdmin.js";
 import validate from "../middleware/validate.js";
@@ -15,6 +16,7 @@ import {
   homepageCategoryConfigSchema,
   adminCategoryListQuerySchema,
   createCategorySchema,
+  updateCategorySchema,
 } from "../schemas/category.schema.js";
 
 const router = Router();
@@ -51,6 +53,13 @@ router.post(
   requireAdmin,
   validate(createCategorySchema),
   createCategoryController,
+);
+
+router.patch(
+  "/admin/:id",
+  requireAdmin,
+  validate(updateCategorySchema),
+  updateCategoryController,
 );
 
 router.get("/", getCategories);

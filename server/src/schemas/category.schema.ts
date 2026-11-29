@@ -144,3 +144,40 @@ export const createCategorySchema = z
   .strict();
 
 export type CreateCategoryInput = z.infer<typeof createCategorySchema>["body"];
+
+export const updateCategorySchema = z
+  .object({
+    body: z
+      .object({
+        name: z.string().trim().min(1).max(100).optional(),
+
+        images: z
+          .object({
+            women: z.string().trim().url().max(2048).nullable().optional(),
+            men: z.string().trim().url().max(2048).nullable().optional(),
+            default: z.string().trim().url().max(2048).nullable().optional(),
+          })
+          .strict()
+          .refine((images) => Object.keys(images).length > 0, {
+            message: "At least one image field must be provided",
+          })
+          .optional(),
+
+        isActive: z.boolean().optional(),
+      })
+      .strict()
+      .refine((data) => Object.keys(data).length > 0, {
+        message: "At least one field must be provided for update",
+      }),
+
+    params: z
+      .object({
+        id: objectIdSchema,
+      })
+      .strict(),
+
+    query: z.object({}).strict(),
+  })
+  .strict();
+
+export type UpdateCategoryInput = z.infer<typeof updateCategorySchema>["body"];

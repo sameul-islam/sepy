@@ -6,6 +6,7 @@ import {
   updateCategoryImages,
   updateHomepageCategories,
   getAdminCategories,
+  updateCategory,
 } from "../services/category.service.js";
 import type {
   CategoryImagesUpdateInput,
@@ -13,6 +14,7 @@ import type {
   HomepageCategoryConfigInput,
   AdminCategoryListQuery,
   CreateCategoryInput,
+  UpdateCategoryInput,
 } from "../schemas/category.schema.js";
 import { sendSuccess } from "../utils/apiResponse.js";
 
@@ -124,6 +126,25 @@ export const createCategoryController = async (
     const category = await createCategory(body);
 
     sendSuccess(res, 201, "Category created successfully", category);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const updateCategoryController = async (
+  _req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const { body, params } = res.locals.validatedData as {
+      body: UpdateCategoryInput;
+      params: { id: string };
+    };
+
+    const category = await updateCategory(params.id, body);
+
+    sendSuccess(res, 200, "Category updated successfully", category);
   } catch (error) {
     next(error);
   }

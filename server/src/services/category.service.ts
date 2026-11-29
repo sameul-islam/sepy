@@ -1,3 +1,7 @@
+import mongoose from "mongoose";
+import Product from "../models/Product.js";
+import type { UpdateCategoryInput } from "../schemas/category.schema.js";
+
 import Category from "../models/Category.js";
 import HomepageCategoryConfig from "../models/HomepageCategoryConfig.js";
 import type {
@@ -306,4 +310,142 @@ export const createCategory = async (input: CreateCategoryInput) => {
   });
 
   return category;
+};
+
+export const updateCategory = async (
+  categoryId: string,
+  input: UpdateCategoryInput,
+) => {
+  const session = await mongoose.startSession();
+
+  try {
+    await session.withTransaction(async () => {
+      const existingCategory = await Category.findById(categoryId)
+        .session(session)
+        .lean();
+
+      if (!existingCategory) {
+        throw new AppError("Category not found", 404);
+      }
+
+      const updates: Record<string, unknown> = {};
+      const removals: Record<string, 1> = {};
+
+      let normalizedName: string | undefined;
+
+      // 1. Update name and generate a new slug.
+      if (input.name !== undefined) {
+        normalizedName = input.name.trim().replace(/\s+/g, " ");
+
+        const slug = generateCategorySlug(normalizedName);
+
+        if (!slug) {
+          throw new AppError("Category name cannot generate a valid slug", 400);
+        }
+
+        const escapedName = normalizedName.replace(
+          /[.*+?^${}()|[\]\\]/g,
+          "\\$&",
+        );
+
+        const duplicateCategory = await Category.findOne({
+          _id: { $ne: categoryId },
+          $or: [
+            {
+              name: {
+                $regex: `^${escapedName}$`,
+                $options: "i",
+              },
+            },
+            { slug },
+          ],
+        })
+          .select("_id")
+          .session(session)
+          .lean();
+
+        if (duplicateCategory) {
+          throw new AppError(
+            "Category with this name or slug already exists",
+            409,
+          );
+        }
+
+        updates.name = normalizedName;
+        updates.slug = slug;
+      }
+
+      // 2. Update only the provided image fields.
+      if (input.images !== undefined) {
+        for (const [key, value] of Object.entries(input.images)) {
+          const path = `images.${key}`;
+
+          if (value === null) {
+            removals[path] = 1;
+          } else if (value !== undefined) {
+            updates[path] = value;
+          }
+        }
+      }
+
+      // 3. Update active status only when provided.
+      if (input.isActive !== undefined) {
+        updates.isActive = input.isActive;
+      }
+
+      const update: Record<string, unknown> = {};
+
+      if (Object.keys(updates).length > 0) {
+        update.$set = updates;
+      }
+
+      if (Object.keys(removals).length > 0) {
+        update.$unset = removals;
+      }
+
+      // 4. Update the category inside the transaction.
+      const updatedCategory = await Category.findByIdAndUpdate(
+        categoryId,
+        update,
+        {
+          new: true,
+          runValidators: true,
+          session,
+        },
+      );
+
+      if (!updatedCategory) {
+        throw new AppError("Category not found", 404);
+      }
+
+      // 5. Synchronize product search metadata if the name changed.
+      if (normalizedName !== undefined) {
+        await Product.updateMany(
+          { category: categoryId },
+          {
+            $set: {
+              "search.categoryName": normalizedName.toLowerCase(),
+            },
+          },
+          {
+            runValidators: true,
+            session,
+          },
+        );
+      }
+    });
+
+    // 6. Return the updated category.
+    const category = await Category.findById(categoryId)
+      .select("_id name slug images isActive createdAt updatedAt")
+      .lean();
+
+    if (!category) {
+      throw new AppError("Category not found", 404);
+    }
+
+    return category;
+  } finally {
+    await session.endSession();
+  }
 };
