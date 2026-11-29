@@ -44,25 +44,11 @@ const variantSchema = new mongoose.Schema(
     compareAtPrice: {
       type: Number,
       min: 0,
-      validate: [
-        {
-          validator: (value: number | undefined) =>
-            value === undefined || (Number.isFinite(value) && value > 0),
-          message: "Compare-at price must be a finite positive number",
-        },
-        {
-          validator: function (
-            this: { price?: number },
-            value: number | undefined,
-          ) {
-            return (
-              value === undefined ||
-              (this.price !== undefined && value > this.price)
-            );
-          },
-          message: "Compare-at price must be greater than the selling price",
-        },
-      ],
+      validate: {
+        validator: (value: number | undefined) =>
+          value === undefined || (Number.isFinite(value) && value > 0),
+        message: "Compare-at price must be a finite positive number",
+      },
     },
 
     stock: {
@@ -91,16 +77,7 @@ const variantSchema = new mongoose.Schema(
 variantSchema.index({ sku: 1 }, { unique: true });
 variantSchema.index({ product: 1, isActive: 1 });
 
-variantSchema.index(
-  { product: 1, size: 1, color: 1 },
-  {
-    unique: true,
-    partialFilterExpression: {
-      size: { $type: "string" },
-      color: { $type: "string" },
-    },
-  },
-);
+variantSchema.index({ product: 1, size: 1, color: 1 }, { unique: true });
 
 export type VariantDocument = InferSchemaType<typeof variantSchema>;
 
