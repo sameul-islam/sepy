@@ -1,3 +1,5 @@
+import { createHmac, hkdfSync } from "node:crypto";
+
 import { NextRequest, NextResponse } from "next/server";
 
 export const runtime = "nodejs";
@@ -14,6 +16,31 @@ const cookieOptions = {
   sameSite: "strict" as const,
   path: "/",
 };
+
+function createRefreshOperationProof(token: string): string {
+  const masterSecret = process.env.ADMIN_REFRESH_ENCRYPTION_KEY;
+
+  if (!masterSecret || !/^[a-fA-F0-9]{64}$/.test(masterSecret)) {
+    throw new Error("Invalid refresh operation configuration");
+  }
+
+  const masterKey = Buffer.from(masterSecret, "hex");
+
+  const operationKey = Buffer.from(
+    hkdfSync(
+      "sha256",
+      masterKey,
+      Buffer.from("sepy-admin-auth-v1", "utf8"),
+      Buffer.from("sepy/admin/refresh-operation-hmac/v1", "utf8"),
+      32,
+    ),
+  );
+
+  return createHmac("sha256", operationKey)
+    .update("sepy-admin-refresh:v1:", "utf8")
+    .update(token, "utf8")
+    .digest("base64url");
+}
 
 function jsonResponse(body: Record<string, unknown>, status: number) {
   return NextResponse.json(body, {
@@ -78,8 +105,14 @@ export async function POST(request: NextRequest) {
   // 3. Read server-only configuration.
   const backendUrl = process.env.BACKEND_API_URL;
   const adminUrl = process.env.ADMIN_URL;
+  const refreshMasterSecret = process.env.ADMIN_REFRESH_ENCRYPTION_KEY;
 
-  if (!backendUrl || !adminUrl) {
+  if (
+    !backendUrl ||
+    !adminUrl ||
+    !refreshMasterSecret ||
+    !/^[a-fA-F0-9]{64}$/.test(refreshMasterSecret)
+  ) {
     return jsonResponse(
       { success: false, message: "Server configuration error" },
       500,
@@ -97,6 +130,7 @@ export async function POST(request: NextRequest) {
         headers: {
           Origin: new URL(adminUrl).origin,
           Cookie: `${REFRESH_COOKIE}=${refreshToken}`,
+          "X-SEPY-Refresh-Operation": createRefreshOperationProof(refreshToken),
         },
         cache: "no-store",
         signal: AbortSignal.timeout(10_000),
