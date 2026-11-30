@@ -3,13 +3,20 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
+import {
+  LuLayoutDashboard,
+  LuPackage,
+  LuPanelsTopLeft,
+  LuLayers2,
+  LuShoppingBag,
+} from "react-icons/lu";
 
 const navigation = [
-  { label: "Overview", href: "/", icon: "◫" },
-  { label: "Products", href: "/products", icon: "□" },
-  { label: "Categories", href: "/categories", icon: "◇" },
-  { label: "Variants", href: "/variants", icon: "▦" },
-  { label: "Orders", href: "/orders", icon: "↗" },
+  { label: "Overview", href: "/", icon: <LuLayoutDashboard /> },
+  { label: "Products", href: "/products", icon: <LuPackage /> },
+  { label: "Categories", href: "/categories", icon: <LuPanelsTopLeft /> },
+  { label: "Variants", href: "/variants", icon: <LuLayers2 /> },
+  { label: "Orders", href: "/orders", icon: <LuShoppingBag /> },
 ];
 
 type AdminShellProps = {
@@ -34,17 +41,15 @@ export default function AdminShell({ children }: AdminShellProps) {
         <aside className="hidden w-64 shrink-0 border-r border-[#e5e5e0] bg-white lg:flex lg:flex-col">
           <div className="flex h-18 items-center border-b border-[#e5e5e0] px-7">
             <Link href="/" className="flex items-baseline gap-2">
-              <span className="font-display text-3xl font-semibold tracking-[-0.04em]">
-                SEPY
-              </span>
-              <span className="text-[9px] font-bold uppercase tracking-[0.18em] text-[#85857e]">
+              <span className="text-2xl font-bold uppercase">sepy</span>
+              <span className="text-[9px] font-bold uppercase tracking-[0.18em] text-[#6c6c67]">
                 Admin
               </span>
             </Link>
           </div>
 
           <div className="flex-1 px-4 py-8">
-            <p className="mb-4 px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-[#85857e]">
+            <p className="mb-4 px-3 text-xs font-bold uppercase tracking-widest text-[#090909]">
               Workspace
             </p>
 
@@ -61,10 +66,10 @@ export default function AdminShell({ children }: AdminShellProps) {
                     key={item.href}
                     href={item.href}
                     aria-current={isActive ? "page" : undefined}
-                    className={`flex h-11 items-center gap-3 px-3 text-[13px] font-semibold transition-colors ${
+                    className={`flex h-11 items-center gap-3 px-3 text-[13px] font-bold transition-colors ${
                       isActive
-                        ? "bg-[#f1f1ee] text-[#171717]"
-                        : "text-[#5f5f5a] hover:bg-[#f7f7f5] hover:text-[#171717]"
+                        ? "bg-[#f1f1ee] text-[#0f0e0e]"
+                        : "text-[#454541] hover:bg-[#f7f7f5] hover:text-[#0a0a0a]"
                     }`}
                   >
                     <span
@@ -81,19 +86,19 @@ export default function AdminShell({ children }: AdminShellProps) {
           </div>
 
           <div className="border-t border-[#e5e5e0] px-7 py-5">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#85857e]">
+            <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#51514e]">
               SEPY
             </p>
-            <p className="mt-1 text-xs text-[#5f5f5a]">Administration</p>
+            <p className="mt-1 text-xs font-semibold text-[#2e2e2c]">Administration</p>
           </div>
         </aside>
 
         {/* Main area */}
         <div className="flex min-w-0 flex-1 flex-col">
-          <header className="sticky top-0 z-20 flex h-18 items-center justify-between border-b border-[#e5e5e0] bg-white px-5 sm:px-8 lg:px-10">
+          <header className="sticky top-0 z-20 flex h-15 sm:h-18 items-center justify-between border-b border-[#e5e5e0] bg-white px-5 sm:px-8 lg:px-10">
             <div>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[#85857e]">
-                SEPY / Workspace
+              <p className="text-[10px] sm:text-xs font-bold uppercase tracking-widest text-[#454540]">
+                SEPY — Workspace
               </p>
               <h1 className="mt-1 text-sm font-bold tracking-tight">
                 {pageTitle}
@@ -101,7 +106,7 @@ export default function AdminShell({ children }: AdminShellProps) {
             </div>
 
             <div className="flex items-center gap-3">
-              <span className="hidden text-xs font-medium text-[#5f5f5a] sm:inline">
+              <span className="hidden text-xs font-bold text-[#54544f] sm:inline">
                 Admin workspace
               </span>
               <div
@@ -116,7 +121,7 @@ export default function AdminShell({ children }: AdminShellProps) {
           {/* Mobile navigation */}
           <nav
             aria-label="Mobile navigation"
-            className="admin-scrollbar flex gap-2 overflow-x-auto border-b border-[#e5e5e0] px-5 py-3 lg:hidden"
+            className="admin-scrollbar max-w-3xl  mx-3 flex gap-2 overflow-x-auto border-b border-[#e5e5e0] py-3 lg:hidden"
           >
             {navigation.map((item) => {
               const isActive =
@@ -130,10 +135,10 @@ export default function AdminShell({ children }: AdminShellProps) {
                   key={item.href}
                   href={item.href}
                   aria-current={isActive ? "page" : undefined}
-                  className={`shrink-0 border px-3 py-2 text-xs font-semibold transition-colors ${
+                  className={`shrink-0 border rounded-2xl px-3 py-2 text-xs font-bold transition-colors ${
                     isActive
                       ? "border-[#171717] bg-[#171717] text-white"
-                      : "border-[#e5e5e0] text-[#5f5f5a] hover:border-[#cfcfc8]"
+                      : "border-[#e5e5e0] text-[#444441] hover:border-[#cfcfc8]"
                   }`}
                 >
                   {item.label}
