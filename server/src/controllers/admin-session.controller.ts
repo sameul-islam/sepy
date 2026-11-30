@@ -30,14 +30,22 @@ const sendRefreshSuccess = (
     email: string;
     role: string;
   },
+  sessionId: string,
   refreshToken: string,
 ): void => {
-  const accessToken = jwt.sign({ role: "admin" }, env.JWT_ACCESS_SECRET, {
-    subject: admin._id.toString(),
-    expiresIn: "15m",
-    issuer: "sepy-api",
-    audience: "sepy-admin",
-  });
+  const accessToken = jwt.sign(
+    {
+      role: "admin",
+      sid: sessionId,
+    },
+    env.JWT_ACCESS_SECRET,
+    {
+      subject: admin._id.toString(),
+      expiresIn: "15m",
+      issuer: "sepy-api",
+      audience: "sepy-admin",
+    },
+  );
 
   setRefreshCookie(res, refreshToken);
 
@@ -136,7 +144,12 @@ export const refreshAdminSession = async (
       );
 
       if (updatedSession) {
-        sendRefreshSuccess(res, admin, nextRefreshToken);
+        sendRefreshSuccess(
+          res,
+          admin,
+          session._id.toString(),
+          nextRefreshToken,
+        );
         return;
       }
     }
@@ -178,7 +191,12 @@ export const refreshAdminSession = async (
 
     // Recovery does not rotate again, extend expiry, or extend
     // the retry deadline. It returns the same successor token.
-    sendRefreshSuccess(res, admin, recoveredRefreshToken);
+    sendRefreshSuccess(
+      res,
+      admin,
+      recoverySession._id.toString(),
+      recoveredRefreshToken,
+    );
   } catch (error) {
     next(error);
   }

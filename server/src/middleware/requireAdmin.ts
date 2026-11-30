@@ -1,8 +1,10 @@
+import { Types } from "mongoose";
 import type { Request, Response, NextFunction } from "express";
 import jwt, { type JwtPayload } from "jsonwebtoken";
 import { env } from "../config/env.js";
 import User from "../models/User.js";
 import AppError from "../utils/AppError.js";
+import AdminSession from "../models/AdminSession.js";
 
 const requireAdmin = async (
   req: Request,
@@ -25,6 +27,26 @@ const requireAdmin = async (
 
     if (payload.role !== "admin" || typeof payload.sub !== "string") {
       throw new AppError("Access denied", 403);
+    }
+
+    // Validate the session ID from the access token.
+    if (
+      typeof payload.sid !== "string" ||
+      !Types.ObjectId.isValid(payload.sid)
+    ) {
+      throw new AppError("Invalid or expired access token", 401);
+    }
+
+    // Verify that the admin session is still active.
+    const session = await AdminSession.findOne({
+      _id: payload.sid,
+      adminId: payload.sub,
+      revokedAt: null,
+      expiresAt: { $gt: new Date() },
+    }).select("_id");
+
+    if (!session) {
+      throw new AppError("Invalid or expired access token", 401);
     }
 
     const admin = await User.findOne({

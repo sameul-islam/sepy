@@ -33,25 +33,32 @@ export const adminLogin = async (
       throw new AppError("Invalid email or password", 401);
     }
 
-    const accessToken = jwt.sign({ role: "admin" }, env.JWT_ACCESS_SECRET, {
-      subject: user._id.toString(),
-      expiresIn: "15m",
-      issuer: "sepy-api",
-      audience: "sepy-admin",
-    });
-
     const refreshToken = createRefreshToken();
     const refreshTokenHash = hashRefreshToken(refreshToken);
 
     const now = new Date();
     const expiresAt = new Date(now.getTime() + ADMIN_SESSION_DURATION_MS);
 
-    await AdminSession.create({
+    const session = await AdminSession.create({
       adminId: user._id,
       refreshTokenHash,
       expiresAt,
       lastUsedAt: now,
     });
+
+    const accessToken = jwt.sign(
+      {
+        role: "admin",
+        sid: session._id.toString(),
+      },
+      env.JWT_ACCESS_SECRET,
+      {
+        subject: user._id.toString(),
+        expiresIn: "15m",
+        issuer: "sepy-api",
+        audience: "sepy-admin",
+      },
+    );
 
     setRefreshCookie(res, refreshToken);
 
