@@ -35,6 +35,13 @@ const envSchema = z
 
     CLIENT_URL: z.string().url("CLIENT_URL must be a valid URL"),
     ADMIN_URL: z.string().url("ADMIN_URL must be a valid URL"),
+    ADMIN_REFRESH_ENCRYPTION_KEY: z
+      .string()
+      .regex(
+        /^[a-fA-F0-9]{64}$/,
+        "ADMIN_REFRESH_ENCRYPTION_KEY must be exactly 64 hexadecimal characters",
+      )
+      .transform((value) => value.toLowerCase()),
   })
   .superRefine((data, ctx) => {
     if (data.NODE_ENV !== "production") {

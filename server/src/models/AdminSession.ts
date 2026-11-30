@@ -9,11 +9,41 @@ const adminSessionSchema = new mongoose.Schema(
       index: true,
     },
 
+    // Hash of the currently valid refresh token.
     refreshTokenHash: {
       type: String,
       required: true,
       unique: true,
       select: false,
+    },
+
+    // Hash of the immediately previous refresh token.
+    // Used only for bounded refresh recovery.
+    previousRefreshTokenHash: {
+      type: String,
+      default: null,
+      select: false,
+    },
+
+    // AES-256-GCM encrypted successor refresh token.
+    // Plaintext refresh tokens must never be stored.
+    encryptedSuccessorRefreshToken: {
+      type: String,
+      default: null,
+      select: false,
+    },
+
+    // Timestamp of the most recent successful rotation.
+    refreshTokenRotatedAt: {
+      type: Date,
+      default: null,
+    },
+
+    // Absolute end of the recovery window.
+    // Repeated retries must never extend this deadline.
+    refreshRetryUntil: {
+      type: Date,
+      default: null,
     },
 
     expiresAt: {
@@ -36,6 +66,9 @@ const adminSessionSchema = new mongoose.Schema(
     versionKey: false,
   },
 );
+
+// Used to locate a session during the bounded recovery window.
+adminSessionSchema.index({ previousRefreshTokenHash: 1 });
 
 // MongoDB automatically removes expired sessions.
 // Authentication logic must still check expiresAt explicitly.

@@ -89,7 +89,9 @@ export default function AdminShell({ children }: AdminShellProps) {
             <p className="text-xs font-bold uppercase tracking-[0.14em] text-[#51514e]">
               SEPY
             </p>
-            <p className="mt-1 text-xs font-semibold text-[#2e2e2c]">Administration</p>
+            <p className="mt-1 text-xs font-semibold text-[#2e2e2c]">
+              Administration
+            </p>
           </div>
         </aside>
 
