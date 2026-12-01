@@ -70,12 +70,12 @@ export default function AdminLoginPage() {
   return (
     <main className="flex min-h-screen flex-col bg-white">
       {/* Brand header */}
-      <header className="flex h-20 items-center border-b border-[#e5e5e0] px-6 sm:px-10">
+      <header className="flex h-15 sm:h-18 items-center border-b border-[#e5e5e0] px-6 sm:px-10">
         <Link href="/" className="flex items-baseline gap-2">
           <span className="text-2xl font-bold uppercase tracking-tight">
             sepy
           </span>
-          <span className="text-[9px] font-bold uppercase tracking-[0.18em] text-[#85857e]">
+          <span className="text-[9px] font-bold uppercase tracking-[0.18em] text-[#6c6c67]">
             Admin
           </span>
         </Link>
