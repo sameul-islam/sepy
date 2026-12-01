@@ -1,3 +1,4 @@
+import { Types } from "mongoose";
 import type { Request, Response, NextFunction } from "express";
 import jwt from "jsonwebtoken";
 import User from "../models/User.js";
@@ -208,25 +209,29 @@ export const logoutAdmin = async (
   next: NextFunction,
 ): Promise<void> => {
   try {
+    const now = new Date();
+
+    let sessionRevoked = false;
+
+    // 1. Try revoking the session using the refresh token.
     const refreshToken = req.cookies?.[ADMIN_REFRESH_COOKIE] as
       | string
       | undefined;
 
     if (refreshToken && isValidRefreshToken(refreshToken)) {
       const refreshTokenHash = hashRefreshToken(refreshToken);
-      const now = new Date();
 
-      await AdminSession.updateOne(
+      const result = await AdminSession.updateOne(
         {
           revokedAt: null,
+          expiresAt: { $gt: now },
           $or: [
-            // Logout using the current refresh token.
+            // Current refresh token.
             {
               refreshTokenHash,
             },
 
-            // Also allow logout using the previous token,
-            // but only during its bounded recovery window.
+            // Previous refresh token within the recovery window.
             {
               previousRefreshTokenHash: refreshTokenHash,
               refreshRetryUntil: { $gt: now },
@@ -243,11 +248,75 @@ export const logoutAdmin = async (
           },
         },
       );
+
+      sessionRevoked = result.matchedCount > 0;
     }
 
+    // 2. If refresh-token revocation did not work,
+    // try using the access token.
+    if (!sessionRevoked) {
+      const authorization = req.headers.authorization;
+      const [scheme, token, ...extra] = authorization?.split(" ") ?? [];
+
+      if (scheme?.toLowerCase() === "bearer" && token && extra.length === 0) {
+        try {
+          const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET, {
+            issuer: "sepy-api",
+            audience: "sepy-admin",
+            algorithms: ["HS256"],
+          });
+
+          if (typeof decoded !== "string") {
+            const { sub, sid, role } = decoded;
+
+            if (
+              role === "admin" &&
+              typeof sub === "string" &&
+              typeof sid === "string" &&
+              Types.ObjectId.isValid(sub) &&
+              Types.ObjectId.isValid(sid)
+            ) {
+              const result = await AdminSession.updateOne(
+                {
+                  _id: sid,
+                  adminId: sub,
+                  revokedAt: null,
+                  expiresAt: { $gt: now },
+                },
+                {
+                  $set: {
+                    revokedAt: now,
+                    previousRefreshTokenHash: null,
+                    encryptedSuccessorRefreshToken: null,
+                    refreshTokenRotatedAt: null,
+                    refreshRetryUntil: null,
+                  },
+                },
+              );
+
+              sessionRevoked = result.matchedCount > 0;
+            }
+          }
+        } catch (error) {
+          // Invalid or expired access tokens cannot revoke a session.
+          if (
+            !(error instanceof jwt.JsonWebTokenError) &&
+            !(error instanceof jwt.TokenExpiredError)
+          ) {
+            throw error;
+          }
+        }
+      }
+    }
+
+    // 3. Always clear the backend refresh cookie.
     clearRefreshCookie(res);
 
-    sendSuccess(res, 200, "Admin logged out successfully", null);
+    // Logout remains idempotent.
+    // A 200 response does not necessarily mean a server session was revoked.
+    sendSuccess(res, 200, "Admin logged out successfully", {
+      sessionRevoked,
+    });
   } catch (error) {
     next(error);
   }

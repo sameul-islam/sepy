@@ -58,19 +58,15 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // 2. Read the refresh token.
+  // 2. Read authentication cookies.
   const refreshToken = request.cookies.get(REFRESH_COOKIE)?.value;
+  const accessToken = request.cookies.get(ACCESS_COOKIE)?.value;
 
-  if (refreshToken && !/^[A-Za-z0-9_-]{80,100}$/.test(refreshToken)) {
-    const response = jsonResponse(
-      { success: false, message: "Invalid session" },
-      401,
-    );
-
-    clearAuthCookies(response);
-
-    return response;
-  }
+  // Only forward a correctly formatted refresh token.
+  const validRefreshToken =
+    refreshToken && /^[A-Za-z0-9_-]{86}$/.test(refreshToken)
+      ? refreshToken
+      : undefined;
 
   // 3. Read server-only configuration.
   const backendUrl = process.env.BACKEND_API_URL;
@@ -83,17 +79,27 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // 4. Revoke the backend session.
-  if (refreshToken) {
+  // 4. Ask the backend to revoke the session.
+  // Refresh token is preferred; access token is the fallback.
+  if (validRefreshToken || accessToken) {
     try {
+      const headers: Record<string, string> = {
+        Origin: new URL(adminUrl).origin,
+      };
+
+      if (validRefreshToken) {
+        headers.Cookie = `${REFRESH_COOKIE}=${validRefreshToken}`;
+      }
+
+      if (accessToken) {
+        headers.Authorization = `Bearer ${accessToken}`;
+      }
+
       const backendResponse = await fetch(
         `${backendUrl.replace(/\/+$/, "")}/api/v1/auth/admin/logout`,
         {
           method: "POST",
-          headers: {
-            Origin: new URL(adminUrl).origin,
-            Cookie: `${REFRESH_COOKIE}=${refreshToken}`,
-          },
+          headers,
           cache: "no-store",
           signal: AbortSignal.timeout(10_000),
         },
