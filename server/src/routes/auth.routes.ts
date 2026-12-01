@@ -8,8 +8,12 @@ import validate from "../middleware/validate.js";
 import { adminLoginSchema } from "../schemas/auth.schema.js";
 import authRateLimiter from "../middleware/authRateLimiter.js";
 import requireAdminOrigin from "../middleware/requireAdminOrigin.js";
+import { verifyAdminSession } from "../controllers/admin-session.controller.js";
+import requireAdmin from "../middleware/requireAdmin.js";
 
 const router = Router();
+
+router.get("/admin/session", requireAdmin, verifyAdminSession);
 
 router.post(
   "/admin/login",

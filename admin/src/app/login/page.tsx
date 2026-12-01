@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState, type FormEvent } from "react";
@@ -102,10 +101,7 @@ export default function AdminLoginPage() {
           <form onSubmit={handleSubmit} className="space-y-6">
             {/* Email */}
             <div>
-              <label
-                htmlFor="email"
-                className="mb-2 block text-xs font-bold"
-              >
+              <label htmlFor="email" className="mb-2 block text-xs font-bold">
                 Email address
               </label>
 
@@ -127,10 +123,7 @@ export default function AdminLoginPage() {
             {/* Password */}
             <div>
               <div className="mb-2 flex items-center justify-between">
-                <label
-                  htmlFor="password"
-                  className="block text-xs font-bold"
-                >
+                <label htmlFor="password" className="block text-xs font-bold">
                   Password
                 </label>
               </div>

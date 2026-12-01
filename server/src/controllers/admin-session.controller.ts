@@ -321,3 +321,17 @@ export const logoutAdmin = async (
     next(error);
   }
 };
+
+export const verifyAdminSession = async (
+  _req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    sendSuccess(res, 200, "Admin session is valid", {
+      authenticated: true,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
