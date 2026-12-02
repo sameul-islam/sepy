@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 
 interface Category {
@@ -24,6 +24,20 @@ interface CategoryResponse {
   data?: {
     categories: Category[];
   };
+}
+
+interface VariantCombination {
+  key: string;
+  color: string;
+  size: string;
+}
+
+interface VariantDraft {
+  sku: string;
+  price: string;
+  compareAtPrice: string;
+  stock: string;
+  enabled: boolean;
 }
 
 function generateSlug(value: string): string {
@@ -53,6 +67,114 @@ export default function NewProductPage() {
   const [images, setImages] = useState<ProductImage[]>([
     { url: "", alt: "", color: "" },
   ]);
+
+  const [colors, setColors] = useState<string[]>([]);
+  const [newColor, setNewColor] = useState("");
+  const [colorError, setColorError] = useState("");
+
+  const [sizes, setSizes] = useState<string[]>([]);
+  const [newSize, setNewSize] = useState("");
+  const [sizeError, setSizeError] = useState("");
+
+  const [variantDrafts, setVariantDrafts] = useState<
+    Record<string, VariantDraft>
+  >({});
+
+  const combinations = useMemo<VariantCombination[]>(() => {
+    const result: VariantCombination[] = [];
+
+    // Color × Size combinations
+    if (colors.length > 0 && sizes.length > 0) {
+      for (const color of colors) {
+        for (const size of sizes) {
+          result.push({
+            key: JSON.stringify([color, size]),
+            color,
+            size,
+          });
+        }
+      }
+    } else if (colors.length > 0) {
+      // Color-only products
+      for (const color of colors) {
+        result.push({
+          key: JSON.stringify([color, ""]),
+          color,
+          size: "",
+        });
+      }
+    } else if (sizes.length > 0) {
+      // Size-only products
+      for (const size of sizes) {
+        result.push({
+          key: JSON.stringify(["", size]),
+          color: "",
+          size,
+        });
+      }
+    } else {
+      // Products without color or size variations
+      result.push({
+        key: JSON.stringify(["", ""]),
+        color: "",
+        size: "",
+      });
+    }
+
+    return result;
+  }, [colors, sizes]);
+
+  useEffect(() => {
+    setVariantDrafts((current) => {
+      const next = { ...current };
+
+      let enabledCount = Object.values(next).filter(
+        (variant) => variant.enabled,
+      ).length;
+
+      for (const combination of combinations) {
+        if (next[combination.key]) {
+          continue;
+        }
+
+        const skuParts = [slug, combination.color, combination.size]
+          .filter(Boolean)
+          .map((value) =>
+            value
+              .trim()
+              .toUpperCase()
+              .replace(/[^A-Z0-9]+/g, "-")
+              .replace(/^-|-$/g, ""),
+          );
+
+        const skuBase = skuParts.join("-") || "PRODUCT";
+
+        const suffix = crypto
+          .randomUUID()
+          .replace(/-/g, "")
+          .slice(0, 8)
+          .toUpperCase();
+
+        const sku = `${skuBase.slice(0, 55)}-${suffix}`;
+
+        const enabled = enabledCount < 100;
+
+        next[combination.key] = {
+          sku,
+          price: "",
+          compareAtPrice: "",
+          stock: "0",
+          enabled,
+        };
+
+        if (enabled) {
+          enabledCount++;
+        }
+      }
+
+      return next;
+    });
+  }, [combinations, slug]);
 
   useEffect(() => {
     let cancelled = false;
@@ -131,13 +253,13 @@ export default function NewProductPage() {
     );
   }
 
-  function addImage() {
+  function addImage(color = "") {
     setImages((current) => {
       if (current.length >= MAX_PRODUCT_IMAGES) {
         return current;
       }
 
-      return [...current, { url: "", alt: "", color: "" }];
+      return [...current, { url: "", alt: "", color }];
     });
   }
 
@@ -146,6 +268,146 @@ export default function NewProductPage() {
       current.filter((_, imageIndex) => imageIndex !== index),
     );
   }
+
+  function addColor() {
+    const normalizedColor = newColor.trim().toLowerCase();
+
+    if (!normalizedColor) {
+      setColorError("Please enter a color name.");
+      return;
+    }
+
+    if (normalizedColor.length > 60) {
+      setColorError("Color name cannot exceed 60 characters.");
+      return;
+    }
+
+    if (colors.includes(normalizedColor)) {
+      setColorError("This color has already been added.");
+      return;
+    }
+
+    setColors((current) => [...current, normalizedColor]);
+    setNewColor("");
+    setColorError("");
+  }
+
+  function removeColor(colorToRemove: string) {
+    setColors((current) => current.filter((color) => color !== colorToRemove));
+
+    // Images assigned to the removed color become shared images.
+    setImages((current) =>
+      current.map((image) =>
+        image.color === colorToRemove ? { ...image, color: "" } : image,
+      ),
+    );
+  }
+
+  function addSize() {
+    const normalizedSize = newSize.trim().toUpperCase();
+
+    if (!normalizedSize) {
+      setSizeError("Please enter a size.");
+      return;
+    }
+
+    if (normalizedSize.length > 40) {
+      setSizeError("Size cannot exceed 40 characters.");
+      return;
+    }
+
+    if (sizes.includes(normalizedSize)) {
+      setSizeError("This size has already been added.");
+      return;
+    }
+
+    setSizes((current) => [...current, normalizedSize]);
+    setNewSize("");
+    setSizeError("");
+  }
+
+  function removeSize(sizeToRemove: string) {
+    setSizes((current) => current.filter((size) => size !== sizeToRemove));
+  }
+
+  function updateVariant(
+    key: string,
+    field: keyof VariantDraft,
+    value: string | boolean,
+  ) {
+    setVariantDrafts((current) => ({
+      ...current,
+      [key]: {
+        ...current[key],
+        [field]: value,
+      },
+    }));
+  }
+
+  const enabledCombinations = combinations.filter(
+    (combination) => variantDrafts[combination.key]?.enabled,
+  );
+
+  const selectedVariantCount = enabledCombinations.length;
+
+  const skuCounts = new Map<string, number>();
+
+  for (const combination of enabledCombinations) {
+    const sku = variantDrafts[combination.key]?.sku.trim().toUpperCase();
+
+    if (sku) {
+      skuCounts.set(sku, (skuCounts.get(sku) ?? 0) + 1);
+    }
+  }
+
+  function getVariantError(key: string): string {
+    const variant = variantDrafts[key];
+
+    if (!variant) {
+      return "Variant is initializing.";
+    }
+
+    const sku = variant.sku.trim().toUpperCase();
+
+    if (!sku) {
+      return "SKU is required.";
+    }
+
+    if (sku.length > 64) {
+      return "SKU cannot exceed 64 characters.";
+    }
+
+    if ((skuCounts.get(sku) ?? 0) > 1) {
+      return "Duplicate SKU detected.";
+    }
+
+    const price = Number(variant.price);
+
+    if (!variant.price.trim() || !Number.isFinite(price) || price <= 0) {
+      return "Enter a valid selling price greater than zero.";
+    }
+
+    if (variant.compareAtPrice.trim()) {
+      const compareAtPrice = Number(variant.compareAtPrice);
+
+      if (!Number.isFinite(compareAtPrice) || compareAtPrice <= price) {
+        return "Compare-at price must be greater than selling price.";
+      }
+    }
+
+    if (
+      !/^\d+$/.test(variant.stock) ||
+      !Number.isSafeInteger(Number(variant.stock))
+    ) {
+      return "Stock must be a non-negative whole number.";
+    }
+
+    return "";
+  }
+
+  const invalidVariantCount = enabledCombinations.filter(
+    (combination) => getVariantError(combination.key) !== "",
+  ).length;
 
   return (
     <div className="mx-auto w-full max-w-5xl space-y-8 p-6">
@@ -332,6 +594,163 @@ export default function NewProductPage() {
           </select>
         </div>
 
+        <section className="space-y-5 rounded-xl border border-gray-200 bg-white p-6">
+          <div>
+            <h2 className="text-lg font-semibold text-gray-900">
+              Product Colors
+            </h2>
+
+            <p className="mt-1 text-sm text-gray-500">
+              Define all available colors for this product. You can assign
+              images and variants to these colors in the next steps.
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <input
+              type="text"
+              value={newColor}
+              onChange={(event) => {
+                setNewColor(event.target.value);
+                setColorError("");
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  addColor();
+                }
+              }}
+              maxLength={60}
+              placeholder="e.g. Navy Blue"
+              className="min-w-0 flex-1 rounded-lg border border-gray-300 px-4 py-3 text-sm outline-none focus:border-gray-900"
+            />
+
+            <button
+              type="button"
+              onClick={addColor}
+              className="rounded-lg bg-gray-900 px-5 py-3 text-sm font-medium text-white hover:bg-gray-700"
+            >
+              + Add Color
+            </button>
+          </div>
+
+          {colorError && <p className="text-sm text-red-600">{colorError}</p>}
+
+          {colors.length > 0 ? (
+            <div className="space-y-3">
+              <p className="text-sm font-medium text-gray-700">
+                Available Colors ({colors.length})
+              </p>
+
+              <div className="flex flex-wrap gap-2">
+                {colors.map((color) => (
+                  <div
+                    key={color}
+                    className="flex items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2"
+                  >
+                    <span className="text-sm font-medium capitalize text-gray-800">
+                      {color}
+                    </span>
+
+                    <button
+                      type="button"
+                      onClick={() => removeColor(color)}
+                      aria-label={`Remove ${color}`}
+                      className="text-gray-400 hover:text-red-600"
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <p className="rounded-lg bg-gray-50 p-4 text-sm text-gray-500">
+              No colors added yet. Add colors if this product has color
+              variations. Products without color variations can leave this
+              empty.
+            </p>
+          )}
+        </section>
+
+        <section className="space-y-5 rounded-xl border border-gray-200 bg-white p-6">
+          <div>
+            <h2 className="text-lg font-semibold text-gray-900">
+              Product Sizes
+            </h2>
+
+            <p className="mt-1 text-sm text-gray-500">
+              Define the available sizes for this product. You can create
+              different size options depending on the product type.
+            </p>
+          </div>
+
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <input
+              type="text"
+              value={newSize}
+              onChange={(event) => {
+                setNewSize(event.target.value);
+                setSizeError("");
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  event.preventDefault();
+                  addSize();
+                }
+              }}
+              maxLength={40}
+              placeholder="e.g. M, XL, 42, ONE SIZE"
+              className="min-w-0 flex-1 rounded-lg border border-gray-300 px-4 py-3 text-sm outline-none focus:border-gray-900"
+            />
+
+            <button
+              type="button"
+              onClick={addSize}
+              className="rounded-lg bg-gray-900 px-5 py-3 text-sm font-medium text-white hover:bg-gray-700"
+            >
+              + Add Size
+            </button>
+          </div>
+
+          {sizeError && <p className="text-sm text-red-600">{sizeError}</p>}
+
+          {sizes.length > 0 ? (
+            <div className="space-y-3">
+              <p className="text-sm font-medium text-gray-700">
+                Available Sizes ({sizes.length})
+              </p>
+
+              <div className="flex flex-wrap gap-2">
+                {sizes.map((size) => (
+                  <div
+                    key={size}
+                    className="flex items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2"
+                  >
+                    <span className="text-sm font-medium text-gray-800">
+                      {size}
+                    </span>
+
+                    <button
+                      type="button"
+                      onClick={() => removeSize(size)}
+                      aria-label={`Remove ${size}`}
+                      className="text-gray-400 hover:text-red-600"
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : (
+            <p className="rounded-lg bg-gray-50 p-4 text-sm text-gray-500">
+              No sizes added yet. Add sizes if this product has size variations.
+              Products without size variations can leave this empty.
+            </p>
+          )}
+        </section>
+
         <section className="space-y-6 rounded-xl border border-gray-200 bg-white p-6">
           <div className="flex items-center justify-between gap-4">
             <div>
@@ -340,10 +759,8 @@ export default function NewProductPage() {
               </h2>
 
               <p className="mt-1 text-sm text-gray-500">
-                <p className="mt-1 text-sm text-gray-500">
-                  Add product images and organize them by color. Leave the color
-                  empty for images shared across all color variants.
-                </p>
+                Add product images and organize them by color. Leave the color
+                empty for images shared across all color variants.
               </p>
             </div>
 
@@ -432,35 +849,337 @@ export default function NewProductPage() {
                   </span>
                 </label>
 
-                <input
+                <select
                   id={`image-color-${index}`}
-                  type="text"
                   value={image.color}
                   onChange={(event) =>
                     updateImage(index, "color", event.target.value)
                   }
-                  maxLength={60}
-                  placeholder="e.g. black"
-                  className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm outline-none focus:border-gray-900"
-                />
+                  className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-sm outline-none focus:border-gray-900"
+                >
+                  <option value="">Shared Image (All Colors)</option>
+
+                  {colors.map((color) => (
+                    <option key={color} value={color}>
+                      {color.replace(/\b\w/g, (character) =>
+                        character.toUpperCase(),
+                      )}
+                    </option>
+                  ))}
+                </select>
+
+                {colors.length === 0 && (
+                  <p className="text-xs text-gray-500">
+                    Add product colors above to assign images to specific
+                    colors.
+                  </p>
+                )}
               </div>
             </div>
           ))}
 
-          <button
-            type="button"
-            onClick={addImage}
-            disabled={images.length >= MAX_PRODUCT_IMAGES}
-            className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            + Add Another Image
-          </button>
+          <div className="space-y-4">
+            <div>
+              <h3 className="text-sm font-semibold text-gray-800">
+                Add Gallery Images
+              </h3>
+
+              <p className="mt-1 text-xs text-gray-500">
+                Add multiple images for each color or add images shared across
+                all colors.
+              </p>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => addImage()}
+                disabled={images.length >= MAX_PRODUCT_IMAGES}
+                className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                + Add Shared Image
+              </button>
+
+              {colors.map((color) => (
+                <button
+                  key={color}
+                  type="button"
+                  onClick={() => addImage(color)}
+                  disabled={images.length >= MAX_PRODUCT_IMAGES}
+                  className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  + Add{" "}
+                  {color.replace(/\b\w/g, (character) =>
+                    character.toUpperCase(),
+                  )}{" "}
+                  Image
+                </button>
+              ))}
+            </div>
+
+            <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs text-gray-500">
+              <span>
+                Shared: {images.filter((image) => !image.color).length}
+              </span>
+
+              {colors.map((color) => (
+                <span key={color}>
+                  {color.replace(/\b\w/g, (character) =>
+                    character.toUpperCase(),
+                  )}
+                  : {images.filter((image) => image.color === color).length}
+                </span>
+              ))}
+            </div>
+          </div>
 
           {images.length >= MAX_PRODUCT_IMAGES && (
             <p className="text-sm text-amber-600">
               Maximum of {MAX_PRODUCT_IMAGES} images reached for this product.
             </p>
           )}
+        </section>
+
+        <section className="space-y-6 rounded-xl border border-gray-200 bg-white p-6">
+          <div>
+            <h2 className="text-lg font-semibold text-gray-900">
+              Variant Matrix
+            </h2>
+
+            <p className="mt-1 text-sm text-gray-500">
+              Manage the individual SKU, pricing and inventory for every
+              available product combination.
+            </p>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="rounded-lg bg-gray-50 p-4">
+              <p className="text-xs text-gray-500">Possible Combinations</p>
+              <p className="mt-1 text-xl font-semibold text-gray-900">
+                {combinations.length}
+              </p>
+            </div>
+
+            <div className="rounded-lg bg-gray-50 p-4">
+              <p className="text-xs text-gray-500">Selected Variants</p>
+              <p className="mt-1 text-xl font-semibold text-gray-900">
+                {selectedVariantCount}/100
+              </p>
+            </div>
+
+            <div className="rounded-lg bg-gray-50 p-4">
+              <p className="text-xs text-gray-500">Invalid Variants</p>
+              <p className="mt-1 text-xl font-semibold text-gray-900">
+                {invalidVariantCount}
+              </p>
+            </div>
+          </div>
+
+          {combinations.length > 100 && (
+            <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-700">
+              This product has more than 100 possible combinations. Only 100
+              variants can be selected because of the backend limit. Disable
+              unwanted combinations before selecting others.
+            </p>
+          )}
+
+          {selectedVariantCount === 0 && (
+            <p className="rounded-lg bg-red-50 p-3 text-sm text-red-600">
+              At least one variant must be selected.
+            </p>
+          )}
+
+          <div className="space-y-4">
+            {combinations.map((combination, index) => {
+              const variant = variantDrafts[combination.key];
+
+              if (!variant) {
+                return null;
+              }
+
+              const error = variant.enabled
+                ? getVariantError(combination.key)
+                : "";
+
+              const title =
+                [
+                  combination.color
+                    ? combination.color.replace(/\b\w/g, (character) =>
+                        character.toUpperCase(),
+                      )
+                    : "",
+                  combination.size,
+                ]
+                  .filter(Boolean)
+                  .join(" / ") || "Default Variant";
+
+              return (
+                <div
+                  key={combination.key}
+                  className={`space-y-4 rounded-lg border p-4 ${
+                    variant.enabled
+                      ? "border-gray-200"
+                      : "border-gray-100 bg-gray-50"
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="checkbox"
+                        checked={variant.enabled}
+                        disabled={
+                          !variant.enabled && selectedVariantCount >= 100
+                        }
+                        onChange={(event) =>
+                          updateVariant(
+                            combination.key,
+                            "enabled",
+                            event.target.checked,
+                          )
+                        }
+                        className="h-4 w-4 rounded border-gray-300"
+                      />
+
+                      <div>
+                        <h3 className="text-sm font-semibold text-gray-900">
+                          {title}
+                        </h3>
+
+                        <p className="text-xs text-gray-500">
+                          Variant {index + 1}
+                        </p>
+                      </div>
+                    </div>
+
+                    <span
+                      className={`rounded-full px-3 py-1 text-xs font-medium ${
+                        variant.enabled
+                          ? error
+                            ? "bg-red-50 text-red-600"
+                            : "bg-green-50 text-green-700"
+                          : "bg-gray-200 text-gray-500"
+                      }`}
+                    >
+                      {!variant.enabled
+                        ? "Excluded"
+                        : error
+                          ? "Needs Attention"
+                          : "Valid"}
+                    </span>
+                  </div>
+
+                  {variant.enabled && (
+                    <>
+                      <div className="grid gap-4 md:grid-cols-2">
+                        <div className="space-y-2">
+                          <label
+                            htmlFor={`variant-sku-${index}`}
+                            className="block text-sm font-medium text-gray-700"
+                          >
+                            SKU *
+                          </label>
+
+                          <input
+                            id={`variant-sku-${index}`}
+                            type="text"
+                            value={variant.sku}
+                            onChange={(event) =>
+                              updateVariant(
+                                combination.key,
+                                "sku",
+                                event.target.value.toUpperCase(),
+                              )
+                            }
+                            maxLength={64}
+                            className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm outline-none focus:border-gray-900"
+                          />
+                        </div>
+
+                        <div className="space-y-2">
+                          <label
+                            htmlFor={`variant-price-${index}`}
+                            className="block text-sm font-medium text-gray-700"
+                          >
+                            Selling Price (BDT) *
+                          </label>
+
+                          <input
+                            id={`variant-price-${index}`}
+                            type="number"
+                            min="0.01"
+                            step="0.01"
+                            value={variant.price}
+                            onChange={(event) =>
+                              updateVariant(
+                                combination.key,
+                                "price",
+                                event.target.value,
+                              )
+                            }
+                            placeholder="e.g. 1200"
+                            className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm outline-none focus:border-gray-900"
+                          />
+                        </div>
+
+                        <div className="space-y-2">
+                          <label
+                            htmlFor={`variant-compare-${index}`}
+                            className="block text-sm font-medium text-gray-700"
+                          >
+                            Compare-at Price (BDT)
+                          </label>
+
+                          <input
+                            id={`variant-compare-${index}`}
+                            type="number"
+                            min="0.01"
+                            step="0.01"
+                            value={variant.compareAtPrice}
+                            onChange={(event) =>
+                              updateVariant(
+                                combination.key,
+                                "compareAtPrice",
+                                event.target.value,
+                              )
+                            }
+                            placeholder="Optional"
+                            className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm outline-none focus:border-gray-900"
+                          />
+                        </div>
+
+                        <div className="space-y-2">
+                          <label
+                            htmlFor={`variant-stock-${index}`}
+                            className="block text-sm font-medium text-gray-700"
+                          >
+                            Stock Quantity *
+                          </label>
+
+                          <input
+                            id={`variant-stock-${index}`}
+                            type="number"
+                            min="0"
+                            step="1"
+                            value={variant.stock}
+                            onChange={(event) =>
+                              updateVariant(
+                                combination.key,
+                                "stock",
+                                event.target.value,
+                              )
+                            }
+                            className="w-full rounded-lg border border-gray-300 px-3 py-2.5 text-sm outline-none focus:border-gray-900"
+                          />
+                        </div>
+                      </div>
+
+                      {error && <p className="text-sm text-red-600">{error}</p>}
+                    </>
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </section>
       </section>
 
