@@ -40,6 +40,78 @@ interface VariantDraft {
   enabled: boolean;
 }
 
+const PRODUCT_DRAFT_STORAGE_KEY = "sepy_admin_create_product_draft_v1";
+
+interface ProductDraft {
+  version: 1;
+  name: string;
+  slug: string;
+  slugManuallyEdited: boolean;
+  description: string;
+  category: string;
+  audience: string;
+  status: string;
+  images: ProductImage[];
+  colors: string[];
+  newColor: string;
+  sizes: string[];
+  newSize: string;
+  variantDrafts: Record<string, VariantDraft>;
+}
+
+function isProductDraft(value: unknown): value is ProductDraft {
+  if (typeof value !== "object" || value === null) return false;
+
+  const draft = value as Record<string, unknown>;
+
+  if (
+    draft.version !== 1 ||
+    typeof draft.name !== "string" ||
+    typeof draft.slug !== "string" ||
+    typeof draft.slugManuallyEdited !== "boolean" ||
+    typeof draft.description !== "string" ||
+    typeof draft.category !== "string" ||
+    typeof draft.audience !== "string" ||
+    typeof draft.status !== "string" ||
+    typeof draft.newColor !== "string" ||
+    typeof draft.newSize !== "string" ||
+    !Array.isArray(draft.images) ||
+    !Array.isArray(draft.colors) ||
+    !Array.isArray(draft.sizes) ||
+    typeof draft.variantDrafts !== "object" ||
+    draft.variantDrafts === null ||
+    Array.isArray(draft.variantDrafts)
+  ) {
+    return false;
+  }
+
+  const validImages = draft.images.every(
+    (image) =>
+      typeof image === "object" &&
+      image !== null &&
+      typeof image.url === "string" &&
+      typeof image.alt === "string" &&
+      typeof image.color === "string",
+  );
+
+  const validColors = draft.colors.every((color) => typeof color === "string");
+
+  const validSizes = draft.sizes.every((size) => typeof size === "string");
+
+  const validVariants = Object.values(draft.variantDrafts).every(
+    (variant) =>
+      typeof variant === "object" &&
+      variant !== null &&
+      typeof variant.sku === "string" &&
+      typeof variant.price === "string" &&
+      typeof variant.compareAtPrice === "string" &&
+      typeof variant.stock === "string" &&
+      typeof variant.enabled === "boolean",
+  );
+
+  return validImages && validColors && validSizes && validVariants;
+}
+
 function generateSlug(value: string): string {
   return value
     .normalize("NFKD")
@@ -79,6 +151,90 @@ export default function NewProductPage() {
   const [variantDrafts, setVariantDrafts] = useState<
     Record<string, VariantDraft>
   >({});
+
+  const [isDraftLoaded, setIsDraftLoaded] = useState(false);
+
+  useEffect(() => {
+    try {
+      const savedDraft = localStorage.getItem(PRODUCT_DRAFT_STORAGE_KEY);
+
+      if (!savedDraft) return;
+
+      const parsedDraft: unknown = JSON.parse(savedDraft);
+
+      if (!isProductDraft(parsedDraft)) {
+        localStorage.removeItem(PRODUCT_DRAFT_STORAGE_KEY);
+        return;
+      }
+
+      setName(parsedDraft.name);
+      setSlug(parsedDraft.slug);
+      setSlugManuallyEdited(parsedDraft.slugManuallyEdited);
+      setDescription(parsedDraft.description);
+      setCategory(parsedDraft.category);
+      setAudience(parsedDraft.audience);
+      setStatus(parsedDraft.status);
+
+      setImages(parsedDraft.images);
+      setColors(parsedDraft.colors);
+      setNewColor(parsedDraft.newColor);
+
+      setSizes(parsedDraft.sizes);
+      setNewSize(parsedDraft.newSize);
+
+      setVariantDrafts(parsedDraft.variantDrafts);
+    } catch (error) {
+      console.error("Unable to restore product draft:", error);
+    } finally {
+      setIsDraftLoaded(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isDraftLoaded) return;
+
+    const draft: ProductDraft = {
+      version: 1,
+
+      name,
+      slug,
+      slugManuallyEdited,
+      description,
+      category,
+      audience,
+      status,
+
+      images,
+      colors,
+      newColor,
+
+      sizes,
+      newSize,
+
+      variantDrafts,
+    };
+
+    try {
+      localStorage.setItem(PRODUCT_DRAFT_STORAGE_KEY, JSON.stringify(draft));
+    } catch (error) {
+      console.error("Unable to save product draft:", error);
+    }
+  }, [
+    isDraftLoaded,
+    name,
+    slug,
+    slugManuallyEdited,
+    description,
+    category,
+    audience,
+    status,
+    images,
+    colors,
+    newColor,
+    sizes,
+    newSize,
+    variantDrafts,
+  ]);
 
   const combinations = useMemo<VariantCombination[]>(() => {
     const result: VariantCombination[] = [];
