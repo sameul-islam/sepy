@@ -7,6 +7,8 @@ import {
 } from "./product-search.service.js";
 import type { ProductActivity } from "../constants/product-activities.js";
 
+import { assertValidProductColorGallery } from "../utils/product-color-gallery.js";
+
 import type { PipelineStage } from "mongoose";
 import Category from "../models/Category.js";
 import Product from "../models/Product.js";
@@ -671,6 +673,16 @@ export const createProduct = async (input: CreateProductInput) => {
         throw new AppError("Active category not found", 404);
       }
 
+      if (input.status === "active") {
+        assertValidProductColorGallery(
+          input.images,
+          input.variants.map((variant) => ({
+            color: variant.color,
+            isActive: true,
+          })),
+        );
+      }
+
       const [product] = await Product.create(
         [
           {
@@ -747,6 +759,7 @@ export type UpdateProductInput = {
   images?: {
     url: string;
     alt: string;
+    color?: string;
     publicId?: string;
     width?: number;
     height?: number;
@@ -794,12 +807,25 @@ export const updateProduct = async (
   try {
     await session.withTransaction(async () => {
       const existingProduct = await Product.findById(productId)
-        .select("category")
+        .select("category images status")
         .session(session)
         .lean();
 
       if (!existingProduct) {
         throw new AppError("Product not found", 404);
+      }
+
+      const effectiveImages = input.images ?? existingProduct.images;
+      const effectiveStatus = input.status ?? existingProduct.status;
+
+      if (effectiveStatus === "active") {
+        const existingVariants = await Variant.find({
+          product: productId,
+        })
+          .select("color isActive")
+          .session(session);
+
+        assertValidProductColorGallery(effectiveImages, existingVariants);
       }
 
       if (input.status === "active") {

@@ -16,6 +16,8 @@ interface ProductImage {
   color: string;
 }
 
+const MAX_PRODUCT_IMAGES = 250;
+
 interface CategoryResponse {
   success: boolean;
   message?: string;
@@ -131,7 +133,9 @@ export default function NewProductPage() {
 
   function addImage() {
     setImages((current) => {
-      if (current.length >= 12) return current;
+      if (current.length >= MAX_PRODUCT_IMAGES) {
+        return current;
+      }
 
       return [...current, { url: "", alt: "", color: "" }];
     });
@@ -336,11 +340,16 @@ export default function NewProductPage() {
               </h2>
 
               <p className="mt-1 text-sm text-gray-500">
-                Add image URLs and alternative text for your product.
+                <p className="mt-1 text-sm text-gray-500">
+                  Add product images and organize them by color. Leave the color
+                  empty for images shared across all color variants.
+                </p>
               </p>
             </div>
 
-            <span className="text-sm text-gray-500">{images.length}/12</span>
+            <span className="text-sm text-gray-500">
+              {images.length}/{MAX_PRODUCT_IMAGES} images
+            </span>
           </div>
 
           {images.map((image, index) => (
@@ -407,7 +416,7 @@ export default function NewProductPage() {
                   }
                   maxLength={200}
                   required
-                  placeholder="Describe the product image"
+                  placeholder="e.g. black, navy blue, red"
                   className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm outline-none focus:border-gray-900"
                 />
               </div>
@@ -419,7 +428,7 @@ export default function NewProductPage() {
                 >
                   Associated Color
                   <span className="ml-1 font-normal text-gray-400">
-                    (Optional)
+                    (Optional — leave empty for shared images)
                   </span>
                 </label>
 
@@ -441,11 +450,17 @@ export default function NewProductPage() {
           <button
             type="button"
             onClick={addImage}
-            disabled={images.length >= 12}
+            disabled={images.length >= MAX_PRODUCT_IMAGES}
             className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
           >
             + Add Another Image
           </button>
+
+          {images.length >= MAX_PRODUCT_IMAGES && (
+            <p className="text-sm text-amber-600">
+              Maximum of {MAX_PRODUCT_IMAGES} images reached for this product.
+            </p>
+          )}
         </section>
       </section>
 

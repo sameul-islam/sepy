@@ -364,7 +364,7 @@ export const updateProductSchema = z
               .strict(),
           )
           .min(1)
-          .max(12)
+          .max(250)
           .optional(),
 
         isFeatured: z.boolean().optional(),

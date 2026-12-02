@@ -9,6 +9,8 @@ import {
 } from "../schemas/variant.schema.js";
 import { syncProductSearchData } from "./product-search-sync.service.js";
 
+import { assertValidProductColorGallery } from "../utils/product-color-gallery.js";
+
 export const updateVariant = async (
   variantId: string,
   input: UpdateVariantRequestInput,
@@ -30,12 +32,36 @@ export const updateVariant = async (
       }
 
       const product = await Product.findById(existingVariant.product)
-        .select("status")
+        .select("status images")
         .session(session)
         .lean();
 
       if (!product) {
         throw new AppError("Product not found", 404);
+      }
+
+      const existingVariants = await Variant.find({
+        product: existingVariant.product,
+      })
+        .select("_id color isActive")
+        .session(session)
+        .lean();
+
+      const nextVariants = existingVariants.map((variant) => {
+        if (variant._id.toString() !== existingVariant._id.toString()) {
+          return variant;
+        }
+
+        return {
+          ...variant,
+          color: input.color !== undefined ? input.color : variant.color,
+          isActive:
+            input.isActive !== undefined ? input.isActive : variant.isActive,
+        };
+      });
+
+      if (product.status === "active") {
+        assertValidProductColorGallery(product.images, nextVariants);
       }
 
       if (input.isActive === false && existingVariant.isActive) {
@@ -117,12 +143,29 @@ export const createVariant = async (input: CreateVariantRequestInput) => {
   try {
     const result = await session.withTransaction(async () => {
       const product = await Product.findById(input.product)
-        .select("_id")
+        .select("_id status images")
         .session(session)
         .lean();
 
       if (!product) {
         throw new AppError("Product not found", 404);
+      }
+
+      if (product.status === "active") {
+        const existingVariants = await Variant.find({
+          product: product._id,
+        })
+          .select("color isActive")
+          .session(session)
+          .lean();
+
+        assertValidProductColorGallery(product.images, [
+          ...existingVariants,
+          {
+            color: input.color,
+            isActive: true,
+          },
+        ]);
       }
 
       const [variant] = await Variant.create(
