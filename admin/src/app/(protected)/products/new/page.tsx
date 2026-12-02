@@ -10,6 +10,12 @@ interface Category {
   isActive: boolean;
 }
 
+interface ProductImage {
+  url: string;
+  alt: string;
+  color: string;
+}
+
 interface CategoryResponse {
   success: boolean;
   message?: string;
@@ -41,6 +47,10 @@ export default function NewProductPage() {
   const [category, setCategory] = useState("");
   const [audience, setAudience] = useState("unisex");
   const [status, setStatus] = useState("draft");
+
+  const [images, setImages] = useState<ProductImage[]>([
+    { url: "", alt: "", color: "" },
+  ]);
 
   useEffect(() => {
     let cancelled = false;
@@ -105,6 +115,32 @@ export default function NewProductPage() {
   function handleSlugChange(value: string) {
     setSlugManuallyEdited(true);
     setSlug(generateSlug(value));
+  }
+
+  function updateImage(
+    index: number,
+    field: keyof ProductImage,
+    value: string,
+  ) {
+    setImages((current) =>
+      current.map((image, imageIndex) =>
+        imageIndex === index ? { ...image, [field]: value } : image,
+      ),
+    );
+  }
+
+  function addImage() {
+    setImages((current) => {
+      if (current.length >= 12) return current;
+
+      return [...current, { url: "", alt: "", color: "" }];
+    });
+  }
+
+  function removeImage(index: number) {
+    setImages((current) =>
+      current.filter((_, imageIndex) => imageIndex !== index),
+    );
   }
 
   return (
@@ -291,6 +327,126 @@ export default function NewProductPage() {
             <option value="archived">Archived</option>
           </select>
         </div>
+
+        <section className="space-y-6 rounded-xl border border-gray-200 bg-white p-6">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <h2 className="text-lg font-semibold text-gray-900">
+                Product Images
+              </h2>
+
+              <p className="mt-1 text-sm text-gray-500">
+                Add image URLs and alternative text for your product.
+              </p>
+            </div>
+
+            <span className="text-sm text-gray-500">{images.length}/12</span>
+          </div>
+
+          {images.map((image, index) => (
+            <div
+              key={index}
+              className="space-y-4 rounded-lg border border-gray-200 p-4"
+            >
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-semibold text-gray-800">
+                  Image {index + 1}
+                  {index === 0 && (
+                    <span className="ml-2 text-xs font-normal text-gray-500">
+                      Required
+                    </span>
+                  )}
+                </h3>
+
+                {images.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => removeImage(index)}
+                    className="text-sm text-red-600 hover:text-red-700"
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
+
+              <div className="space-y-2">
+                <label
+                  htmlFor={`image-url-${index}`}
+                  className="block text-sm font-medium text-gray-700"
+                >
+                  Image URL *
+                </label>
+
+                <input
+                  id={`image-url-${index}`}
+                  type="url"
+                  value={image.url}
+                  onChange={(event) =>
+                    updateImage(index, "url", event.target.value)
+                  }
+                  required
+                  placeholder="https://example.com/product-image.jpg"
+                  className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm outline-none focus:border-gray-900"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label
+                  htmlFor={`image-alt-${index}`}
+                  className="block text-sm font-medium text-gray-700"
+                >
+                  Alternative Text *
+                </label>
+
+                <input
+                  id={`image-alt-${index}`}
+                  type="text"
+                  value={image.alt}
+                  onChange={(event) =>
+                    updateImage(index, "alt", event.target.value)
+                  }
+                  maxLength={200}
+                  required
+                  placeholder="Describe the product image"
+                  className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm outline-none focus:border-gray-900"
+                />
+              </div>
+
+              <div className="space-y-2">
+                <label
+                  htmlFor={`image-color-${index}`}
+                  className="block text-sm font-medium text-gray-700"
+                >
+                  Associated Color
+                  <span className="ml-1 font-normal text-gray-400">
+                    (Optional)
+                  </span>
+                </label>
+
+                <input
+                  id={`image-color-${index}`}
+                  type="text"
+                  value={image.color}
+                  onChange={(event) =>
+                    updateImage(index, "color", event.target.value)
+                  }
+                  maxLength={60}
+                  placeholder="e.g. black"
+                  className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm outline-none focus:border-gray-900"
+                />
+              </div>
+            </div>
+          ))}
+
+          <button
+            type="button"
+            onClick={addImage}
+            disabled={images.length >= 12}
+            className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            + Add Another Image
+          </button>
+        </section>
       </section>
 
       <div className="flex justify-end">

@@ -99,7 +99,7 @@ export const createProductSchema = z
               .strict(),
           )
           .min(1)
-          .max(12),
+          .max(250),
 
         isFeatured: z.boolean().default(false),
 

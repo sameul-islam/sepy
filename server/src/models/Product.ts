@@ -181,8 +181,8 @@ const productSchema = new mongoose.Schema(
       required: true,
       validate: {
         validator: (images: unknown[]) =>
-          images.length >= 1 && images.length <= 12,
-        message: "A product must have between 1 and 12 images",
+          images.length >= 1 && images.length <= 250,
+        message: "A product must have between 1 and 250 images",
       },
     },
 
