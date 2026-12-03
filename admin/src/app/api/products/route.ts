@@ -274,7 +274,10 @@ export async function POST(request: NextRequest) {
   // 3. Validate the content type.
   const contentType = request.headers.get("content-type");
 
-  if (!contentType?.toLowerCase().startsWith("application/json")) {
+  if (
+    !contentType ||
+    contentType.split(";")[0].trim().toLowerCase() !== "application/json"
+  ) {
     return jsonResponse(
       {
         success: false,
@@ -297,11 +300,60 @@ export async function POST(request: NextRequest) {
     );
   }
 
-  // 5. Parse the product payload.
+  // 5. Read and parse the product payload with a strict body size limit.
+  const MAX_BODY_SIZE = 2_000_000;
+
   let productPayload: unknown;
 
   try {
-    productPayload = await request.json();
+    const reader = request.body?.getReader();
+
+    if (!reader) {
+      return jsonResponse(
+        {
+          success: false,
+          message: "Request body is required",
+        },
+        400,
+      );
+    }
+
+    const chunks: Uint8Array[] = [];
+    let totalBytes = 0;
+
+    while (true) {
+      const { done, value } = await reader.read();
+
+      if (done) break;
+
+      totalBytes += value.byteLength;
+
+      if (totalBytes > MAX_BODY_SIZE) {
+        await reader.cancel();
+
+        return jsonResponse(
+          {
+            success: false,
+            message: "Product request payload is too large",
+          },
+          413,
+        );
+      }
+
+      chunks.push(value);
+    }
+
+    const bodyBytes = new Uint8Array(totalBytes);
+    let offset = 0;
+
+    for (const chunk of chunks) {
+      bodyBytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+
+    const bodyText = new TextDecoder().decode(bodyBytes);
+
+    productPayload = JSON.parse(bodyText);
   } catch {
     return jsonResponse(
       {
@@ -353,7 +405,7 @@ export async function POST(request: NextRequest) {
         },
         body: JSON.stringify(productPayload),
         cache: "no-store",
-        signal: AbortSignal.timeout(15_000),
+        signal: AbortSignal.any([request.signal, AbortSignal.timeout(15_000)]),
       },
     );
   } catch {
@@ -383,7 +435,7 @@ export async function POST(request: NextRequest) {
 
   // 9. Handle backend errors without exposing internal server details.
   if (!backendResponse.ok) {
-    const status = [400, 401, 403, 404, 409, 422, 429].includes(
+    const status = [400, 401, 403, 404, 409, 413, 422, 429].includes(
       backendResponse.status,
     )
       ? backendResponse.status
