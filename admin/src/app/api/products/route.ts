@@ -242,17 +242,23 @@ function isValidOrigin(request: NextRequest): boolean {
   }
 }
 
+function getClientDisconnectResponse(request: NextRequest): Response | null {
+  if (!request.signal.aborted) {
+    return null;
+  }
+
+  return new Response(null, { status: 499 });
+}
+
 function getUpstreamAbortResponse(
   request: NextRequest,
-  error: unknown,
+  timeoutSignal: AbortSignal,
 ): Response | null {
-  // The client disconnected before the upstream request completed.
   if (request.signal.aborted) {
     return new Response(null, { status: 499 });
   }
 
-  // The upstream request exceeded its allowed execution time.
-  if (error instanceof DOMException && error.name === "TimeoutError") {
+  if (timeoutSignal.aborted) {
     return jsonResponse(
       {
         success: false,
@@ -383,8 +389,8 @@ export async function POST(request: NextRequest) {
     }).decode(bodyBytes);
 
     productPayload = JSON.parse(bodyText);
-  } catch (error) {
-    const abortResponse = getUpstreamAbortResponse(request, error);
+  } catch {
+    const abortResponse = getClientDisconnectResponse(request);
 
     if (abortResponse) {
       return abortResponse;
@@ -427,6 +433,13 @@ export async function POST(request: NextRequest) {
   }
 
   // 7. Forward the request to the protected Express API.
+  const upstreamTimeoutSignal = AbortSignal.timeout(15_000);
+
+  const upstreamSignal = AbortSignal.any([
+    request.signal,
+    upstreamTimeoutSignal,
+  ]);
+
   let backendResponse: Response;
 
   try {
@@ -440,11 +453,14 @@ export async function POST(request: NextRequest) {
         },
         body: JSON.stringify(productPayload),
         cache: "no-store",
-        signal: AbortSignal.any([request.signal, AbortSignal.timeout(15_000)]),
+        signal: upstreamSignal,
       },
     );
-  } catch (error) {
-    const abortResponse = getUpstreamAbortResponse(request, error);
+  } catch {
+    const abortResponse = getUpstreamAbortResponse(
+      request,
+      upstreamTimeoutSignal,
+    );
 
     if (abortResponse) {
       return abortResponse;
@@ -464,20 +480,28 @@ export async function POST(request: NextRequest) {
 
   try {
     backendData = await backendResponse.json();
-  } catch (error) {
-    const abortResponse = getUpstreamAbortResponse(request, error);
+  } catch {
+    const abortResponse = getUpstreamAbortResponse(
+      request,
+      upstreamTimeoutSignal,
+    );
 
     if (abortResponse) {
       return abortResponse;
     }
 
-    return jsonResponse(
-      {
-        success: false,
-        message: "Invalid product service response",
-      },
-      502,
-    );
+    if (backendResponse.ok) {
+      return jsonResponse(
+        {
+          success: false,
+          message: "Invalid product service response",
+        },
+        502,
+      );
+    }
+
+    // Preserve the upstream HTTP status even when its error body is not JSON.
+    backendData = null;
   }
 
   // 9. Handle backend errors without exposing internal server details.
