@@ -226,3 +226,210 @@ export async function GET(request: NextRequest) {
     },
   });
 }
+
+function isValidOrigin(request: NextRequest): boolean {
+  const configuredAdminUrl = process.env.ADMIN_URL;
+  const requestOrigin = request.headers.get("origin");
+
+  if (!configuredAdminUrl || !requestOrigin) {
+    return false;
+  }
+
+  try {
+    return new URL(requestOrigin).origin === new URL(configuredAdminUrl).origin;
+  } catch {
+    return false;
+  }
+}
+
+export async function POST(request: NextRequest) {
+  // 1. Validate the request origin to protect against cross-site requests.
+  if (!isValidOrigin(request)) {
+    return jsonResponse(
+      {
+        success: false,
+        message: "Forbidden request origin",
+      },
+      403,
+    );
+  }
+
+  // 2. Read the access token from the HttpOnly cookie.
+  const accessToken = request.cookies.get(ACCESS_COOKIE)?.value;
+
+  if (
+    !accessToken ||
+    accessToken.length > 8192 ||
+    !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(accessToken)
+  ) {
+    return jsonResponse(
+      {
+        success: false,
+        message: "Authentication required",
+      },
+      401,
+    );
+  }
+
+  // 3. Validate the content type.
+  const contentType = request.headers.get("content-type");
+
+  if (!contentType?.toLowerCase().startsWith("application/json")) {
+    return jsonResponse(
+      {
+        success: false,
+        message: "Content-Type must be application/json",
+      },
+      415,
+    );
+  }
+
+  // 4. Reject unusually large request bodies.
+  const contentLength = Number(request.headers.get("content-length"));
+
+  if (Number.isFinite(contentLength) && contentLength > 2_000_000) {
+    return jsonResponse(
+      {
+        success: false,
+        message: "Product request payload is too large",
+      },
+      413,
+    );
+  }
+
+  // 5. Parse the product payload.
+  let productPayload: unknown;
+
+  try {
+    productPayload = await request.json();
+  } catch {
+    return jsonResponse(
+      {
+        success: false,
+        message: "Invalid JSON request body",
+      },
+      400,
+    );
+  }
+
+  if (
+    typeof productPayload !== "object" ||
+    productPayload === null ||
+    Array.isArray(productPayload)
+  ) {
+    return jsonResponse(
+      {
+        success: false,
+        message: "Invalid product request body",
+      },
+      400,
+    );
+  }
+
+  // 6. Read server-only backend configuration.
+  const backendUrl = process.env.BACKEND_API_URL;
+
+  if (!backendUrl) {
+    return jsonResponse(
+      {
+        success: false,
+        message: "Server configuration error",
+      },
+      500,
+    );
+  }
+
+  // 7. Forward the request to the protected Express API.
+  let backendResponse: Response;
+
+  try {
+    backendResponse = await fetch(
+      `${backendUrl.replace(/\/+$/, "")}/api/v1/products`,
+      {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(productPayload),
+        cache: "no-store",
+        signal: AbortSignal.timeout(15_000),
+      },
+    );
+  } catch {
+    return jsonResponse(
+      {
+        success: false,
+        message: "Product service is unavailable",
+      },
+      502,
+    );
+  }
+
+  // 8. Parse the backend response.
+  let backendData: unknown;
+
+  try {
+    backendData = await backendResponse.json();
+  } catch {
+    return jsonResponse(
+      {
+        success: false,
+        message: "Invalid product service response",
+      },
+      502,
+    );
+  }
+
+  // 9. Handle backend errors without exposing internal server details.
+  if (!backendResponse.ok) {
+    const status = [400, 401, 403, 404, 409, 422, 429].includes(
+      backendResponse.status,
+    )
+      ? backendResponse.status
+      : 502;
+
+    const message =
+      typeof backendData === "object" &&
+      backendData !== null &&
+      "message" in backendData &&
+      typeof backendData.message === "string"
+        ? backendData.message
+        : "Unable to create product";
+
+    return jsonResponse(
+      {
+        success: false,
+        message,
+      },
+      status,
+    );
+  }
+
+  // 10. Validate the successful backend response.
+  if (
+    typeof backendData !== "object" ||
+    backendData === null ||
+    !("success" in backendData) ||
+    backendData.success !== true ||
+    !("data" in backendData) ||
+    typeof backendData.data !== "object" ||
+    backendData.data === null ||
+    !("_id" in backendData.data) ||
+    typeof backendData.data._id !== "string"
+  ) {
+    return jsonResponse(
+      {
+        success: false,
+        message: "Invalid product creation response",
+      },
+      502,
+    );
+  }
+
+  // 11. Return the created product response.
+  return jsonResponse(
+    backendData as Record<string, unknown>,
+    backendResponse.status,
+  );
+}

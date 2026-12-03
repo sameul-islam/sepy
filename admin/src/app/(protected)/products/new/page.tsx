@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 
 interface Category {
   _id: string;
@@ -128,6 +129,13 @@ function generateSlug(value: string): string {
 }
 
 export default function NewProductPage() {
+  const router = useRouter();
+
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submissionError, setSubmissionError] = useState("");
+
+  const submissionLock = useRef(false);
+
   const [categories, setCategories] = useState<Category[]>([]);
   const [loadingCategories, setLoadingCategories] = useState(true);
   const [categoryError, setCategoryError] = useState("");
@@ -290,6 +298,12 @@ export default function NewProductPage() {
     1,
     Math.ceil(combinations.length / VARIANT_PAGE_SIZE),
   );
+
+  useEffect(() => {
+    setCurrentVariantPage((current) =>
+      Math.min(Math.max(1, current), totalVariantPages),
+    );
+  }, [totalVariantPages]);
 
   const safeVariantPage = Math.min(currentVariantPage, totalVariantPages);
 
@@ -605,8 +619,237 @@ export default function NewProductPage() {
     (combination) => getVariantError(combination.key) !== "",
   ).length;
 
+  async function handleSubmit() {
+    if (submissionLock.current) return;
+
+    setSubmissionError("");
+
+    // 1. Validate basic product information.
+    if (!name.trim() || !slug.trim() || !description.trim()) {
+      setSubmissionError("Please complete all required product information.");
+      return;
+    }
+
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug.trim())) {
+      setSubmissionError("Please enter a valid product slug.");
+      return;
+    }
+
+    if (!categories.some((item) => item._id === category)) {
+      setSubmissionError("Please select a valid active category.");
+      return;
+    }
+
+    if (!["women", "men", "unisex"].includes(audience)) {
+      setSubmissionError("Please select a valid audience.");
+      return;
+    }
+
+    if (!["draft", "active", "archived"].includes(status)) {
+      setSubmissionError("Please select a valid product status.");
+      return;
+    }
+
+    // 2. Validate product images.
+    if (images.length < 1 || images.length > MAX_PRODUCT_IMAGES) {
+      setSubmissionError("A product must have between 1 and 250 images.");
+      return;
+    }
+
+    for (let index = 0; index < images.length; index++) {
+      const image = images[index];
+
+      if (!image.url.trim() || !image.alt.trim()) {
+        setSubmissionError(
+          `Please complete the URL and alt text for image ${index + 1}, or remove that image.`,
+        );
+        return;
+      }
+
+      try {
+        const parsedUrl = new URL(image.url.trim());
+
+        if (!["http:", "https:"].includes(parsedUrl.protocol)) {
+          throw new Error("Invalid image protocol");
+        }
+      } catch {
+        setSubmissionError(
+          `Image ${index + 1} must have a valid HTTP or HTTPS URL.`,
+        );
+        return;
+      }
+
+      if (image.alt.trim().length > 200) {
+        setSubmissionError(
+          `Image ${index + 1} alt text cannot exceed 200 characters.`,
+        );
+        return;
+      }
+
+      if (image.color && !colors.includes(image.color)) {
+        setSubmissionError(
+          `Image ${index + 1} is assigned to an unavailable color.`,
+        );
+        return;
+      }
+    }
+
+    // 3. Validate selected variants.
+    if (selectedVariantCount < 1) {
+      setSubmissionError("At least one variant must be selected.");
+      return;
+    }
+
+    if (selectedVariantCount > 100) {
+      setSubmissionError("A maximum of 100 variants can be created.");
+      return;
+    }
+
+    if (invalidVariantCount > 0) {
+      setSubmissionError(
+        `${invalidVariantCount} selected variant(s) contain invalid information. Please correct them before submitting.`,
+      );
+      return;
+    }
+
+    // 4. Build the backend-compatible payload.
+    const variants = enabledCombinations.map((combination) => {
+      const variant = variantDrafts[combination.key];
+
+      return {
+        sku: variant.sku.trim().toUpperCase(),
+
+        ...(combination.size ? { size: combination.size } : {}),
+
+        ...(combination.color ? { color: combination.color } : {}),
+
+        price: Number(variant.price),
+
+        ...(variant.compareAtPrice.trim()
+          ? { compareAtPrice: Number(variant.compareAtPrice) }
+          : {}),
+
+        stock: Number(variant.stock),
+      };
+    });
+
+    const payload = {
+      name: name.trim(),
+      slug: slug.trim(),
+      description: description.trim(),
+      category,
+      audience,
+
+      images: images.map((image) => ({
+        url: image.url.trim(),
+        alt: image.alt.trim(),
+        ...(image.color ? { color: image.color } : {}),
+      })),
+
+      variants,
+      status,
+    };
+
+    // 5. Submit exactly once at a time.
+    submissionLock.current = true;
+    setIsSubmitting(true);
+
+    try {
+      const response = await fetch("/api/products", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      });
+
+      const result: unknown = await response.json();
+
+      if (response.status === 401) {
+        window.location.replace(
+          `/session/refresh?returnTo=${encodeURIComponent("/products/new")}`,
+        );
+        return;
+      }
+
+      if (
+        typeof result !== "object" ||
+        result === null ||
+        !("success" in result) ||
+        result.success !== true
+      ) {
+        const message =
+          typeof result === "object" &&
+          result !== null &&
+          "message" in result &&
+          typeof result.message === "string"
+            ? result.message
+            : "Unable to create product.";
+
+        throw new Error(message);
+      }
+
+      // 6. Clear the draft only after successful creation.
+      try {
+        localStorage.removeItem(PRODUCT_DRAFT_STORAGE_KEY);
+      } catch (error) {
+        console.error("Unable to clear product draft:", error);
+      }
+
+      // 7. Navigate to the product listing.
+      router.push("/products");
+      router.refresh();
+    } catch (error) {
+      setSubmissionError(
+        error instanceof Error
+          ? error.message
+          : "Something went wrong while creating the product.",
+      );
+    } finally {
+      submissionLock.current = false;
+      setIsSubmitting(false);
+    }
+  }
+
+  useEffect(() => {
+    setVariantDrafts((current) => {
+      let enabledCount = 0;
+      let hasChanges = false;
+
+      const next = { ...current };
+
+      for (const combination of combinations) {
+        const variant = next[combination.key];
+
+        if (!variant?.enabled) {
+          continue;
+        }
+
+        enabledCount++;
+
+        if (enabledCount > 100) {
+          next[combination.key] = {
+            ...variant,
+            enabled: false,
+          };
+
+          hasChanges = true;
+        }
+      }
+
+      return hasChanges ? next : current;
+    });
+  }, [combinations]);
+
   return (
-    <div className="mx-auto w-full max-w-5xl space-y-8 p-6">
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        void handleSubmit();
+      }}
+      className="mx-auto w-full max-w-5xl space-y-8 p-6"
+    >
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <Link
@@ -1423,14 +1666,33 @@ export default function NewProductPage() {
         </section>
       </section>
 
-      <div className="flex justify-end">
-        <Link
-          href="/products"
-          className="rounded-lg border border-gray-300 px-5 py-3 text-sm font-medium text-gray-700 hover:bg-gray-50"
-        >
-          Cancel
-        </Link>
+      <div className="space-y-4">
+        {submissionError && (
+          <p
+            role="alert"
+            className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700"
+          >
+            {submissionError}
+          </p>
+        )}
+
+        <div className="flex flex-wrap justify-end gap-3">
+          <Link
+            href="/products"
+            className="rounded-lg border border-gray-300 px-5 py-3 text-sm font-medium text-gray-700 hover:bg-gray-50"
+          >
+            Cancel
+          </Link>
+
+          <button
+            type="submit"
+            disabled={isSubmitting || loadingCategories}
+            className="rounded-lg bg-gray-900 px-6 py-3 text-sm font-medium text-white hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {isSubmitting ? "Creating Product..." : "Create Product"}
+          </button>
+        </div>
       </div>
-    </div>
+    </form>
   );
 }
