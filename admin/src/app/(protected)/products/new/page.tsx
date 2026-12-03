@@ -501,6 +501,18 @@ export default function NewProductPage() {
     );
   }
 
+  function syncVariantDrafts(nextColors: string[], nextSizes: string[]) {
+    const nextCombinations = buildVariantCombinations(nextColors, nextSizes);
+
+    const nextDrafts = ensureVariantDrafts(
+      nextCombinations,
+      variantDrafts,
+      slug,
+    );
+
+    setVariantDrafts(nextDrafts);
+  }
+
   function addColor() {
     const normalizedColor = newColor.trim().toLowerCase();
 
@@ -519,8 +531,10 @@ export default function NewProductPage() {
       return;
     }
 
+    const nextColors = [...colors, normalizedColor];
+
     const nextCombinationCount =
-      Math.max(1, colors.length + 1) * Math.max(1, sizes.length);
+      Math.max(1, nextColors.length) * Math.max(1, sizes.length);
 
     if (nextCombinationCount > MAX_POSSIBLE_VARIANT_COMBINATIONS) {
       setColorError(
@@ -529,14 +543,18 @@ export default function NewProductPage() {
       return;
     }
 
-    setColors((current) => [...current, normalizedColor]);
+    syncVariantDrafts(nextColors, sizes);
+    setColors(nextColors);
     setCurrentVariantPage(1);
     setNewColor("");
     setColorError("");
   }
 
   function removeColor(colorToRemove: string) {
-    setColors((current) => current.filter((color) => color !== colorToRemove));
+    const nextColors = colors.filter((color) => color !== colorToRemove);
+
+    syncVariantDrafts(nextColors, sizes);
+    setColors(nextColors);
     setCurrentVariantPage(1);
 
     // Images assigned to the removed color become shared images.
@@ -565,8 +583,10 @@ export default function NewProductPage() {
       return;
     }
 
+    const nextSizes = [...sizes, normalizedSize];
+
     const nextCombinationCount =
-      Math.max(1, colors.length) * Math.max(1, sizes.length + 1);
+      Math.max(1, colors.length) * Math.max(1, nextSizes.length);
 
     if (nextCombinationCount > MAX_POSSIBLE_VARIANT_COMBINATIONS) {
       setSizeError(
@@ -575,14 +595,18 @@ export default function NewProductPage() {
       return;
     }
 
-    setSizes((current) => [...current, normalizedSize]);
+    syncVariantDrafts(colors, nextSizes);
+    setSizes(nextSizes);
     setCurrentVariantPage(1);
     setNewSize("");
     setSizeError("");
   }
 
   function removeSize(sizeToRemove: string) {
-    setSizes((current) => current.filter((size) => size !== sizeToRemove));
+    const nextSizes = sizes.filter((size) => size !== sizeToRemove);
+
+    syncVariantDrafts(colors, nextSizes);
+    setSizes(nextSizes);
     setCurrentVariantPage(1);
   }
 
