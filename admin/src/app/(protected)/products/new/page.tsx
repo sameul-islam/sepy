@@ -128,6 +128,119 @@ function generateSlug(value: string): string {
     .slice(0, 180);
 }
 
+function buildVariantCombinations(
+  colors: string[],
+  sizes: string[],
+): VariantCombination[] {
+  const result: VariantCombination[] = [];
+
+  if (colors.length > 0 && sizes.length > 0) {
+    for (const color of colors) {
+      for (const size of sizes) {
+        result.push({
+          key: JSON.stringify([color, size]),
+          color,
+          size,
+        });
+      }
+    }
+  } else if (colors.length > 0) {
+    for (const color of colors) {
+      result.push({
+        key: JSON.stringify([color, ""]),
+        color,
+        size: "",
+      });
+    }
+  } else if (sizes.length > 0) {
+    for (const size of sizes) {
+      result.push({
+        key: JSON.stringify(["", size]),
+        color: "",
+        size,
+      });
+    }
+  } else {
+    result.push({
+      key: JSON.stringify(["", ""]),
+      color: "",
+      size: "",
+    });
+  }
+
+  return result;
+}
+
+function ensureVariantDrafts(
+  combinations: VariantCombination[],
+  existingDrafts: Record<string, VariantDraft>,
+  slug: string,
+): Record<string, VariantDraft> {
+  const next = { ...existingDrafts };
+
+  let enabledCount = 0;
+
+  // Keep at most 100 existing variants enabled.
+  for (const combination of combinations) {
+    const existingVariant = next[combination.key];
+
+    if (!existingVariant?.enabled) {
+      continue;
+    }
+
+    if (enabledCount >= 100) {
+      next[combination.key] = {
+        ...existingVariant,
+        enabled: false,
+      };
+    } else {
+      enabledCount++;
+    }
+  }
+
+  for (const combination of combinations) {
+    if (next[combination.key]) {
+      continue;
+    }
+
+    const skuParts = [slug, combination.color, combination.size]
+      .filter(Boolean)
+      .map((value) =>
+        value
+          .trim()
+          .toUpperCase()
+          .replace(/[^A-Z0-9]+/g, "-")
+          .replace(/^-|-$/g, ""),
+      );
+
+    const skuBase = skuParts.join("-") || "PRODUCT";
+
+    const suffix = crypto
+      .randomUUID()
+      .replace(/-/g, "")
+      .slice(0, 8)
+      .toUpperCase();
+
+    const sku = `${skuBase.slice(0, 55)}-${suffix}`;
+
+    const enabled = enabledCount < 100;
+
+    next[combination.key] = {
+      sku,
+      price: "",
+      compareAtPrice: "",
+      stock: "0",
+      enabled,
+    };
+
+    if (enabled) {
+      enabledCount++;
+    }
+  }
+
+  return next;
+}
+
 export default function NewProductPage() {
   const router = useRouter();
 
@@ -170,6 +283,12 @@ export default function NewProductPage() {
 
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
+      let restoredColors: string[] = [];
+      let restoredSizes: string[] = [];
+      let restoredSlug = "";
+
+      let restoredVariantDrafts: Record<string, VariantDraft> = {};
+
       try {
         const savedDraft = localStorage.getItem(PRODUCT_DRAFT_STORAGE_KEY);
 
@@ -179,6 +298,11 @@ export default function NewProductPage() {
           if (!isProductDraft(parsedDraft)) {
             localStorage.removeItem(PRODUCT_DRAFT_STORAGE_KEY);
           } else {
+            restoredColors = parsedDraft.colors;
+            restoredSizes = parsedDraft.sizes;
+            restoredSlug = parsedDraft.slug;
+            restoredVariantDrafts = parsedDraft.variantDrafts;
+
             setName(parsedDraft.name);
             setSlug(parsedDraft.slug);
             setSlugManuallyEdited(parsedDraft.slugManuallyEdited);
@@ -193,13 +317,23 @@ export default function NewProductPage() {
 
             setSizes(parsedDraft.sizes);
             setNewSize(parsedDraft.newSize);
-
-            setVariantDrafts(parsedDraft.variantDrafts);
           }
         }
       } catch (error) {
         console.error("Unable to restore product draft:", error);
       } finally {
+        const restoredCombinations = buildVariantCombinations(
+          restoredColors,
+          restoredSizes,
+        );
+
+        const completeVariantDrafts = ensureVariantDrafts(
+          restoredCombinations,
+          restoredVariantDrafts,
+          restoredSlug,
+        );
+
+        setVariantDrafts(completeVariantDrafts);
         setIsDraftLoaded(true);
       }
     }, 0);
@@ -255,49 +389,10 @@ export default function NewProductPage() {
     variantDrafts,
   ]);
 
-  const combinations = useMemo<VariantCombination[]>(() => {
-    const result: VariantCombination[] = [];
-
-    // Color × Size combinations
-    if (colors.length > 0 && sizes.length > 0) {
-      for (const color of colors) {
-        for (const size of sizes) {
-          result.push({
-            key: JSON.stringify([color, size]),
-            color,
-            size,
-          });
-        }
-      }
-    } else if (colors.length > 0) {
-      // Color-only products
-      for (const color of colors) {
-        result.push({
-          key: JSON.stringify([color, ""]),
-          color,
-          size: "",
-        });
-      }
-    } else if (sizes.length > 0) {
-      // Size-only products
-      for (const size of sizes) {
-        result.push({
-          key: JSON.stringify(["", size]),
-          color: "",
-          size,
-        });
-      }
-    } else {
-      // Products without color or size variations
-      result.push({
-        key: JSON.stringify(["", ""]),
-        color: "",
-        size: "",
-      });
-    }
-
-    return result;
-  }, [colors, sizes]);
+  const combinations = useMemo(
+    () => buildVariantCombinations(colors, sizes),
+    [colors, sizes],
+  );
 
   const totalVariantPages = Math.max(
     1,
@@ -312,58 +407,6 @@ export default function NewProductPage() {
 
     return combinations.slice(startIndex, endIndex);
   }, [combinations, safeVariantPage]);
-
-  useEffect(() => {
-    setVariantDrafts((current) => {
-      const next = { ...current };
-
-      let enabledCount = combinations.filter(
-        (combination) => next[combination.key]?.enabled,
-      ).length;
-
-      for (const combination of paginatedCombinations) {
-        if (next[combination.key]) {
-          continue;
-        }
-
-        const skuParts = [slug, combination.color, combination.size]
-          .filter(Boolean)
-          .map((value) =>
-            value
-              .trim()
-              .toUpperCase()
-              .replace(/[^A-Z0-9]+/g, "-")
-              .replace(/^-|-$/g, ""),
-          );
-
-        const skuBase = skuParts.join("-") || "PRODUCT";
-
-        const suffix = crypto
-          .randomUUID()
-          .replace(/-/g, "")
-          .slice(0, 8)
-          .toUpperCase();
-
-        const sku = `${skuBase.slice(0, 55)}-${suffix}`;
-
-        const enabled = enabledCount < 100;
-
-        next[combination.key] = {
-          sku,
-          price: "",
-          compareAtPrice: "",
-          stock: "0",
-          enabled,
-        };
-
-        if (enabled) {
-          enabledCount++;
-        }
-      }
-
-      return next;
-    });
-  }, [combinations, paginatedCombinations, slug]);
 
   useEffect(() => {
     let cancelled = false;
@@ -835,36 +878,6 @@ export default function NewProductPage() {
       setIsSubmitting(false);
     }
   }
-
-  useEffect(() => {
-    setVariantDrafts((current) => {
-      let enabledCount = 0;
-      let hasChanges = false;
-
-      const next = { ...current };
-
-      for (const combination of combinations) {
-        const variant = next[combination.key];
-
-        if (!variant?.enabled) {
-          continue;
-        }
-
-        enabledCount++;
-
-        if (enabledCount > 100) {
-          next[combination.key] = {
-            ...variant,
-            enabled: false,
-          };
-
-          hasChanges = true;
-        }
-      }
-
-      return hasChanges ? next : current;
-    });
-  }, [combinations]);
 
   return (
     <form
