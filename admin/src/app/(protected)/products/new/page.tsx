@@ -713,6 +713,13 @@ export default function NewProductPage() {
   async function handleSubmit() {
     if (submissionLock.current) return;
 
+    if (!isDraftLoaded) {
+      setSubmissionError(
+        "Product draft is still loading. Please wait before submitting.",
+      );
+      return;
+    }
+
     setSubmissionError("");
 
     // 1. Validate basic product information.
@@ -783,6 +790,18 @@ export default function NewProductPage() {
         );
         return;
       }
+    }
+
+    // Ensure every current combination has an initialized draft.
+    const missingVariantCount = combinations.filter(
+      (combination) => !variantDrafts[combination.key],
+    ).length;
+
+    if (missingVariantCount > 0) {
+      setSubmissionError(
+        `${missingVariantCount} variant combination(s) are not initialized. Please wait and try again.`,
+      );
+      return;
     }
 
     // 3. Validate selected variants.
@@ -1747,7 +1766,7 @@ export default function NewProductPage() {
 
           <button
             type="submit"
-            disabled={isSubmitting || loadingCategories}
+            disabled={isSubmitting || loadingCategories || !isDraftLoaded}
             className="rounded-lg bg-gray-900 px-6 py-3 text-sm font-medium text-white hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isSubmitting ? "Creating Product..." : "Create Product"}

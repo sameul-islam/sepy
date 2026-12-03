@@ -155,26 +155,18 @@ export const createProductSchema = z
           path: ["variants"],
         },
       )
+
       .refine(
         (data) => {
-          const combinations = data.variants
-            .filter(
-              (variant) =>
-                variant.size !== undefined && variant.color !== undefined,
-            )
-
-            .map((variant) => {
-              const size = variant.size?.toLowerCase();
-              const color = variant.color?.toLowerCase();
-
-              return `${size}::${color}`;
-            });
+          const combinations = data.variants.map((variant) =>
+            JSON.stringify([variant.color ?? "", variant.size ?? ""]),
+          );
 
           return new Set(combinations).size === combinations.length;
         },
         {
           message:
-            "Variant size and color combinations must be unique within a product",
+            "Variant color and size combinations must be unique within a product",
           path: ["variants"],
         },
       ),
