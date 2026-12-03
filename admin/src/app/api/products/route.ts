@@ -242,6 +242,29 @@ function isValidOrigin(request: NextRequest): boolean {
   }
 }
 
+function getUpstreamAbortResponse(
+  request: NextRequest,
+  error: unknown,
+): Response | null {
+  // The client disconnected before the upstream request completed.
+  if (request.signal.aborted) {
+    return new Response(null, { status: 499 });
+  }
+
+  // The upstream request exceeded its allowed execution time.
+  if (error instanceof DOMException && error.name === "TimeoutError") {
+    return jsonResponse(
+      {
+        success: false,
+        message: "Product service request timed out",
+      },
+      504,
+    );
+  }
+
+  return null;
+}
+
 export async function POST(request: NextRequest) {
   // 1. Validate the request origin to protect against cross-site requests.
   if (!isValidOrigin(request)) {
@@ -329,7 +352,11 @@ export async function POST(request: NextRequest) {
       totalBytes += value.byteLength;
 
       if (totalBytes > MAX_BODY_SIZE) {
-        await reader.cancel();
+        try {
+          await reader.cancel();
+        } catch {
+          // Ignore cancellation errors and preserve the correct 413 response.
+        }
 
         return jsonResponse(
           {
@@ -351,10 +378,18 @@ export async function POST(request: NextRequest) {
       offset += chunk.byteLength;
     }
 
-    const bodyText = new TextDecoder().decode(bodyBytes);
+    const bodyText = new TextDecoder("utf-8", {
+      fatal: true,
+    }).decode(bodyBytes);
 
     productPayload = JSON.parse(bodyText);
-  } catch {
+  } catch (error) {
+    const abortResponse = getUpstreamAbortResponse(request, error);
+
+    if (abortResponse) {
+      return abortResponse;
+    }
+
     return jsonResponse(
       {
         success: false,
@@ -408,7 +443,13 @@ export async function POST(request: NextRequest) {
         signal: AbortSignal.any([request.signal, AbortSignal.timeout(15_000)]),
       },
     );
-  } catch {
+  } catch (error) {
+    const abortResponse = getUpstreamAbortResponse(request, error);
+
+    if (abortResponse) {
+      return abortResponse;
+    }
+
     return jsonResponse(
       {
         success: false,
@@ -423,7 +464,13 @@ export async function POST(request: NextRequest) {
 
   try {
     backendData = await backendResponse.json();
-  } catch {
+  } catch (error) {
+    const abortResponse = getUpstreamAbortResponse(request, error);
+
+    if (abortResponse) {
+      return abortResponse;
+    }
+
     return jsonResponse(
       {
         success: false,
@@ -441,13 +488,18 @@ export async function POST(request: NextRequest) {
       ? backendResponse.status
       : 502;
 
-    const message =
-      typeof backendData === "object" &&
-      backendData !== null &&
-      "message" in backendData &&
-      typeof backendData.message === "string"
-        ? backendData.message
-        : "Unable to create product";
+    const errorMessages: Record<number, string> = {
+      400: "Invalid product data. Please review your information.",
+      401: "Your session is invalid or expired. Please log in again.",
+      403: "You are not authorized to create products.",
+      404: "The requested resource was not found.",
+      409: "A product or variant with conflicting data already exists.",
+      413: "Product request payload is too large.",
+      422: "Product validation failed. Please review your information.",
+      429: "Too many requests. Please try again later.",
+    };
+
+    const message = errorMessages[status] ?? "Unable to create product";
 
     return jsonResponse(
       {
@@ -460,6 +512,7 @@ export async function POST(request: NextRequest) {
 
   // 10. Validate the successful backend response.
   if (
+    backendResponse.status !== 201 ||
     typeof backendData !== "object" ||
     backendData === null ||
     !("success" in backendData) ||
@@ -468,7 +521,8 @@ export async function POST(request: NextRequest) {
     typeof backendData.data !== "object" ||
     backendData.data === null ||
     !("_id" in backendData.data) ||
-    typeof backendData.data._id !== "string"
+    typeof backendData.data._id !== "string" ||
+    !/^[a-f\d]{24}$/i.test(backendData.data._id)
   ) {
     return jsonResponse(
       {
