@@ -18,6 +18,8 @@ interface ProductImage {
 
 const MAX_PRODUCT_IMAGES = 250;
 
+const MAX_POSSIBLE_VARIANT_COMBINATIONS = 1000;
+
 interface CategoryResponse {
   success: boolean;
   message?: string;
@@ -284,8 +286,8 @@ export default function NewProductPage() {
     setVariantDrafts((current) => {
       const next = { ...current };
 
-      let enabledCount = Object.values(next).filter(
-        (variant) => variant.enabled,
+      let enabledCount = combinations.filter(
+        (combination) => next[combination.key]?.enabled,
       ).length;
 
       for (const combination of combinations) {
@@ -443,6 +445,16 @@ export default function NewProductPage() {
       return;
     }
 
+    const nextCombinationCount =
+      Math.max(1, colors.length + 1) * Math.max(1, sizes.length);
+
+    if (nextCombinationCount > MAX_POSSIBLE_VARIANT_COMBINATIONS) {
+      setColorError(
+        `Adding this color would exceed the maximum of ${MAX_POSSIBLE_VARIANT_COMBINATIONS} possible combinations.`,
+      );
+      return;
+    }
+
     setColors((current) => [...current, normalizedColor]);
     setNewColor("");
     setColorError("");
@@ -474,6 +486,16 @@ export default function NewProductPage() {
 
     if (sizes.includes(normalizedSize)) {
       setSizeError("This size has already been added.");
+      return;
+    }
+
+    const nextCombinationCount =
+      Math.max(1, colors.length) * Math.max(1, sizes.length + 1);
+
+    if (nextCombinationCount > MAX_POSSIBLE_VARIANT_COMBINATIONS) {
+      setSizeError(
+        `Adding this size would exceed the maximum of ${MAX_POSSIBLE_VARIANT_COMBINATIONS} possible combinations.`,
+      );
       return;
     }
 

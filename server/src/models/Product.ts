@@ -110,9 +110,9 @@ const productSearchSchema = new mongoose.Schema(
       default: [],
       validate: {
         validator: (items: string[]) =>
-          items.length <= 30 &&
+          items.length <= 100 &&
           items.every((item) => item.trim().length > 0 && item.length <= 60),
-        message: "Search colors must contain up to 30 valid items",
+        message: "Search colors must contain up to 100 valid items",
       },
     },
   },
