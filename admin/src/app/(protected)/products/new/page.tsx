@@ -90,28 +90,117 @@ function isProductDraft(value: unknown): value is ProductDraft {
     return false;
   }
 
+  const MAX_IMAGES = 250;
+  const MAX_COLORS = 60;
+  const MAX_SIZES = 40;
+  const MAX_VARIANT_COMBINATIONS = 1000;
+
+  if (
+    draft.images.length > MAX_IMAGES ||
+    draft.colors.length > MAX_COLORS ||
+    draft.sizes.length > MAX_SIZES ||
+    Object.keys(draft.variantDrafts).length > MAX_VARIANT_COMBINATIONS ||
+    Math.max(1, draft.colors.length) * Math.max(1, draft.sizes.length) >
+      MAX_VARIANT_COMBINATIONS
+  ) {
+    return false;
+  }
+
+  if (
+    draft.name.length > 160 ||
+    draft.slug.length > 180 ||
+    draft.description.length > 10000 ||
+    draft.newColor.length > 60 ||
+    draft.newSize.length > 40 ||
+    !["women", "men", "unisex"].includes(draft.audience) ||
+    !["draft", "active", "archived"].includes(draft.status)
+  ) {
+    return false;
+  }
+
+  const draftColors = draft.colors as string[];
+
   const validImages = draft.images.every(
     (image) =>
       typeof image === "object" &&
       image !== null &&
+      !Array.isArray(image) &&
       typeof image.url === "string" &&
+      image.url.trim().length > 0 &&
+      image.url.length <= 2048 &&
       typeof image.alt === "string" &&
-      typeof image.color === "string",
+      image.alt.trim().length > 0 &&
+      image.alt.length <= 200 &&
+      typeof image.color === "string" &&
+      (image.color === "" || draftColors.includes(image.color)),
   );
 
-  const validColors = draft.colors.every((color) => typeof color === "string");
+  const validColors =
+    draft.colors.every(
+      (color) =>
+        typeof color === "string" &&
+        color.length > 0 &&
+        color === color.trim().toLowerCase(),
+    ) && new Set(draft.colors).size === draft.colors.length;
 
-  const validSizes = draft.sizes.every((size) => typeof size === "string");
+  const validSizes =
+    draft.sizes.every(
+      (size) =>
+        typeof size === "string" &&
+        size.length > 0 &&
+        size === size.trim().toUpperCase(),
+    ) && new Set(draft.sizes).size === draft.sizes.length;
 
-  const validVariants = Object.values(draft.variantDrafts).every(
-    (variant) =>
-      typeof variant === "object" &&
-      variant !== null &&
-      typeof variant.sku === "string" &&
-      typeof variant.price === "string" &&
-      typeof variant.compareAtPrice === "string" &&
-      typeof variant.stock === "string" &&
-      typeof variant.enabled === "boolean",
+  const validVariants = Object.entries(draft.variantDrafts).every(
+    ([key, variant]) => {
+      if (
+        typeof variant !== "object" ||
+        variant === null ||
+        typeof variant.sku !== "string" ||
+        variant.sku.length > 64 ||
+        typeof variant.price !== "string" ||
+        variant.price.length > 32 ||
+        typeof variant.compareAtPrice !== "string" ||
+        variant.compareAtPrice.length > 32 ||
+        typeof variant.stock !== "string" ||
+        variant.stock.length > 16 ||
+        typeof variant.enabled !== "boolean"
+      ) {
+        return false;
+      }
+
+      try {
+        const combination: unknown = JSON.parse(key);
+
+        if (
+          !Array.isArray(combination) ||
+          combination.length !== 2 ||
+          typeof combination[0] !== "string" ||
+          typeof combination[1] !== "string" ||
+          JSON.stringify(combination) !== key
+        ) {
+          return false;
+        }
+
+        const [color, size] = combination;
+
+        const validColor =
+          color === "" ||
+          (color.length <= 60 &&
+            color.length > 0 &&
+            color === color.trim().toLowerCase());
+
+        const validSize =
+          size === "" ||
+          (size.length <= 40 &&
+            size.length > 0 &&
+            size === size.trim().toUpperCase());
+
+        return validColor && validSize;
+      } catch {
+        return false;
+      }
+    },
   );
 
   return validImages && validColors && validSizes && validVariants;
@@ -180,6 +269,12 @@ function ensureVariantDrafts(
 
   let enabledCount = 0;
 
+  const usedSkus = new Set(
+    Object.values(next)
+      .map((variant) => variant.sku.trim().toUpperCase())
+      .filter(Boolean),
+  );
+
   // Keep at most 100 existing variants enabled.
   for (const combination of combinations) {
     const existingVariant = next[combination.key];
@@ -215,13 +310,15 @@ function ensureVariantDrafts(
 
     const skuBase = skuParts.join("-") || "PRODUCT";
 
-    const suffix = crypto
-      .randomUUID()
-      .replace(/-/g, "")
-      .slice(0, 8)
-      .toUpperCase();
+    let sku = "";
 
-    const sku = `${skuBase.slice(0, 55)}-${suffix}`;
+    do {
+      const suffix = crypto.randomUUID().toUpperCase();
+
+      sku = `${skuBase.slice(0, 27)}-${suffix}`;
+    } while (usedSkus.has(sku));
+
+    usedSkus.add(sku);
 
     const enabled = enabledCount < 100;
 
@@ -653,7 +750,7 @@ export default function NewProductPage() {
 
   const skuCounts = new Map<string, number>();
 
-  for (const combination of enabledCombinations) {
+  for (const combination of combinations) {
     const sku = variantDrafts[combination.key]?.sku.trim().toUpperCase();
 
     if (sku) {
