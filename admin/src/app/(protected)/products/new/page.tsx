@@ -26,9 +26,42 @@ const VARIANT_PAGE_SIZE = 20;
 interface CategoryResponse {
   success: boolean;
   message?: string;
-  data?: {
+  data: {
     categories: Category[];
   };
+}
+
+function isCategoryResponse(value: unknown): value is CategoryResponse {
+  if (typeof value !== "object" || value === null) {
+    return false;
+  }
+
+  if (
+    !("success" in value) ||
+    value.success !== true ||
+    !("data" in value) ||
+    typeof value.data !== "object" ||
+    value.data === null ||
+    !("categories" in value.data) ||
+    !Array.isArray(value.data.categories)
+  ) {
+    return false;
+  }
+
+  return value.data.categories.every(
+    (category: unknown) =>
+      typeof category === "object" &&
+      category !== null &&
+      "_id" in category &&
+      typeof category._id === "string" &&
+      /^[a-f\d]{24}$/i.test(category._id) &&
+      "name" in category &&
+      typeof category.name === "string" &&
+      "slug" in category &&
+      typeof category.slug === "string" &&
+      "isActive" in category &&
+      typeof category.isActive === "boolean",
+  );
 }
 
 interface VariantCombination {
@@ -519,8 +552,7 @@ export default function NewProductPage() {
           cache: "no-store",
         });
 
-        const result: CategoryResponse = await response.json();
-
+        // Handle expired authentication before parsing the response.
         if (response.status === 401) {
           window.location.replace(
             `/session/refresh?returnTo=${encodeURIComponent("/products/new")}`,
@@ -528,8 +560,31 @@ export default function NewProductPage() {
           return;
         }
 
-        if (!response.ok || !result.success || !result.data) {
-          throw new Error(result.message || "Unable to load categories");
+        // Parse the response safely.
+        let result: unknown;
+
+        try {
+          result = await response.json();
+        } catch {
+          throw new Error(
+            response.ok
+              ? "The server returned an invalid response while loading categories."
+              : `Unable to load categories (HTTP ${response.status}). Please try again.`,
+          );
+        }
+
+        if (!response.ok || !isCategoryResponse(result)) {
+          const message =
+            typeof result === "object" &&
+            result !== null &&
+            "success" in result &&
+            result.success !== true &&
+            "message" in result &&
+            typeof result.message === "string"
+              ? result.message
+              : `Unable to load categories. Unexpected server response (HTTP ${response.status}).`;
+
+          throw new Error(message);
         }
 
         if (!cancelled) {
