@@ -359,9 +359,11 @@ export async function POST(request: NextRequest) {
 
       if (totalBytes > MAX_BODY_SIZE) {
         try {
-          await reader.cancel();
+          void reader.cancel().catch(() => {
+            // Ignore cancellation errors and preserve the correct 413 response.
+          });
         } catch {
-          // Ignore cancellation errors and preserve the correct 413 response.
+          // Ignore synchronous cancellation errors as well.
         }
 
         return jsonResponse(

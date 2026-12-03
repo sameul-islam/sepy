@@ -20,7 +20,16 @@ app.use(
     allowedHeaders: ["Content-Type", "Authorization"],
   }),
 );
-app.use(express.json({ limit: "100kb" }));
+app.use(
+  express.json({
+    limit: "100kb",
+    type: (req) =>
+      !(
+        req.method === "POST" &&
+        /^\/api\/v1\/products\/?(?:\?|$)/.test(req.url ?? "")
+      ),
+  }),
+);
 app.use(cookieParser());
 
 app.use("/api/v1/health", healthRoutes);

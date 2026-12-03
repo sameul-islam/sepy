@@ -1,4 +1,4 @@
-import { Router } from "express";
+import express, { Router } from "express";
 import {
   getProducts,
   getFeaturedProductsController,
@@ -102,6 +102,7 @@ router.patch(
 router.post(
   "/",
   requireAdmin,
+  express.json({ limit: "2mb" }),
   validate(createProductSchema),
   createProductController,
 );

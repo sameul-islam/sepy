@@ -8,6 +8,28 @@ const errorHandler = (
   res: Response,
   _next: NextFunction,
 ): void => {
+  const parserError = error as Error & {
+    type?: string;
+  };
+
+  if (parserError.type === "entity.too.large") {
+    res.status(413).json({
+      success: false,
+      message: "Request payload is too large",
+    });
+
+    return;
+  }
+
+  if (parserError.type === "entity.parse.failed") {
+    res.status(400).json({
+      success: false,
+      message: "Invalid JSON request body",
+    });
+
+    return;
+  }
+
   if (error instanceof AppError) {
     console.error(error.message);
 
