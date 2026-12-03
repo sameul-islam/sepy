@@ -73,7 +73,20 @@ export const createProductSchema = z
           .array(
             z
               .object({
-                url: z.string().trim().url(),
+                url: z
+                  .string()
+                  .trim()
+                  .url()
+                  .refine(
+                    (value) => {
+                      const protocol = new URL(value).protocol;
+
+                      return protocol === "http:" || protocol === "https:";
+                    },
+                    {
+                      message: "Image URL must use HTTP or HTTPS",
+                    },
+                  ),
                 alt: z.string().trim().min(1).max(200),
                 color: z
                   .string()
