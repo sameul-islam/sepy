@@ -20,6 +20,8 @@ const MAX_PRODUCT_IMAGES = 250;
 
 const MAX_POSSIBLE_VARIANT_COMBINATIONS = 1000;
 
+const VARIANT_PAGE_SIZE = 20;
+
 interface CategoryResponse {
   success: boolean;
   message?: string;
@@ -154,6 +156,8 @@ export default function NewProductPage() {
     Record<string, VariantDraft>
   >({});
 
+  const [currentVariantPage, setCurrentVariantPage] = useState(1);
+
   const [isDraftLoaded, setIsDraftLoaded] = useState(false);
 
   useEffect(() => {
@@ -282,6 +286,20 @@ export default function NewProductPage() {
     return result;
   }, [colors, sizes]);
 
+  const totalVariantPages = Math.max(
+    1,
+    Math.ceil(combinations.length / VARIANT_PAGE_SIZE),
+  );
+
+  const safeVariantPage = Math.min(currentVariantPage, totalVariantPages);
+
+  const paginatedCombinations = useMemo(() => {
+    const startIndex = (safeVariantPage - 1) * VARIANT_PAGE_SIZE;
+    const endIndex = startIndex + VARIANT_PAGE_SIZE;
+
+    return combinations.slice(startIndex, endIndex);
+  }, [combinations, safeVariantPage]);
+
   useEffect(() => {
     setVariantDrafts((current) => {
       const next = { ...current };
@@ -290,7 +308,7 @@ export default function NewProductPage() {
         (combination) => next[combination.key]?.enabled,
       ).length;
 
-      for (const combination of combinations) {
+      for (const combination of paginatedCombinations) {
         if (next[combination.key]) {
           continue;
         }
@@ -332,7 +350,7 @@ export default function NewProductPage() {
 
       return next;
     });
-  }, [combinations, slug]);
+  }, [combinations, paginatedCombinations, slug]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1168,7 +1186,51 @@ export default function NewProductPage() {
           )}
 
           <div className="space-y-4">
-            {combinations.map((combination, index) => {
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-gray-200 p-4">
+              <p className="text-sm text-gray-600">
+                Showing {(safeVariantPage - 1) * VARIANT_PAGE_SIZE + 1}
+                {" – "}
+                {Math.min(
+                  safeVariantPage * VARIANT_PAGE_SIZE,
+                  combinations.length,
+                )}
+                {" of "}
+                {combinations.length} combinations
+              </p>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCurrentVariantPage((current) => Math.max(1, current - 1))
+                  }
+                  disabled={safeVariantPage <= 1}
+                  className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Previous
+                </button>
+
+                <span className="min-w-20 text-center text-sm text-gray-600">
+                  Page {safeVariantPage} of {totalVariantPages}
+                </span>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCurrentVariantPage((current) =>
+                      Math.min(totalVariantPages, current + 1),
+                    )
+                  }
+                  disabled={safeVariantPage >= totalVariantPages}
+                  className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
+            {paginatedCombinations.map((combination, index) => {
+              const variantNumber =
+                (safeVariantPage - 1) * VARIANT_PAGE_SIZE + index + 1;
               const variant = variantDrafts[combination.key];
 
               if (!variant) {
@@ -1224,7 +1286,7 @@ export default function NewProductPage() {
                         </h3>
 
                         <p className="text-xs text-gray-500">
-                          Variant {index + 1}
+                          Variant {variantNumber}
                         </p>
                       </div>
                     </div>
@@ -1251,14 +1313,14 @@ export default function NewProductPage() {
                       <div className="grid gap-4 md:grid-cols-2">
                         <div className="space-y-2">
                           <label
-                            htmlFor={`variant-sku-${index}`}
+                            htmlFor={`variant-sku-${variantNumber}`}
                             className="block text-sm font-medium text-gray-700"
                           >
                             SKU *
                           </label>
 
                           <input
-                            id={`variant-sku-${index}`}
+                            id={`variant-sku-${variantNumber}`}
                             type="text"
                             value={variant.sku}
                             onChange={(event) =>
@@ -1275,14 +1337,14 @@ export default function NewProductPage() {
 
                         <div className="space-y-2">
                           <label
-                            htmlFor={`variant-price-${index}`}
+                            htmlFor={`variant-price-${variantNumber}`}
                             className="block text-sm font-medium text-gray-700"
                           >
                             Selling Price (BDT) *
                           </label>
 
                           <input
-                            id={`variant-price-${index}`}
+                            id={`variant-price-${variantNumber}`}
                             type="number"
                             min="0.01"
                             step="0.01"
@@ -1301,14 +1363,14 @@ export default function NewProductPage() {
 
                         <div className="space-y-2">
                           <label
-                            htmlFor={`variant-compare-${index}`}
+                            htmlFor={`variant-compare-${variantNumber}`}
                             className="block text-sm font-medium text-gray-700"
                           >
                             Compare-at Price (BDT)
                           </label>
 
                           <input
-                            id={`variant-compare-${index}`}
+                            id={`variant-compare-${variantNumber}`}
                             type="number"
                             min="0.01"
                             step="0.01"
@@ -1327,14 +1389,14 @@ export default function NewProductPage() {
 
                         <div className="space-y-2">
                           <label
-                            htmlFor={`variant-stock-${index}`}
+                            htmlFor={`variant-stock-${variantNumber}`}
                             className="block text-sm font-medium text-gray-700"
                           >
                             Stock Quantity *
                           </label>
 
                           <input
-                            id={`variant-stock-${index}`}
+                            id={`variant-stock-${variantNumber}`}
                             type="number"
                             min="0"
                             step="1"
