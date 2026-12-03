@@ -169,39 +169,44 @@ export default function NewProductPage() {
   const [isDraftLoaded, setIsDraftLoaded] = useState(false);
 
   useEffect(() => {
-    try {
-      const savedDraft = localStorage.getItem(PRODUCT_DRAFT_STORAGE_KEY);
+    const timeoutId = window.setTimeout(() => {
+      try {
+        const savedDraft = localStorage.getItem(PRODUCT_DRAFT_STORAGE_KEY);
 
-      if (!savedDraft) return;
+        if (savedDraft) {
+          const parsedDraft: unknown = JSON.parse(savedDraft);
 
-      const parsedDraft: unknown = JSON.parse(savedDraft);
+          if (!isProductDraft(parsedDraft)) {
+            localStorage.removeItem(PRODUCT_DRAFT_STORAGE_KEY);
+          } else {
+            setName(parsedDraft.name);
+            setSlug(parsedDraft.slug);
+            setSlugManuallyEdited(parsedDraft.slugManuallyEdited);
+            setDescription(parsedDraft.description);
+            setCategory(parsedDraft.category);
+            setAudience(parsedDraft.audience);
+            setStatus(parsedDraft.status);
 
-      if (!isProductDraft(parsedDraft)) {
-        localStorage.removeItem(PRODUCT_DRAFT_STORAGE_KEY);
-        return;
+            setImages(parsedDraft.images);
+            setColors(parsedDraft.colors);
+            setNewColor(parsedDraft.newColor);
+
+            setSizes(parsedDraft.sizes);
+            setNewSize(parsedDraft.newSize);
+
+            setVariantDrafts(parsedDraft.variantDrafts);
+          }
+        }
+      } catch (error) {
+        console.error("Unable to restore product draft:", error);
+      } finally {
+        setIsDraftLoaded(true);
       }
+    }, 0);
 
-      setName(parsedDraft.name);
-      setSlug(parsedDraft.slug);
-      setSlugManuallyEdited(parsedDraft.slugManuallyEdited);
-      setDescription(parsedDraft.description);
-      setCategory(parsedDraft.category);
-      setAudience(parsedDraft.audience);
-      setStatus(parsedDraft.status);
-
-      setImages(parsedDraft.images);
-      setColors(parsedDraft.colors);
-      setNewColor(parsedDraft.newColor);
-
-      setSizes(parsedDraft.sizes);
-      setNewSize(parsedDraft.newSize);
-
-      setVariantDrafts(parsedDraft.variantDrafts);
-    } catch (error) {
-      console.error("Unable to restore product draft:", error);
-    } finally {
-      setIsDraftLoaded(true);
-    }
+    return () => {
+      window.clearTimeout(timeoutId);
+    };
   }, []);
 
   useEffect(() => {
@@ -543,13 +548,34 @@ export default function NewProductPage() {
     field: keyof VariantDraft,
     value: string | boolean,
   ) {
-    setVariantDrafts((current) => ({
-      ...current,
-      [key]: {
-        ...current[key],
-        [field]: value,
-      },
-    }));
+    setVariantDrafts((current) => {
+      const existingVariant = current[key];
+
+      // Prevent selecting more than 100 variants.
+      if (field === "enabled" && value === true && !existingVariant?.enabled) {
+        const enabledCount = combinations.reduce(
+          (count, combination) =>
+            count + (current[combination.key]?.enabled ? 1 : 0),
+          0,
+        );
+
+        if (enabledCount >= 100) {
+          return current;
+        }
+      }
+
+      if (!existingVariant) {
+        return current;
+      }
+
+      return {
+        ...current,
+        [key]: {
+          ...existingVariant,
+          [field]: value,
+        },
+      };
+    });
   }
 
   const enabledCombinations = combinations.filter(
