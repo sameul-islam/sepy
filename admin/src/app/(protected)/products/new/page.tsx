@@ -383,6 +383,8 @@ export default function NewProductPage() {
   const [loadingCategories, setLoadingCategories] = useState(true);
   const [categoryError, setCategoryError] = useState("");
 
+  const [categoryRetryCount, setCategoryRetryCount] = useState(0);
+
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [slugManuallyEdited, setSlugManuallyEdited] = useState(false);
@@ -610,7 +612,7 @@ export default function NewProductPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [categoryRetryCount]);
 
   function handleNameChange(value: string) {
     setName(value);
@@ -1234,7 +1236,22 @@ export default function NewProductPage() {
             </select>
 
             {categoryError && (
-              <p className="text-sm text-red-600">{categoryError}</p>
+              <div className="space-y-2">
+                <p role="alert" className="text-sm text-red-600">
+                  {categoryError}
+                </p>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setCategoryRetryCount((current) => current + 1)
+                  }
+                  disabled={loadingCategories}
+                  className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {loadingCategories ? "Retrying..." : "Try Again"}
+                </button>
+              </div>
             )}
 
             {!loadingCategories &&
