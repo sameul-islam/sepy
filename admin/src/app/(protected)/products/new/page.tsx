@@ -299,12 +299,6 @@ export default function NewProductPage() {
     Math.ceil(combinations.length / VARIANT_PAGE_SIZE),
   );
 
-  useEffect(() => {
-    setCurrentVariantPage((current) =>
-      Math.min(Math.max(1, current), totalVariantPages),
-    );
-  }, [totalVariantPages]);
-
   const safeVariantPage = Math.min(currentVariantPage, totalVariantPages);
 
   const paginatedCombinations = useMemo(() => {
@@ -488,12 +482,14 @@ export default function NewProductPage() {
     }
 
     setColors((current) => [...current, normalizedColor]);
+    setCurrentVariantPage(1);
     setNewColor("");
     setColorError("");
   }
 
   function removeColor(colorToRemove: string) {
     setColors((current) => current.filter((color) => color !== colorToRemove));
+    setCurrentVariantPage(1);
 
     // Images assigned to the removed color become shared images.
     setImages((current) =>
@@ -532,12 +528,14 @@ export default function NewProductPage() {
     }
 
     setSizes((current) => [...current, normalizedSize]);
+    setCurrentVariantPage(1);
     setNewSize("");
     setSizeError("");
   }
 
   function removeSize(sizeToRemove: string) {
     setSizes((current) => current.filter((size) => size !== sizeToRemove));
+    setCurrentVariantPage(1);
   }
 
   function updateVariant(
