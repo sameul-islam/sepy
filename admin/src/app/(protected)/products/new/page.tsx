@@ -971,8 +971,7 @@ export default function NewProductPage() {
         body: JSON.stringify(payload),
       });
 
-      const result: unknown = await response.json();
-
+      // Handle expired authentication before parsing the response.
       if (response.status === 401) {
         window.location.replace(
           `/session/refresh?returnTo=${encodeURIComponent("/products/new")}`,
@@ -980,19 +979,42 @@ export default function NewProductPage() {
         return;
       }
 
-      if (
-        typeof result !== "object" ||
-        result === null ||
-        !("success" in result) ||
-        result.success !== true
-      ) {
+      // Parse the response safely.
+      let result: unknown;
+
+      try {
+        result = await response.json();
+      } catch {
+        throw new Error(
+          response.ok
+            ? "The server returned an invalid response. Please try again."
+            : `Product creation failed (HTTP ${response.status}). Please try again.`,
+        );
+      }
+
+      // Validate the complete success contract.
+      const isValidCreatedProduct =
+        typeof result === "object" &&
+        result !== null &&
+        "success" in result &&
+        result.success === true &&
+        "data" in result &&
+        typeof result.data === "object" &&
+        result.data !== null &&
+        "_id" in result.data &&
+        typeof result.data._id === "string" &&
+        /^[a-f\d]{24}$/i.test(result.data._id);
+
+      if (!response.ok || response.status !== 201 || !isValidCreatedProduct) {
         const message =
           typeof result === "object" &&
           result !== null &&
+          "success" in result &&
+          result.success !== true &&
           "message" in result &&
           typeof result.message === "string"
             ? result.message
-            : "Unable to create product.";
+            : `Product creation failed. Unexpected server response (HTTP ${response.status}).`;
 
         throw new Error(message);
       }
