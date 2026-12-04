@@ -9,6 +9,7 @@ import productRoutes from "./routes/product.routes.js";
 import variantRoutes from "./routes/variant.routes.js";
 import authRoutes from "./routes/auth.routes.js";
 import { env } from "./config/env.js";
+import uploadRoutes from "./routes/upload.routes.js";
 
 const app = express();
 
@@ -37,6 +38,7 @@ app.use("/api/v1/categories", categoryRoutes);
 app.use("/api/v1/products", productRoutes);
 app.use("/api/v1/variants", variantRoutes);
 app.use("/api/v1/auth", authRoutes);
+app.use("/api/v1/uploads", uploadRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

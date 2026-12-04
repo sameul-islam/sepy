@@ -43,6 +43,7 @@ const envSchema = z
       )
       .transform((value) => value.toLowerCase()),
   })
+  
   .superRefine((data, ctx) => {
     if (data.NODE_ENV !== "production") {
       return;
@@ -91,6 +92,9 @@ const envSchema = z
       }
     }
   });
+
+  
+  
 
 const parsedEnv = envSchema.safeParse(process.env);
 
