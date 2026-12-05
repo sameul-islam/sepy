@@ -2,7 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
+import { uploadProductImage } from "@/lib/cloudinary-upload";
 
 interface Category {
   _id: string;
@@ -15,6 +17,15 @@ interface ProductImage {
   url: string;
   alt: string;
   color: string;
+  publicId?: string;
+  width?: number;
+  height?: number;
+}
+
+interface ImageUploadState {
+  status: "idle" | "uploading" | "uploaded" | "error";
+  progress: number;
+  error: string;
 }
 
 const MAX_PRODUCT_IMAGES = 250;
@@ -165,7 +176,15 @@ function isProductDraft(value: unknown): value is ProductDraft {
       image.alt.trim().length > 0 &&
       image.alt.length <= 200 &&
       typeof image.color === "string" &&
-      (image.color === "" || draftColors.includes(image.color)),
+      (image.color === "" || draftColors.includes(image.color)) &&
+      (image.publicId === undefined ||
+        (typeof image.publicId === "string" &&
+          image.publicId.length > 0 &&
+          image.publicId.length <= 255)) &&
+      (image.width === undefined ||
+        (Number.isSafeInteger(image.width) && image.width > 0)) &&
+      (image.height === undefined ||
+        (Number.isSafeInteger(image.height) && image.height > 0)),
   );
 
   const validColors =
@@ -413,6 +432,14 @@ export default function NewProductPage() {
 
   const [isDraftLoaded, setIsDraftLoaded] = useState(false);
 
+  const [imageUploadStates, setImageUploadStates] = useState<
+    Record<number, ImageUploadState>
+  >({});
+
+  const [isImageUploading, setIsImageUploading] = useState(false);
+
+  const imageUploadController = useRef<AbortController | null>(null);
+
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
       let restoredColors: string[] = [];
@@ -521,6 +548,12 @@ export default function NewProductPage() {
     variantDrafts,
   ]);
 
+  useEffect(() => {
+    return () => {
+      imageUploadController.current?.abort();
+    };
+  }, []);
+
   const combinations = useMemo(
     () => buildVariantCombinations(colors, sizes),
     [colors, sizes],
@@ -627,19 +660,123 @@ export default function NewProductPage() {
     setSlug(generateSlug(value));
   }
 
+  async function handleImageUpload(index: number, file?: File) {
+    if (!file || imageUploadController.current) return;
+
+    const controller = new AbortController();
+
+    imageUploadController.current = controller;
+    setIsImageUploading(true);
+
+    setImageUploadStates((current) => ({
+      ...current,
+      [index]: {
+        status: "uploading",
+        progress: 0,
+        error: "",
+      },
+    }));
+
+    try {
+      const uploadedImage = await uploadProductImage(file, {
+        signal: controller.signal,
+
+        onProgress: (progress) => {
+          setImageUploadStates((current) => ({
+            ...current,
+            [index]: {
+              status: "uploading",
+              progress,
+              error: "",
+            },
+          }));
+        },
+      });
+
+      setImages((current) =>
+        current.map((image, imageIndex) =>
+          imageIndex === index
+            ? {
+                ...image,
+                url: uploadedImage.url,
+                publicId: uploadedImage.publicId,
+                width: uploadedImage.width,
+                height: uploadedImage.height,
+              }
+            : image,
+        ),
+      );
+
+      setImageUploadStates((current) => ({
+        ...current,
+        [index]: {
+          status: "uploaded",
+          progress: 100,
+          error: "",
+        },
+      }));
+    } catch (error) {
+      const isAborted = error instanceof Error && error.name === "AbortError";
+
+      setImageUploadStates((current) => ({
+        ...current,
+        [index]: {
+          status: isAborted ? "idle" : "error",
+          progress: 0,
+          error: isAborted
+            ? ""
+            : error instanceof Error
+              ? error.message
+              : "Image upload failed. Please try again.",
+        },
+      }));
+    } finally {
+      if (imageUploadController.current === controller) {
+        imageUploadController.current = null;
+      }
+
+      setIsImageUploading(false);
+    }
+  }
+
   function updateImage(
     index: number,
     field: keyof ProductImage,
     value: string,
   ) {
     setImages((current) =>
-      current.map((image, imageIndex) =>
-        imageIndex === index ? { ...image, [field]: value } : image,
-      ),
+      current.map((image, imageIndex) => {
+        if (imageIndex !== index) return image;
+
+        if (field === "url") {
+          return {
+            url: value,
+            alt: image.alt,
+            color: image.color,
+          };
+        }
+
+        return {
+          ...image,
+          [field]: value,
+        };
+      }),
     );
+
+    if (field === "url") {
+      setImageUploadStates((current) => ({
+        ...current,
+        [index]: {
+          status: "idle",
+          progress: 0,
+          error: "",
+        },
+      }));
+    }
   }
 
   function addImage(color = "") {
+    if (isImageUploading) return;
     setImages((current) => {
       if (current.length >= MAX_PRODUCT_IMAGES) {
         return current;
@@ -650,8 +787,22 @@ export default function NewProductPage() {
   }
 
   function removeImage(index: number) {
+    if (isImageUploading) return;
+
     setImages((current) =>
       current.filter((_, imageIndex) => imageIndex !== index),
+    );
+
+    setImageUploadStates((current) =>
+      Object.fromEntries(
+        Object.entries(current).flatMap(([key, state]) => {
+          const imageIndex = Number(key);
+
+          if (imageIndex === index) return [];
+
+          return [[imageIndex > index ? imageIndex - 1 : imageIndex, state]];
+        }),
+      ),
     );
   }
 
@@ -874,6 +1025,13 @@ export default function NewProductPage() {
       return;
     }
 
+    if (isImageUploading) {
+      setSubmissionError(
+        "Please wait until the image upload is complete before creating the product.",
+      );
+      return;
+    }
+
     setSubmissionError("");
 
     // 1. Validate basic product information.
@@ -1008,6 +1166,9 @@ export default function NewProductPage() {
         url: image.url.trim(),
         alt: image.alt.trim(),
         ...(image.color ? { color: image.color } : {}),
+        ...(image.publicId ? { publicId: image.publicId } : {}),
+        ...(image.width ? { width: image.width } : {}),
+        ...(image.height ? { height: image.height } : {}),
       })),
 
       variants,
@@ -1498,6 +1659,7 @@ export default function NewProductPage() {
                   <button
                     type="button"
                     onClick={() => removeImage(index)}
+                    disabled={isImageUploading}
                     className="text-sm text-red-600 hover:text-red-700"
                   >
                     Remove
@@ -1513,6 +1675,104 @@ export default function NewProductPage() {
                   Image URL *
                 </label>
 
+                <div className="space-y-3">
+                  <label
+                    htmlFor={`image-upload-${index}`}
+                    className="block text-sm font-medium text-gray-700"
+                  >
+                    Upload Image
+                  </label>
+
+                  <input
+                    id={`image-upload-${index}`}
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    disabled={isImageUploading}
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
+
+                      void handleImageUpload(index, file);
+
+                      event.currentTarget.value = "";
+                    }}
+                    className="block w-full text-sm text-gray-600 file:mr-4 file:rounded-lg file:border-0 file:bg-gray-100 file:px-4 file:py-2.5 file:text-sm file:font-medium file:text-gray-700 hover:file:bg-gray-200 disabled:opacity-50"
+                  />
+
+                  <p className="text-xs text-gray-500">
+                    JPEG, PNG or WebP. Maximum file size: 10 MB.
+                  </p>
+
+                  {imageUploadStates[index]?.status === "uploading" && (
+                    <div className="space-y-2">
+                      <div
+                        className="h-2 overflow-hidden rounded-full bg-gray-200"
+                        role="progressbar"
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        aria-valuenow={imageUploadStates[index].progress}
+                      >
+                        <div
+                          className="h-full rounded-full bg-gray-900 transition-all"
+                          style={{
+                            width: `${imageUploadStates[index].progress}%`,
+                          }}
+                        />
+                      </div>
+
+                      <div className="flex items-center justify-between">
+                        <p className="text-xs text-gray-600">
+                          Uploading... {imageUploadStates[index].progress}%
+                        </p>
+
+                        <button
+                          type="button"
+                          onClick={() => imageUploadController.current?.abort()}
+                          className="text-xs font-medium text-red-600 hover:text-red-700"
+                        >
+                          Cancel Upload
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
+                  {imageUploadStates[index]?.status === "uploaded" && (
+                    <p className="text-sm text-green-700">
+                      Image uploaded successfully.
+                    </p>
+                  )}
+
+                  {imageUploadStates[index]?.status === "error" && (
+                    <p role="alert" className="text-sm text-red-600">
+                      {imageUploadStates[index].error}
+                    </p>
+                  )}
+
+                  {image.url && (
+                    <div className="overflow-hidden rounded-lg border border-gray-200 p-2">
+                      <Image
+                        src={image.url}
+                        alt={image.alt || `Product image ${index + 1}`}
+                        width={240}
+                        height={240}
+                        unoptimized
+                        className="h-40 w-40 rounded-md object-cover"
+                      />
+
+                      {image.publicId && (
+                        <p className="mt-2 break-all text-xs text-gray-500">
+                          Cloudinary ID: {image.publicId}
+                        </p>
+                      )}
+
+                      {image.width && image.height && (
+                        <p className="mt-1 text-xs text-gray-500">
+                          {image.width} × {image.height}
+                        </p>
+                      )}
+                    </div>
+                  )}
+                </div>
+
                 <input
                   id={`image-url-${index}`}
                   type="url"
@@ -1520,6 +1780,7 @@ export default function NewProductPage() {
                   onChange={(event) =>
                     updateImage(index, "url", event.target.value)
                   }
+                  disabled={isImageUploading}
                   required
                   placeholder="https://example.com/product-image.jpg"
                   className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm outline-none focus:border-gray-900"
@@ -1604,7 +1865,9 @@ export default function NewProductPage() {
               <button
                 type="button"
                 onClick={() => addImage()}
-                disabled={images.length >= MAX_PRODUCT_IMAGES}
+                disabled={
+                  isImageUploading || images.length >= MAX_PRODUCT_IMAGES
+                }
                 className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 + Add Shared Image
@@ -1615,7 +1878,9 @@ export default function NewProductPage() {
                   key={color}
                   type="button"
                   onClick={() => addImage(color)}
-                  disabled={images.length >= MAX_PRODUCT_IMAGES}
+                  disabled={
+                    isImageUploading || images.length >= MAX_PRODUCT_IMAGES
+                  }
                   className="rounded-lg border border-gray-300 px-4 py-2.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   + Add{" "}
@@ -1957,7 +2222,12 @@ export default function NewProductPage() {
 
           <button
             type="submit"
-            disabled={isSubmitting || loadingCategories || !isDraftLoaded}
+            disabled={
+              isSubmitting ||
+              isImageUploading ||
+              loadingCategories ||
+              !isDraftLoaded
+            }
             className="rounded-lg bg-gray-900 px-6 py-3 text-sm font-medium text-white hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {isSubmitting ? "Creating Product..." : "Create Product"}
