@@ -42,8 +42,22 @@ const envSchema = z
         "ADMIN_REFRESH_ENCRYPTION_KEY must be exactly 64 hexadecimal characters",
       )
       .transform((value) => value.toLowerCase()),
+
+    CLOUDINARY_CLOUD_NAME: z
+      .string()
+      .trim()
+      .min(1, "CLOUDINARY_CLOUD_NAME is required"),
+
+    CLOUDINARY_API_KEY: z
+      .string()
+      .trim()
+      .min(1, "CLOUDINARY_API_KEY is required"),
+
+    CLOUDINARY_API_SECRET: z
+      .string()
+      .min(1, "CLOUDINARY_API_SECRET is required"),
   })
-  
+
   .superRefine((data, ctx) => {
     if (data.NODE_ENV !== "production") {
       return;
@@ -92,9 +106,6 @@ const envSchema = z
       }
     }
   });
-
-  
-  
 
 const parsedEnv = envSchema.safeParse(process.env);
 
