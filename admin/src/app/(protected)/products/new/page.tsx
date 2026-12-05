@@ -170,10 +170,8 @@ function isProductDraft(value: unknown): value is ProductDraft {
       image !== null &&
       !Array.isArray(image) &&
       typeof image.url === "string" &&
-      image.url.trim().length > 0 &&
       image.url.length <= 2048 &&
       typeof image.alt === "string" &&
-      image.alt.trim().length > 0 &&
       image.alt.length <= 200 &&
       typeof image.color === "string" &&
       (image.color === "" || draftColors.includes(image.color)) &&

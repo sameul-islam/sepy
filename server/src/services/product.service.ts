@@ -20,6 +20,8 @@ import type {
 import AppError from "../utils/AppError.js";
 import Variant from "../models/Variant.js";
 
+import { verifyProductImageAssets } from "./cloudinary.service.js";
+
 export const getActiveProducts = async (query: ProductListQuery) => {
   const {
     page,
@@ -655,6 +657,7 @@ export const getActiveProductBySlug = async (slug: string) => {
 };
 
 export const createProduct = async (input: CreateProductInput) => {
+  await verifyProductImageAssets(input.images);
   const session = await Product.startSession();
 
   try {
@@ -784,6 +787,11 @@ export const updateProduct = async (
   productId: string,
   input: UpdateProductInput,
 ) => {
+
+  if (input.images !== undefined) {
+    await verifyProductImageAssets(input.images);
+  }
+
   const updates: Record<string, unknown> = { ...input };
 
   if (input.details !== undefined) {
