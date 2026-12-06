@@ -11,8 +11,6 @@ import {
   LuPanelsTopLeft,
   LuLayers2,
   LuShoppingBag,
-  LuMenu,
-  LuX,
   LuLogOut,
   LuLock,
 } from "react-icons/lu";
@@ -50,6 +48,140 @@ const upcomingNavigation = [
 type AdminShellProps = {
   children: ReactNode;
 };
+
+type NavigationContentProps = {
+  pathname: string;
+  closeMobileMenu: () => void;
+  logoutError: string;
+  handleLogout: () => Promise<void>;
+  isLoggingOut: boolean;
+};
+
+function NavigationContent({
+  pathname,
+  closeMobileMenu,
+  logoutError,
+  handleLogout,
+  isLoggingOut,
+}: NavigationContentProps) {
+  return (
+    <>
+      <div className="flex h-15 items-center justify-between lg:justify-center border-b border-dashed border-border px-2">
+        <Link
+          href="/"
+          onClick={closeMobileMenu}
+          aria-label="SEPY Admin home"
+          className="flex items-center"
+        >
+          <Image
+            src="/images/brand/sepy-symbol.png"
+            alt="SEPY"
+            width={90}
+            height={90}
+            priority
+            className="object-contain"
+          />
+        </Link>
+
+        <button
+          type="button"
+          onClick={closeMobileMenu}
+          aria-label="Close navigation"
+          className="flex size-9 items-center justify-center text-[#3c3c3b] hover:text-[#151515] lg:hidden cursor-pointer"
+        >
+          <RiCloseLargeLine size={22} />
+        </button>
+      </div>
+
+      <div className="flex-1 overflow-y-auto px-4 py-5">
+        <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-widest text-[#898988]">
+          Workspace
+        </p>
+
+        <nav aria-label="Main navigation" className="space-y-1">
+          {activeNavigation.map((item) => {
+            const isActive =
+              item.href === "/"
+                ? pathname === "/"
+                : pathname === item.href ||
+                  pathname.startsWith(`${item.href}/`);
+
+            const Icon = item.icon;
+
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                onClick={closeMobileMenu}
+                aria-current={isActive ? "page" : undefined}
+                className={`flex h-11 items-center gap-3 px-3 text-[13px] font-bold transition-colors rounded-md ${
+                  isActive
+                    ? "bg-[#2f2f2f] text-white"
+                    : "text-[#555550] hover:bg-[#f4f4f1] hover:text-[#171717]"
+                }`}
+              >
+                <Icon size={18} strokeWidth={1.8} />
+                <span>{item.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="mb-3 mt-9 flex items-center justify-between px-3">
+          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#92928b]">
+            Coming soon
+          </p>
+        </div>
+
+        <div className="space-y-1">
+          {upcomingNavigation.map((item) => {
+            const Icon = item.icon;
+
+            return (
+              <div
+                key={item.label}
+                aria-disabled="true"
+                className="flex h-11 cursor-not-allowed items-center justify-between px-3 text-[13px] font-medium text-[#aaa9a2]"
+              >
+                <span className="flex items-center gap-3">
+                  <Icon size={18} strokeWidth={1.8} />
+                  {item.label}
+                </span>
+
+                <LuLock size={13} />
+              </div>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="border-t border-border p-4">
+        {logoutError && (
+          <p role="alert" className="mb-3 text-xs font-medium text-red-600">
+            {logoutError}
+          </p>
+        )}
+
+        <button
+          type="button"
+          onClick={handleLogout}
+          disabled={isLoggingOut}
+          className="flex h-11 w-full items-center gap-3 px-3 text-[13px] font-semibold text-[#555550] transition-colors hover:bg-[#f5f5f2] hover:text-[#171717] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+        >
+          <LuLogOut size={18} />
+          {isLoggingOut ? "Signing out..." : "Sign out"}
+        </button>
+
+        <div className="mt-3 border-t border-[#e5e5e0] pt-4">
+          <p className="text-[10px] font-semibold text-[#92928b]">SEPY ADMIN</p>
+          <p className="mt-1 text-[11px] font-medium text-[#6b6b65]">
+            Fashion & Fitness Commerce
+          </p>
+        </div>
+      </div>
+    </>
+  );
+}
 
 export default function AdminShell({ children }: AdminShellProps) {
   const pathname = usePathname();
@@ -114,134 +246,18 @@ export default function AdminShell({ children }: AdminShellProps) {
     setMobileMenuOpen(false);
   }
 
-  function NavigationContent() {
-    return (
-      <>
-        <div className="flex h-15 items-center justify-between lg:justify-center border-b border-dashed border-border px-2">
-          <Link
-            href="/"
-            onClick={closeMobileMenu}
-            aria-label="SEPY Admin home"
-            className="flex items-center"
-          >
-            <Image
-              src="/images/brand/sepy-symbol.png"
-              alt="SEPY"
-              width={90}
-              height={90}
-              priority
-              className="object-contain"
-            />
-          </Link>
-
-          <button
-            type="button"
-            onClick={closeMobileMenu}
-            aria-label="Close navigation"
-            className="flex size-9 items-center justify-center text-[#3c3c3b] hover:text-[#151515] lg:hidden cursor-pointer"
-          >
-            <RiCloseLargeLine size={22} />
-          </button>
-        </div>
-
-        <div className="flex-1 overflow-y-auto px-4 py-5">
-          <p className="mb-3 px-3 text-[10px] font-bold uppercase tracking-widest text-[#898988]">
-            Workspace
-          </p>
-
-          <nav aria-label="Main navigation" className="space-y-1">
-            {activeNavigation.map((item) => {
-              const isActive =
-                item.href === "/"
-                  ? pathname === "/"
-                  : pathname === item.href ||
-                    pathname.startsWith(`${item.href}/`);
-
-              const Icon = item.icon;
-
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  onClick={closeMobileMenu}
-                  aria-current={isActive ? "page" : undefined}
-                  className={`flex h-11 items-center gap-3 px-3 text-[13px] font-bold transition-colors rounded-md ${
-                    isActive
-                      ? "bg-[#2f2f2f] text-white"
-                      : "text-[#555550] hover:bg-[#f4f4f1] hover:text-[#171717]"
-                  }`}
-                >
-                  <Icon size={18} strokeWidth={1.8} />
-                  <span>{item.label}</span>
-                </Link>
-              );
-            })}
-          </nav>
-
-          <div className="mb-3 mt-9 flex items-center justify-between px-3">
-            <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#92928b]">
-              Coming soon
-            </p>
-          </div>
-
-          <div className="space-y-1">
-            {upcomingNavigation.map((item) => {
-              const Icon = item.icon;
-
-              return (
-                <div
-                  key={item.label}
-                  aria-disabled="true"
-                  className="flex h-11 cursor-not-allowed items-center justify-between px-3 text-[13px] font-medium text-[#aaa9a2]"
-                >
-                  <span className="flex items-center gap-3">
-                    <Icon size={18} strokeWidth={1.8} />
-                    {item.label}
-                  </span>
-
-                  <LuLock size={13} />
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        <div className="border-t border-border p-4">
-          {logoutError && (
-            <p role="alert" className="mb-3 text-xs font-medium text-red-600">
-              {logoutError}
-            </p>
-          )}
-
-          <button
-            type="button"
-            onClick={handleLogout}
-            disabled={isLoggingOut}
-            className="flex h-11 w-full items-center gap-3 px-3 text-[13px] font-semibold text-[#555550] transition-colors hover:bg-[#f5f5f2] hover:text-[#171717] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
-          >
-            <LuLogOut size={18} />
-            {isLoggingOut ? "Signing out..." : "Sign out"}
-          </button>
-
-          <div className="mt-3 border-t border-[#e5e5e0] pt-4">
-            <p className="text-[10px] font-semibold text-[#92928b]">
-              SEPY ADMIN
-            </p>
-            <p className="mt-1 text-[11px] font-medium text-[#6b6b65]">
-              Fashion & Fitness Commerce
-            </p>
-          </div>
-        </div>
-      </>
-    );
-  }
-
   return (
     <div className="min-h-screen bg-[#fafaf9] text-[#171717]">
       <div className="flex min-h-screen">
         {/* Desktop sidebar */}
         <aside className="fixed inset-y-0 left-0 z-30 hidden w-63 flex-col border-r border-border bg-white lg:flex">
-          <NavigationContent />
+          <NavigationContent
+            pathname={pathname}
+            closeMobileMenu={closeMobileMenu}
+            logoutError={logoutError}
+            handleLogout={handleLogout}
+            isLoggingOut={isLoggingOut}
+          />
         </aside>
 
         {/* Mobile drawer overlay */}
@@ -264,7 +280,13 @@ export default function AdminShell({ children }: AdminShellProps) {
               : "-translate-x-full"
           }`}
         >
-          <NavigationContent />
+          <NavigationContent
+            pathname={pathname}
+            closeMobileMenu={closeMobileMenu}
+            logoutError={logoutError}
+            handleLogout={handleLogout}
+            isLoggingOut={isLoggingOut}
+          />
         </aside>
 
         {/* Main workspace */}
