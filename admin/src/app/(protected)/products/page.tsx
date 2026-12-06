@@ -2,6 +2,7 @@
 
 import Image from "next/image";
 import { useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
   LuSearch,
@@ -13,6 +14,8 @@ import {
 } from "react-icons/lu";
 
 type ProductStatus = "draft" | "active" | "archived";
+
+type ProductInventory = "low-stock" | "out-of-stock";
 
 type Product = {
   _id: string;
@@ -66,6 +69,12 @@ const statusOptions = [
   { label: "Archived", value: "archived" },
 ];
 
+const inventoryOptions = [
+  { label: "All inventory", value: "" },
+  { label: "Low stock (1-5 units)", value: "low-stock" },
+  { label: "Out of stock (0 units)", value: "out-of-stock" },
+];
+
 const sortOptions = [
   { label: "Newest first", value: "newest" },
   { label: "Oldest first", value: "oldest" },
@@ -84,13 +93,30 @@ const initialPagination: Pagination = {
 };
 
 export default function ProductsPage() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+
+  const requestedStatus = searchParams.get("status");
+
+  const status: ProductStatus | "" =
+    requestedStatus === "draft" ||
+    requestedStatus === "active" ||
+    requestedStatus === "archived"
+      ? requestedStatus
+      : "";
+
+  const requestedInventory = searchParams.get("inventory");
+
+  const inventory: ProductInventory | "" =
+    requestedInventory === "low-stock" || requestedInventory === "out-of-stock"
+      ? requestedInventory
+      : "";
+
   const [products, setProducts] = useState<Product[]>([]);
   const [pagination, setPagination] = useState<Pagination>(initialPagination);
 
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("");
-  const [statusInitialized, setStatusInitialized] = useState(false);
   const [sort, setSort] = useState("newest");
   const [page, setPage] = useState(1);
 
@@ -103,25 +129,10 @@ export default function ProductsPage() {
     sort,
     ...(search ? { search } : {}),
     ...(status ? { status } : {}),
+    ...(inventory ? { inventory } : {}),
   }).toString();
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const requestedStatus = params.get("status");
-
-    if (
-      requestedStatus === "draft" ||
-      requestedStatus === "active" ||
-      requestedStatus === "archived"
-    ) {
-      setStatus(requestedStatus);
-    }
-
-    setStatusInitialized(true);
-  }, []);
-
-  useEffect(() => {
-    if (!statusInitialized) return;
     let cancelled = false;
 
     async function fetchProducts() {
@@ -175,7 +186,7 @@ export default function ProductsPage() {
     return () => {
       cancelled = true;
     };
-  }, [queryString, statusInitialized]);
+  }, [queryString]);
 
   function handleSearch(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -185,7 +196,34 @@ export default function ProductsPage() {
   }
 
   function handleStatusChange(value: string) {
-    setStatus(value);
+    const params = new URLSearchParams(searchParams.toString());
+
+    if (value) {
+      params.set("status", value);
+    } else {
+      params.delete("status");
+    }
+
+    router.replace(`/products?${params.toString()}`, {
+      scroll: false,
+    });
+
+    setPage(1);
+  }
+
+  function handleInventoryChange(value: string) {
+    const params = new URLSearchParams(searchParams.toString());
+
+    if (value) {
+      params.set("inventory", value);
+    } else {
+      params.delete("inventory");
+    }
+
+    router.replace(`/products?${params.toString()}`, {
+      scroll: false,
+    });
+
     setPage(1);
   }
 
@@ -310,7 +348,7 @@ export default function ProductsPage() {
           </button>
         </form>
 
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
           <label className="space-y-2">
             <span className="text-[10px] font-bold uppercase tracking-widest text-[#85857e]">
               Product status
@@ -322,6 +360,24 @@ export default function ProductsPage() {
               className="h-11 w-full border border-[#e5e5e0] bg-white px-3 text-xs font-semibold outline-none focus:border-[#171717]"
             >
               {statusOptions.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="space-y-2">
+            <span className="text-[10px] font-bold uppercase tracking-widest text-[#85857e]">
+              Inventory status
+            </span>
+
+            <select
+              value={inventory}
+              onChange={(event) => handleInventoryChange(event.target.value)}
+              className="h-11 w-full border border-[#e5e5e0] bg-white px-3 text-xs font-semibold outline-none focus:border-[#171717]"
+            >
+              {inventoryOptions.map((option) => (
                 <option key={option.value} value={option.value}>
                   {option.label}
                 </option>

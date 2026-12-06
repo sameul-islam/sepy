@@ -463,7 +463,7 @@ export default function AdminDashboardView() {
             </Link>
 
             <Link
-              href="/variants"
+              href="/products?inventory=low-stock"
               className="group flex items-center justify-between gap-4 border border-[#e5e5e0] rounded-xl bg-white p-5 transition-colors hover:bg-[#fafaf9]"
             >
               <div>
@@ -487,7 +487,7 @@ export default function AdminDashboardView() {
             </Link>
 
             <Link
-              href="/variants"
+              href="/products?inventory=out-of-stock"
               className="group flex items-center justify-between gap-4 border border-[#e5e5e0] rounded-xl bg-white p-5 transition-colors hover:bg-[#fafaf9]"
             >
               <div>
