@@ -455,6 +455,8 @@ export const adminProductListQuerySchema = z
 
     status: z.enum(["draft", "active", "archived"]).optional(),
 
+    inventory: z.enum(["low-stock", "out-of-stock"]).optional(),
+
     category: z
       .string()
       .regex(/^[a-f\d]{24}$/i, "Category must be a valid MongoDB ObjectId")

@@ -787,7 +787,6 @@ export const updateProduct = async (
   productId: string,
   input: UpdateProductInput,
 ) => {
-
   if (input.images !== undefined) {
     await verifyProductImageAssets(input.images);
   }
@@ -926,7 +925,7 @@ export const updateProduct = async (
 };
 
 export const getAdminProducts = async (query: AdminProductListQuery) => {
-  const { search, page, limit, status, category, sort } = query;
+  const { search, page, limit, status, category, inventory, sort } = query;
 
   const skip = (page - 1) * limit;
 
@@ -1047,60 +1046,88 @@ export const getAdminProducts = async (query: AdminProductListQuery) => {
         preserveNullAndEmptyArrays: true,
       },
     },
-    {
-      $facet: {
-        products: [
-          {
-            $sort: sortOptions[sort],
+  );
+
+  // Apply inventory filters only to active products
+  // with active categories and matching active variants.
+  if (inventory) {
+    const stockCondition =
+      inventory === "low-stock"
+        ? {
+            $gte: 1,
+            $lte: 5,
+          }
+        : {
+            $eq: 0,
+          };
+
+    pipeline.push({
+      $match: {
+        status: "active",
+        "categoryDetails.isActive": true,
+        variants: {
+          $elemMatch: {
+            isActive: true,
+            stock: stockCondition,
           },
-          {
-            $skip: skip,
-          },
-          {
-            $limit: limit,
-          },
-          {
-            $project: {
-              name: 1,
-              slug: 1,
-              description: 1,
-              audience: 1,
-              images: 1,
-              isFeatured: 1,
-              featuredOrder: 1,
-              highlights: 1,
-              details: 1,
-              seo: 1,
-              status: 1,
-              variants: 1,
-              createdAt: 1,
-              updatedAt: 1,
-              category: {
-                $cond: [
-                  {
-                    $ifNull: ["$categoryDetails._id", false],
-                  },
-                  {
-                    _id: "$categoryDetails._id",
-                    name: "$categoryDetails.name",
-                    slug: "$categoryDetails.slug",
-                    isActive: "$categoryDetails.isActive",
-                  },
-                  null,
-                ],
-              },
+        },
+      },
+    });
+  }
+
+  pipeline.push({
+    $facet: {
+      products: [
+        {
+          $sort: sortOptions[sort],
+        },
+        {
+          $skip: skip,
+        },
+        {
+          $limit: limit,
+        },
+        {
+          $project: {
+            name: 1,
+            slug: 1,
+            description: 1,
+            audience: 1,
+            images: 1,
+            isFeatured: 1,
+            featuredOrder: 1,
+            highlights: 1,
+            details: 1,
+            seo: 1,
+            status: 1,
+            variants: 1,
+            createdAt: 1,
+            updatedAt: 1,
+            category: {
+              $cond: [
+                {
+                  $ifNull: ["$categoryDetails._id", false],
+                },
+                {
+                  _id: "$categoryDetails._id",
+                  name: "$categoryDetails.name",
+                  slug: "$categoryDetails.slug",
+                  isActive: "$categoryDetails.isActive",
+                },
+                null,
+              ],
             },
           },
-        ],
+        },
+      ],
 
-        count: [
-          {
-            $count: "total",
-          },
-        ],
-      },
+      count: [
+        {
+          $count: "total",
+        },
+      ],
     },
-  );
+  });
 
   const [result] = await Product.aggregate(pipeline);
 

@@ -90,6 +90,7 @@ export default function ProductsPage() {
   const [searchInput, setSearchInput] = useState("");
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
+  const [statusInitialized, setStatusInitialized] = useState(false);
   const [sort, setSort] = useState("newest");
   const [page, setPage] = useState(1);
 
@@ -105,6 +106,22 @@ export default function ProductsPage() {
   }).toString();
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const requestedStatus = params.get("status");
+
+    if (
+      requestedStatus === "draft" ||
+      requestedStatus === "active" ||
+      requestedStatus === "archived"
+    ) {
+      setStatus(requestedStatus);
+    }
+
+    setStatusInitialized(true);
+  }, []);
+
+  useEffect(() => {
+    if (!statusInitialized) return;
     let cancelled = false;
 
     async function fetchProducts() {
@@ -158,7 +175,7 @@ export default function ProductsPage() {
     return () => {
       cancelled = true;
     };
-  }, [queryString]);
+  }, [queryString, statusInitialized]);
 
   function handleSearch(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();

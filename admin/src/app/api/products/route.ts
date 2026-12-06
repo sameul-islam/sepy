@@ -5,6 +5,7 @@ export const runtime = "nodejs";
 const ACCESS_COOKIE = "sepy_admin_access";
 
 const allowedStatuses = ["draft", "active", "archived"] as const;
+const allowedInventories = ["low-stock", "out-of-stock"] as const;
 
 const allowedSorts = [
   "newest",
@@ -15,6 +16,7 @@ const allowedSorts = [
 ] as const;
 
 type ProductStatus = (typeof allowedStatuses)[number];
+type ProductInventory = (typeof allowedInventories)[number];
 type ProductSort = (typeof allowedSorts)[number];
 
 function jsonResponse(body: Record<string, unknown>, status: number) {
@@ -60,6 +62,7 @@ export async function GET(request: NextRequest) {
     "page",
     "limit",
     "status",
+    "inventory",
     "sort",
   ]);
 
@@ -79,6 +82,7 @@ export async function GET(request: NextRequest) {
   const pageValue = searchParams.get("page");
   const limitValue = searchParams.get("limit");
   const statusValue = searchParams.get("status");
+  const inventoryValue = searchParams.get("inventory");
   const sortValue = searchParams.get("sort");
 
   const page = pageValue === null ? 1 : Number(pageValue);
@@ -120,6 +124,16 @@ export async function GET(request: NextRequest) {
     );
   }
 
+  if (inventoryValue !== null && !isOneOf(inventoryValue, allowedInventories)) {
+    return jsonResponse(
+      {
+        success: false,
+        message: "Invalid inventory filter",
+      },
+      400,
+    );
+  }
+
   if (sortValue !== null && !isOneOf(sortValue, allowedSorts)) {
     return jsonResponse(
       {
@@ -155,6 +169,10 @@ export async function GET(request: NextRequest) {
 
   if (statusValue) {
     backendQuery.set("status", statusValue as ProductStatus);
+  }
+
+  if (inventoryValue) {
+    backendQuery.set("inventory", inventoryValue as ProductInventory);
   }
 
   if (sortValue) {
