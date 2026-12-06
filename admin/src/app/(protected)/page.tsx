@@ -1,10 +1,9 @@
 import Link from "next/link";
-import AdminShell from "@/components/admin-shell";
 import { LiaArrowRightSolid } from "react-icons/lia";
 
 export default function AdminHome() {
   return (
-    <AdminShell>
+    <div>
       <div className="max-w-3xl">
         <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#85857e]">
           Workspace overview
@@ -57,7 +56,7 @@ export default function AdminHome() {
           Setup in progress
         </span>
       </div>
-    </AdminShell>
+    </div>
   );
 }
 

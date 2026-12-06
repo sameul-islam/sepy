@@ -1,6 +1,8 @@
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 
+import AdminShell from "@/components/admin-shell";
+
 type ProtectedLayoutProps = {
   children: React.ReactNode;
 };
@@ -92,5 +94,5 @@ export default async function ProtectedLayout({
   }
 
   // 9. Render protected pages only after successful verification.
-  return <>{children}</>;
+  return <AdminShell>{children}</AdminShell>;
 }

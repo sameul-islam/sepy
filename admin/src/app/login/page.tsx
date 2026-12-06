@@ -3,8 +3,8 @@
 import Image from "next/image";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { LuArrowRight, LuEye, LuEyeOff } from "react-icons/lu";
-import { LiaArrowRightSolid, LiaLongArrowAltRightSolid } from "react-icons/lia";
+import { LuEye, LuEyeOff } from "react-icons/lu";
+import { LiaArrowRightSolid } from "react-icons/lia";
 
 type LoginResponse = {
   success: boolean;
