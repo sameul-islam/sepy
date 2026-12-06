@@ -1,8 +1,10 @@
 "use client";
 
+import Image from "next/image";
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import Link from "next/link";
+import { LuArrowRight, LuEye, LuEyeOff } from "react-icons/lu";
+import { LiaArrowRightSolid, LiaLongArrowAltRightSolid } from "react-icons/lia";
 
 type LoginResponse = {
   success: boolean;
@@ -68,116 +70,141 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen flex-col bg-white">
-      {/* Brand header */}
-      <header className="flex h-15 sm:h-18 items-center border-b border-[#e5e5e0] px-6 sm:px-10">
-        <Link href="/" className="flex items-baseline gap-2">
-          <span className="text-2xl font-bold uppercase tracking-tight">
-            sepy
-          </span>
-          <span className="text-[9px] font-bold uppercase tracking-[0.18em] text-[#6c6c67]">
-            Admin
-          </span>
-        </Link>
-      </header>
+    <main className="flex min-h-screen items-center justify-center bg-[#FBFBFB] px-3 py-8 sm:px-8">
+      <section className="w-full bg-[#EFEFEE] p-5 md:p-8 max-w-xl rounded-2xl shadow-lg  border border-border-strong">
+        {/* Brand */}
+        <div className="mb-8 flex flex-col items-center">
+          <Image
+            src="/images/brand/sepy-symbol.png"
+            alt="SEPY"
+            width={240}
+            height={60}
+            priority
+            className="h-auto w-25 object-contain"
+          />
 
-      {/* Login section */}
-      <section className="flex flex-1 items-center justify-center px-5 py-16">
-        <div className="w-full max-w-md">
-          <div className="mb-10">
-            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#85857e]">
-              SEPY — Administration
-            </p>
+          <div className="mt-2 h-px w-14 bg-[#898988]" />
 
-            <h1 className="mt-4 text-4xl font-semibold tracking-[-0.04em] sm:text-5xl">
-              Welcome back.
-            </h1>
+          <p className="mt-3 text-[10px] font-bold uppercase tracking-widest text-[#565655]">
+            Administration
+          </p>
+        </div>
 
-            <p className="mt-4 text-sm font-medium leading-7 text-[#5f5f5a]">
-              Sign in to access your administration workspace.
-            </p>
+        {/* Heading */}
+        <div className="mb-8 text-center">
+          <h1 className="font-display text-[45px] font-extrabold leading-tight tracking-[-0.035em] text-[#171717] sm:text-[50px]">
+            Welcome back
+          </h1>
+
+          <p className="mt-2 text-[13px] font-semibold leading-6 text-[#898988]">
+            Sign in to manage your SEPY store.
+          </p>
+        </div>
+
+        {/* Login form */}
+        <form onSubmit={handleSubmit} className="space-y-6">
+          {/* Email */}
+          <div>
+            <label
+              htmlFor="email"
+              className="mb-1.5 block text-xs font-bold text-[#2B2B2A]"
+            >
+              Email address
+            </label>
+
+            <input
+              id="email"
+              name="email"
+              type="email"
+              autoComplete="username"
+              required
+              maxLength={254}
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="admin@example.com"
+              disabled={isLoading}
+              className="h-12 w-full border border-[#e5e5e0] bg-white px-4 text-[13px] font-semibold text-[#171717] outline-none transition-colors placeholder:text-[#a1a19a] hover:border-[#cfcfc8] focus:border-[#171717] disabled:cursor-not-allowed disabled:bg-[#f7f7f5]"
+            />
           </div>
 
-          <form onSubmit={handleSubmit} className="space-y-6">
-            {/* Email */}
-            <div>
-              <label htmlFor="email" className="mb-2 block text-xs font-bold">
-                Email address
-              </label>
-
-              <input
-                id="email"
-                name="email"
-                type="email"
-                autoComplete="username"
-                required
-                maxLength={254}
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                placeholder="admin@example.com"
-                disabled={isLoading}
-                className="h-12 w-full border border-[#e5e5e0] bg-white px-4 text-sm font-medium outline-none transition-colors placeholder:text-[#a1a19a] hover:border-[#cfcfc8] focus:border-[#171717] disabled:cursor-not-allowed disabled:bg-[#f7f7f5]"
-              />
-            </div>
-
-            {/* Password */}
-            <div>
-              <div className="mb-2 flex items-center justify-between">
-                <label htmlFor="password" className="block text-xs font-bold">
-                  Password
-                </label>
-              </div>
-
-              <div className="relative">
-                <input
-                  id="password"
-                  name="password"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="current-password"
-                  required
-                  maxLength={128}
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  placeholder="Enter your password"
-                  disabled={isLoading}
-                  className="h-12 w-full border border-[#e5e5e0] bg-white px-4 pr-20 text-sm font-medium outline-none transition-colors placeholder:text-[#a1a19a] hover:border-[#cfcfc8] focus:border-[#171717] disabled:cursor-not-allowed disabled:bg-[#f7f7f5]"
-                />
-
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((previous) => !previous)}
-                  disabled={isLoading}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
-                  className="absolute inset-y-0 right-4 text-[10px] font-bold uppercase tracking-wider text-[#5f5f5a] hover:text-[#171717]"
-                >
-                  {showPassword ? "Hide" : "Show"}
-                </button>
-              </div>
-            </div>
-
-            {/* Error message */}
-            {error && (
-              <div
-                role="alert"
-                aria-live="polite"
-                className="border border-[#e5c5c5] bg-[#fff8f8] px-4 py-3 text-xs font-semibold leading-6 text-[#a52a2a]"
-              >
-                {error}
-              </div>
-            )}
-
-            {/* Submit */}
-            <button
-              type="submit"
-              disabled={isLoading || !email.trim() || !password}
-              className="flex h-12 w-full items-center justify-center bg-[#171717] px-5 text-xs font-bold uppercase tracking-[0.14em] text-white transition-colors hover:bg-[#383838] disabled:cursor-not-allowed disabled:bg-[#85857e]"
+          {/* Password */}
+          <div>
+            <label
+              htmlFor="password"
+              className="mb-1.5 block text-xs font-bold text-[#2B2B2A]"
             >
-              {isLoading ? "Signing in..." : "Sign in"}
-            </button>
-          </form>
+              Password
+            </label>
 
-          <p className="mt-10 border-t border-[#e5e5e0] pt-6 text-center text-[10px] font-semibold uppercase tracking-[0.12em] text-[#85857e]">
-            SEPY — Style engendered performance & you
+            <div className="relative">
+              <input
+                id="password"
+                name="password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="current-password"
+                required
+                maxLength={128}
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                placeholder="Enter your password"
+                disabled={isLoading}
+                className="h-12 w-full border border-[#e5e5e0] bg-white px-4 pr-12 text-[13px] font-semibold text-[#171717] outline-none transition-colors placeholder:text-[#a1a19a] hover:border-[#cfcfc8] focus:border-[#171717] disabled:cursor-not-allowed disabled:bg-[#f7f7f5]"
+              />
+
+              <button
+                type="button"
+                onClick={() => setShowPassword((previous) => !previous)}
+                disabled={isLoading}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-pressed={showPassword}
+                className="absolute inset-y-0 right-0 flex w-12 items-center justify-center text-[#85857e] transition-colors hover:text-[#171717] disabled:cursor-not-allowed"
+              >
+                {showPassword ? (
+                  <LuEyeOff size={17} strokeWidth={1.6} />
+                ) : (
+                  <LuEye size={17} strokeWidth={1.6} />
+                )}
+              </button>
+            </div>
+          </div>
+
+          {/* Error */}
+          {error && (
+            <div
+              role="alert"
+              aria-live="polite"
+              className="border border-[#e5c5c0] bg-[#fff9f8] px-3 py-2.5 text-xs leading-5 font-bold text-[#a52a2a]"
+            >
+              {error}
+            </div>
+          )}
+
+          {/* Submit */}
+          <button
+            type="submit"
+            disabled={isLoading || !email.trim() || !password}
+            className="group flex h-12 w-full items-center justify-between bg-[#171717] px-5 font-bold text-white transition-colors hover:bg-[#353535] disabled:cursor-not-allowed disabled:bg-[#85857e] cursor-pointer"
+          >
+            <span className="text-xs font-bold uppercase tracking-widest">
+              {isLoading ? "Signing in..." : "Sign in"}
+            </span>
+
+            {isLoading ? (
+              <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
+            ) : (
+              <LiaArrowRightSolid
+                size={17}
+                strokeWidth={1.7}
+                className="transition-transform group-hover:translate-x-1"
+              />
+            )}
+          </button>
+        </form>
+
+        {/* Footer */}
+        <div className="mt-8 border-t border-border-strong pt-5 text-center">
+          <p className="text-[9px] font-semibold uppercase tracking-[0.15em] text-[#898988]">
+            SEPY <span className="mx-2">·</span> Admin Workspace
           </p>
         </div>
       </section>

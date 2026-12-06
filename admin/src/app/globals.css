@@ -69,7 +69,7 @@ body {
   color: var(--background);
 }
 
-:focus-visible {
+:focus-visible:not(input):not(textarea):not(select) {
   outline: 2px solid var(--foreground);
   outline-offset: 3px;
 }
