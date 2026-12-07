@@ -136,6 +136,7 @@ export default function CustomSelect({
       <button
         ref={triggerRef}
         type="button"
+        role="combox"
         disabled={disabled || options.length === 0}
         aria-labelledby={`${id}-label`}
         aria-haspopup="listbox"
