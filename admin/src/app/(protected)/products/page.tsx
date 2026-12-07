@@ -11,7 +11,10 @@ import {
   LuChevronRight,
   LuArrowUpDown,
   LuRefreshCw,
+  LuPlus,
 } from "react-icons/lu";
+
+import CustomSelect from "@/components/ui/custom-select";
 
 type ProductStatus = "draft" | "active" | "archived";
 
@@ -265,26 +268,27 @@ export default function ProductsPage() {
             Catalogue management
           </p>
 
-          <h2 className="mt-3 text-2xl font-bold tracking-[-0.04em] sm:text-4xl">
+          <h2 className="mt-3 text-3xl font-bold tracking-tighter sm:text-4xl">
             Products
           </h2>
 
-          <p className="mt-3 text-sm font-semibold leading-6 text-[#5f5f5a]">
+          <p className="mt-3 max-w-xl text-sm font-medium leading-6 text-[#77776f]">
             Manage your product catalogue, availability and product details.
           </p>
         </div>
 
-        <Link
+       <Link
           href="/products/new"
-          className="inline-flex h-11 items-center justify-center bg-[#171717] px-5 text-xs font-bold text-white transition-colors hover:bg-[#363636]"
+          className="inline-flex h-11 items-center justify-center gap-2 bg-[#171717] rounded-xl px-5 text-xs font-bold text-white transition-colors hover:bg-[#363636]"
         >
+          <LuPlus size={16} />
           Add new product
         </Link>
       </div>
 
       {/* Summary */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <div className="border border-[#e5e5e0] p-4 sm:p-5">
+        <div className="border border-[#e5e5e0] p-4 sm:p-5 bg-white rounded-xl">
           <p className="text-[10px] font-bold uppercase tracking-widest text-[#85857e]">
             Total products
           </p>
@@ -294,7 +298,7 @@ export default function ProductsPage() {
           </p>
         </div>
 
-        <div className="border border-[#e5e5e0] p-4 sm:p-5">
+        <div className="border border-[#e5e5e0] p-4 sm:p-5 bg-white rounded-xl">
           <p className="text-[10px] font-bold uppercase tracking-widest text-[#85857e]">
             Current page
           </p>
@@ -306,7 +310,7 @@ export default function ProductsPage() {
           </p>
         </div>
 
-        <div className="col-span-2 border border-[#e5e5e0] p-4 sm:col-span-1 sm:p-5">
+        <div className="col-span-2 border border-[#e5e5e0] p-4 sm:col-span-1 sm:p-5 bg-white rounded-xl">
           <p className="text-[10px] font-bold uppercase tracking-widest text-[#85857e]">
             Showing
           </p>
@@ -318,10 +322,10 @@ export default function ProductsPage() {
       </div>
 
       {/* Search and filters */}
-      <div className="space-y-4 border-y border-[#e5e5e0] py-5">
+      <div className="space-y-4 border border-border py-8 px-3 rounded-2xl shadow">
         <form
           onSubmit={handleSearch}
-          className="flex flex-col gap-3 sm:flex-row"
+          className="flex flex-col gap-3 sm:flex-row max-w-3xl mx-auto pb-8"
         >
           <div className="relative flex-1">
             <LuSearch
@@ -336,72 +340,39 @@ export default function ProductsPage() {
               onChange={(event) => setSearchInput(event.target.value)}
               placeholder="Search name, slug or SKU..."
               maxLength={80}
-              className="h-12 w-full border border-[#e5e5e0] bg-white pl-11 pr-4 text-sm font-medium outline-none transition-colors placeholder:text-[#a0a09a] focus:border-[#171717]"
+              className="h-12 w-full border border-[#e5e5e0] bg-white pl-11 pr-4 rounded-xl text-sm font-medium outline-none transition-colors placeholder:text-[#a0a09a] focus:border-[#171717]"
             />
           </div>
 
           <button
             type="submit"
-            className="h-12 bg-[#171717] px-7 text-xs font-bold text-white transition-colors hover:bg-[#363636]"
+            className="h-12 bg-[#171717] px-7 text-xs font-bold text-white transition-colors hover:bg-[#363636] rounded-xl cursor-pointer"
           >
             Search
           </button>
         </form>
 
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          <label className="space-y-2">
-            <span className="text-[10px] font-bold uppercase tracking-widest text-[#85857e]">
-              Product status
-            </span>
+          <CustomSelect
+            label="Product status"
+            value={status}
+            options={statusOptions}
+            onChange={handleStatusChange}
+          />
 
-            <select
-              value={status}
-              onChange={(event) => handleStatusChange(event.target.value)}
-              className="h-11 w-full border border-[#e5e5e0] bg-white px-3 text-xs font-semibold outline-none focus:border-[#171717]"
-            >
-              {statusOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <CustomSelect
+            label="Inventory status"
+            value={inventory}
+            options={inventoryOptions}
+            onChange={handleInventoryChange}
+          />
 
-          <label className="space-y-2">
-            <span className="text-[10px] font-bold uppercase tracking-widest text-[#85857e]">
-              Inventory status
-            </span>
-
-            <select
-              value={inventory}
-              onChange={(event) => handleInventoryChange(event.target.value)}
-              className="h-11 w-full border border-[#e5e5e0] bg-white px-3 text-xs font-semibold outline-none focus:border-[#171717]"
-            >
-              {inventoryOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="space-y-2">
-            <span className="text-[10px] font-bold uppercase tracking-widest text-[#85857e]">
-              Sort products
-            </span>
-
-            <select
-              value={sort}
-              onChange={(event) => handleSortChange(event.target.value)}
-              className="h-11 w-full border border-[#e5e5e0] bg-white px-3 text-xs font-semibold outline-none focus:border-[#171717]"
-            >
-              {sortOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <CustomSelect
+            label="Sort products"
+            value={sort}
+            options={sortOptions}
+            onChange={handleSortChange}
+          />
         </div>
       </div>
 
@@ -425,7 +396,7 @@ export default function ProductsPage() {
       )}
 
       {/* Product list */}
-      <div className="border border-[#e5e5e0]">
+      <div className="border border-[#e5e5e0] bg-white rounded-2xl">
         <div className="flex items-center justify-between border-b border-[#e5e5e0] px-4 py-4 sm:px-5">
           <div>
             <h3 className="text-sm font-bold">Product catalogue</h3>
