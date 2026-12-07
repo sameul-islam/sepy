@@ -1,3 +1,5 @@
+import type { ProductActivity } from "@/constants/product-form";
+
 export interface Category {
   _id: string;
   name: string;
@@ -57,4 +59,21 @@ export interface ProductDraft {
   sizes: string[];
   newSize: string;
   variantDrafts: Record<string, VariantDraft>;
+  highlights?: string[];
+  details?: ProductDetailsDraft;
+  seo?: ProductSeoDraft;
+  isFeatured?: boolean;
+  featuredOrder?: string;
+}
+
+export interface ProductDetailsDraft {
+  material: string;
+  fit: string;
+  careInstructions: string[];
+  activity: ProductActivity[];
+}
+
+export interface ProductSeoDraft {
+  title: string;
+  description: string;
 }
