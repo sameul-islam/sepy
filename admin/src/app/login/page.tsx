@@ -70,7 +70,7 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#FBFBFB] px-3 py-8 sm:px-8">
+    <main className="flex min-h-screen items-center justify-center bg-[#FEFDFC] px-3 py-8 sm:px-8">
       <section className="w-full bg-[#EFEFEE] p-5 md:p-8 max-w-xl rounded-2xl shadow-lg  border border-border-strong">
         {/* Brand */}
         <div className="mb-8 flex flex-col items-center">

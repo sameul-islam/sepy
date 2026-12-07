@@ -153,7 +153,7 @@ export default function CustomSelect({
         onKeyDown={handleTriggerKeyDown}
         className={`group flex h-12 w-full items-center justify-between gap-3 border bg-white rounded-xl cursor-pointer px-3.5 text-left transition-all duration-200 ${
           open
-            ? "border-[#171717] ring-1 ring-[#171717]/10"
+            ? "border-border-strong"
             : "border-[#e5e5e0] hover:border-[#aaa9a1]"
         } disabled:cursor-not-allowed disabled:opacity-50`}
       >

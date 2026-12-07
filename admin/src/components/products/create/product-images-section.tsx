@@ -3,6 +3,7 @@
 import Image from "next/image";
 import type { ImageUploadState, ProductImage } from "@/types/product-form";
 import { MAX_PRODUCT_IMAGES } from "@/constants/product-form";
+import CustomSelect from "@/components/ui/custom-select";
 
 interface ProductImagesSectionProps {
   images: ProductImage[];
@@ -77,7 +78,7 @@ export default function ProductImagesSection({
           return (
             <article
               key={index}
-              className="overflow-hidden rounded-xl border border-gray-200 bg-white"
+              className=" rounded-xl border border-gray-200 bg-white"
             >
               {/* Card heading */}
               <div className="flex items-center justify-between gap-3 border-b border-gray-100 bg-gray-50/70 px-4 py-3 sm:px-5">
@@ -373,32 +374,22 @@ export default function ProductImagesSection({
 
                   {/* Associated color */}
                   <div className="space-y-2">
-                    <label
-                      htmlFor={`image-color-${index}`}
-                      className="block text-sm font-medium text-gray-800"
-                    >
-                      Associated Color
-                      <span className="ml-1 font-normal text-gray-400">
-                        (Optional)
-                      </span>
-                    </label>
-
-                    <select
-                      id={`image-color-${index}`}
+                    <CustomSelect
+                      label="Associated Color"
                       value={image.color}
-                      onChange={(event) =>
-                        onUpdateImage(index, "color", event.target.value)
-                      }
-                      className="w-full rounded-lg border border-gray-200 bg-white px-3.5 py-3 text-sm text-gray-900 outline-none transition focus:border-violet-400 focus:ring-2 focus:ring-violet-100"
-                    >
-                      <option value="">Shared Image (All Colors)</option>
-
-                      {colors.map((color) => (
-                        <option key={color} value={color}>
-                          {formatColorName(color)}
-                        </option>
-                      ))}
-                    </select>
+                      options={[
+                        {
+                          label: "Shared Image (All Colors)",
+                          value: "",
+                        },
+                        ...colors.map((color) => ({
+                          label: formatColorName(color),
+                          value: color,
+                        })),
+                      ]}
+                      onChange={(value) => onUpdateImage(index, "color", value)}
+                      placeholder="Select image color"
+                    />
 
                     {colors.length === 0 && (
                       <p className="text-xs text-gray-500">

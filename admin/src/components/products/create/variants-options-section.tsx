@@ -71,7 +71,7 @@ export default function VariantsOptionsSection({
             placeholder="e.g. Navy Blue"
             aria-label="New product color"
             aria-invalid={Boolean(colorError)}
-            className="h-12 min-w-0 flex-1 rounded-xl border border-[#e5e5e0] bg-white px-4 text-sm text-[#171717] outline-none transition-colors placeholder:text-[#aaa9a1] hover:border-[#cfcfc8] focus:border-[#171717] focus:ring-2 focus:ring-[#171717]/5"
+            className="h-12 min-w-0 flex-1 rounded-xl border border-[#e5e5e0] bg-white px-4 text-sm text-[#171717] outline-none transition-colors placeholder:text-[#aaa9a1] hover:border-[#cfcfc8] focus:border-border-strong"
           />
 
           <button
@@ -109,7 +109,7 @@ export default function VariantsOptionsSection({
                     type="button"
                     onClick={() => onRemoveColor(color)}
                     aria-label={`Remove ${color}`}
-                    className="flex h-6 w-6 items-center justify-center rounded-lg text-[#85857e] transition-colors hover:bg-red-50 hover:text-red-600"
+                    className="flex h-6 w-6 items-center justify-center rounded-lg text-[#85857e] transition-colors hover:bg-red-50 hover:text-red-600 cursor-pointer"
                   >
                     ×
                   </button>
@@ -170,7 +170,7 @@ export default function VariantsOptionsSection({
             placeholder="e.g. M, XL, 42, ONE SIZE"
             aria-label="New product size"
             aria-invalid={Boolean(sizeError)}
-            className="h-12 min-w-0 flex-1 rounded-xl border border-[#e5e5e0] bg-white px-4 text-sm text-[#171717] outline-none transition-colors placeholder:text-[#aaa9a1] hover:border-[#cfcfc8] focus:border-[#171717] focus:ring-2 focus:ring-[#171717]/5"
+            className="h-12 min-w-0 flex-1 rounded-xl border border-[#e5e5e0] bg-white px-4 text-sm text-[#171717] outline-none transition-colors placeholder:text-[#aaa9a1] hover:border-[#cfcfc8] focus:border-border-strong"
           />
 
           <button
@@ -208,7 +208,7 @@ export default function VariantsOptionsSection({
                     type="button"
                     onClick={() => onRemoveSize(size)}
                     aria-label={`Remove ${size}`}
-                    className="flex h-6 w-6 items-center justify-center rounded-lg text-[#85857e] transition-colors hover:bg-red-50 hover:text-red-600"
+                    className="flex h-6 w-6 items-center justify-center rounded-lg text-[#85857e] transition-colors hover:bg-red-50 hover:text-red-600 cursor-pointer"
                   >
                     ×
                   </button>

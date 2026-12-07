@@ -340,7 +340,7 @@ export default function ProductsPage() {
               onChange={(event) => setSearchInput(event.target.value)}
               placeholder="Search name, slug or SKU..."
               maxLength={80}
-              className="h-12 w-full border border-[#e5e5e0] bg-white pl-11 pr-4 rounded-xl text-sm font-medium outline-none transition-colors placeholder:text-[#a0a09a] focus:border-[#171717]"
+              className="h-12 w-full border border-[#e5e5e0] bg-white pl-11 pr-4 rounded-xl text-sm font-medium outline-none transition-colors placeholder:text-[#a0a09a] focus:border-border-strong"
             />
           </div>
 

@@ -1,3 +1,4 @@
+import CustomSelect from "@/components/ui/custom-select";
 import type { Category } from "@/types/product-form";
 
 interface BasicInformationSectionProps {
@@ -58,51 +59,53 @@ export default function BasicInformationSection({
       </div>
 
       <div className="grid gap-5">
-        <div className="space-y-2">
-          <label
-            htmlFor="product-name"
-            className="block text-sm font-medium text-[#252521]"
-          >
-            Product Name <span className="text-red-500">*</span>
-          </label>
+        <div className="grid md:grid-cols-2 gap-4">
+          <div className="space-y-2">
+            <label
+              htmlFor="product-name"
+              className="block text-sm font-medium text-[#252521]"
+            >
+              Product Name <span className="text-red-500">*</span>
+            </label>
 
-          <input
-            id="product-name"
-            type="text"
-            value={name}
-            onChange={(event) => onNameChange(event.target.value)}
-            maxLength={160}
-            required
-            placeholder="Enter product name"
-            className="h-12 w-full rounded-xl border border-[#e5e5e0] bg-white px-4 text-sm text-[#171717] outline-none transition-colors placeholder:text-[#aaa9a1] hover:border-[#cfcfc8] focus:border-[#171717] focus:ring-2 focus:ring-[#171717]/5"
-          />
+            <input
+              id="product-name"
+              type="text"
+              value={name}
+              onChange={(event) => onNameChange(event.target.value)}
+              maxLength={160}
+              required
+              placeholder="Enter product name"
+              className="h-12 w-full rounded-xl border border-[#e5e5e0] bg-white px-4 text-sm text-[#171717] outline-none transition-colors placeholder:text-[#aaa9a1] hover:border-[#cfcfc8] focus:border-border-strong"
+            />
 
-          <p className="text-xs text-[#85857e]">Maximum 160 characters.</p>
-        </div>
+            <p className="text-xs text-[#85857e]">Maximum 160 characters.</p>
+          </div>
 
-        <div className="space-y-2">
-          <label
-            htmlFor="product-slug"
-            className="block text-sm font-medium text-[#252521]"
-          >
-            Product Slug <span className="text-red-500">*</span>
-          </label>
+          <div className="space-y-2">
+            <label
+              htmlFor="product-slug"
+              className="block text-sm font-medium text-[#252521]"
+            >
+              Product Slug <span className="text-red-500">*</span>
+            </label>
 
-          <input
-            id="product-slug"
-            type="text"
-            value={slug}
-            onChange={(event) => onSlugChange(event.target.value)}
-            maxLength={180}
-            required
-            placeholder="product-slug"
-            className="h-12 w-full rounded-xl border border-[#e5e5e0] bg-white px-4 text-sm text-[#171717] outline-none transition-colors placeholder:text-[#aaa9a1] hover:border-[#cfcfc8] focus:border-[#171717] focus:ring-2 focus:ring-[#171717]/5"
-          />
+            <input
+              id="product-slug"
+              type="text"
+              value={slug}
+              onChange={(event) => onSlugChange(event.target.value)}
+              maxLength={180}
+              required
+              placeholder="product-slug"
+              className="h-12 w-full rounded-xl border border-[#e5e5e0] bg-white px-4 text-sm text-[#171717] outline-none transition-colors placeholder:text-[#aaa9a1] hover:border-[#cfcfc8] focus:border-border-strong"
+            />
 
-          <p className="text-xs leading-5 text-[#85857e]">
-            Automatically generated from the product name. You can edit it
-            whenever needed.
-          </p>
+            <p className="text-xs leading-5 text-[#85857e]">
+              Automatically generated from the product name. You can edit it
+              whenever needed.
+            </p>
+          </div>
         </div>
 
         <div className="space-y-2">
@@ -128,39 +131,27 @@ export default function BasicInformationSection({
             rows={5}
             required
             placeholder="Describe your product..."
-            className="w-full resize-y rounded-xl border border-[#e5e5e0] bg-white px-4 py-3 text-sm leading-6 text-[#171717] outline-none transition-colors placeholder:text-[#aaa9a1] hover:border-[#cfcfc8] focus:border-[#171717] focus:ring-2 focus:ring-[#171717]/5"
+            className="w-full resize-y rounded-xl border border-[#e5e5e0] bg-white px-4 py-3 text-sm leading-6 text-[#171717] outline-none transition-colors placeholder:text-[#aaa9a1] hover:border-[#cfcfc8] focus:border-border-strong"
           />
         </div>
 
-        <div className="grid gap-5 sm:grid-cols-2">
+        <div className="grid gap-5 sm:grid-cols-2 md:grid-cols-3">
           <div className="space-y-2">
-            <label
-              htmlFor="product-category"
-              className="block text-sm font-medium text-[#252521]"
-            >
-              Category <span className="text-red-500">*</span>
-            </label>
-
-            <select
-              id="product-category"
+            <CustomSelect
+              label="Category *"
               value={category}
-              onChange={(event) => onCategoryChange(event.target.value)}
-              disabled={loadingCategories || categories.length === 0}
-              required
-              className="h-12 w-full rounded-xl border border-[#e5e5e0] bg-white px-3.5 text-sm text-[#252521] outline-none transition-colors hover:border-[#cfcfc8] focus:border-[#171717] focus:ring-2 focus:ring-[#171717]/5 disabled:cursor-not-allowed disabled:bg-[#f7f7f5] disabled:text-[#85857e]"
-            >
-              <option value="">
-                {loadingCategories
+              options={categories.map((item) => ({
+                label: item.name,
+                value: item._id,
+              }))}
+              onChange={onCategoryChange}
+              placeholder={
+                loadingCategories
                   ? "Loading categories..."
-                  : "Select a category"}
-              </option>
-
-              {categories.map((item) => (
-                <option key={item._id} value={item._id}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
+                  : "Select a category"
+              }
+              disabled={loadingCategories || categories.length === 0}
+            />
 
             {categoryError && (
               <div className="space-y-2">
@@ -189,44 +180,32 @@ export default function BasicInformationSection({
           </div>
 
           <div className="space-y-2">
-            <label
-              htmlFor="product-audience"
-              className="block text-sm font-medium text-[#252521]"
-            >
-              Audience <span className="text-red-500">*</span>
-            </label>
-
-            <select
-              id="product-audience"
+            <CustomSelect
+              label="Audience *"
               value={audience}
-              onChange={(event) => onAudienceChange(event.target.value)}
-              className="h-12 w-full rounded-xl border border-[#e5e5e0] bg-white px-3.5 text-sm text-[#252521] outline-none transition-colors hover:border-[#cfcfc8] focus:border-[#171717] focus:ring-2 focus:ring-[#171717]/5"
-            >
-              <option value="women">Women</option>
-              <option value="men">Men</option>
-              <option value="unisex">Unisex</option>
-            </select>
+              options={[
+                { label: "Women", value: "women" },
+                { label: "Men", value: "men" },
+                { label: "Unisex", value: "unisex" },
+              ]}
+              onChange={onAudienceChange}
+              placeholder="Select audience"
+            />
           </div>
-        </div>
 
-        <div className="space-y-2">
-          <label
-            htmlFor="product-status"
-            className="block text-sm font-medium text-[#252521]"
-          >
-            Product Status <span className="text-red-500">*</span>
-          </label>
-
-          <select
-            id="product-status"
-            value={status}
-            onChange={(event) => onStatusChange(event.target.value)}
-            className="h-12 w-full rounded-xl border border-[#e5e5e0] bg-white px-3.5 text-sm text-[#252521] outline-none transition-colors hover:border-[#cfcfc8] focus:border-[#171717] focus:ring-2 focus:ring-[#171717]/5"
-          >
-            <option value="draft">Draft</option>
-            <option value="active">Active</option>
-            <option value="archived">Archived</option>
-          </select>
+          <div className="space-y-2">
+            <CustomSelect
+              label="Product Status *"
+              value={status}
+              options={[
+                { label: "Draft", value: "draft" },
+                { label: "Active", value: "active" },
+                { label: "Archived", value: "archived" },
+              ]}
+              onChange={onStatusChange}
+              placeholder="Select product status"
+            />
+          </div>
         </div>
       </div>
     </section>

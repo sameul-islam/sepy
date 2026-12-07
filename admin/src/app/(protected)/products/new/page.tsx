@@ -31,6 +31,8 @@ import BasicInformationSection from "@/components/products/create/basic-informat
 import VariantsOptionsSection from "@/components/products/create/variants-options-section";
 import ProductImagesSection from "@/components/products/create/product-images-section";
 import VariantMatrixSection from "@/components/products/create/variant-matrix-section";
+import FormActionsSection from "@/components/products/create/form-actions-section";
+import { MdOutlineKeyboardDoubleArrowLeft } from "react-icons/md";
 
 export default function NewProductPage() {
   const router = useRouter();
@@ -907,28 +909,39 @@ export default function NewProductPage() {
         event.preventDefault();
         void handleSubmit();
       }}
-      className="mx-auto w-full max-w-5xl space-y-8 p-6"
+      className="mx-auto w-full max-w-7xl space-y-6 sm:px-4 sm:py- lg:px-8"
     >
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <Link
-            href="/products"
-            className="text-sm text-gray-500 hover:text-gray-900"
-          >
-            ← Back to Products
-          </Link>
+      {/* Page header */}
+      <header>
+        <Link
+          href="/products"
+          className="inline-flex items-center gap-2 text-sm font-medium text-[#77766f] transition-colors hover:text-[#171717]"
+        >
+          <span aria-hidden="true"><MdOutlineKeyboardDoubleArrowLeft size={22}/></span>
+          Back to Products
+        </Link>
 
-          <h1 className="mt-3 text-2xl font-semibold text-gray-900">
-            Create Product
-          </h1>
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h1 className=" text-3xl font-bold tracking-tight text-[#171717] sm:text-4xl">
+              Create Product
+            </h1>
 
-          <p className="mt-1 text-sm text-gray-500">
-            Add the basic information for your new product.
-          </p>
+            <p className="mt-2 max-w-xl text-sm leading-6 text-[#77766f]">
+              Add product information, images, variations and inventory details
+              to create a complete product listing.
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2 text-xs text-[#77766f]">
+            <span className="text-base font-semibold text-red-500">*</span>
+            Required fields
+          </div>
         </div>
-      </div>
+      </header>
 
-      <section className="space-y-6 rounded-xl border border-gray-200 bg-white p-6">
+      {/* Product form sections */}
+      <main className="space-y-6">
         <BasicInformationSection
           name={name}
           slug={slug}
@@ -1003,40 +1016,16 @@ export default function NewProductPage() {
           }}
           onUpdateVariant={updateVariant}
         />
-      </section>
+      </main>
 
-      <div className="space-y-4">
-        {submissionError && (
-          <p
-            role="alert"
-            className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700"
-          >
-            {submissionError}
-          </p>
-        )}
-
-        <div className="flex flex-wrap justify-end gap-3">
-          <Link
-            href="/products"
-            className="rounded-lg border border-gray-300 px-5 py-3 text-sm font-medium text-gray-700 hover:bg-gray-50"
-          >
-            Cancel
-          </Link>
-
-          <button
-            type="submit"
-            disabled={
-              isSubmitting ||
-              isImageUploading ||
-              loadingCategories ||
-              !isDraftLoaded
-            }
-            className="rounded-lg bg-gray-900 px-6 py-3 text-sm font-medium text-white hover:bg-gray-700 disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            {isSubmitting ? "Creating Product..." : "Create Product"}
-          </button>
-        </div>
-      </div>
+      {/* Form actions */}
+      <FormActionsSection
+        isSubmitting={isSubmitting}
+        isImageUploading={isImageUploading}
+        loadingCategories={loadingCategories}
+        isDraftLoaded={isDraftLoaded}
+        submissionError={submissionError}
+      />
     </form>
   );
 }
