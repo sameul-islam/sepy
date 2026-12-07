@@ -2,6 +2,8 @@ import { z } from "zod";
 
 import { PRODUCT_ACTIVITIES } from "../constants/product-activities.js";
 
+import { MAX_PRODUCT_VARIANTS } from "../constants/product-limits.js";
+
 const slugSchema = z
   .string()
   .trim()
@@ -152,7 +154,7 @@ export const createProductSchema = z
           .strict()
           .optional(),
 
-        variants: z.array(variantInputSchema).min(1).max(100),
+        variants: z.array(variantInputSchema).min(1).max(MAX_PRODUCT_VARIANTS),
 
         status: z.enum(["draft", "active", "archived"]).default("draft"),
       })

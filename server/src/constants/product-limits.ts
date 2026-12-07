@@ -1,0 +1,1 @@
+export const MAX_PRODUCT_VARIANTS = 1000;

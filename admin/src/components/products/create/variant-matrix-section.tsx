@@ -2,7 +2,10 @@
 
 import type { VariantCombination, VariantDraft } from "@/types/product-form";
 
-import { VARIANT_PAGE_SIZE } from "@/constants/product-form";
+import {
+  MAX_PRODUCT_VARIANTS,
+  VARIANT_PAGE_SIZE,
+} from "@/constants/product-form";
 
 interface VariantMatrixSectionProps {
   combinations: VariantCombination[];
@@ -69,7 +72,7 @@ export default function VariantMatrixSection({
           <p className="mt-2 text-2xl font-semibold text-[#252520]">
             {selectedVariantCount}
             <span className="ml-1 text-sm font-normal text-[#85847d]">
-              /100
+              /{MAX_PRODUCT_VARIANTS}
             </span>
           </p>
         </div>
@@ -88,10 +91,10 @@ export default function VariantMatrixSection({
       </div>
 
       {/* Limit warnings */}
-      {combinations.length > 100 && (
+      {combinations.length > MAX_PRODUCT_VARIANTS && (
         <p className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
-          This product has more than 100 possible combinations. Only 100
-          variants can be selected because of the backend limit. Disable
+          This product has more possible combinations than the allowed variant
+          limit. Only {MAX_PRODUCT_VARIANTS} variants can be selected. Disable
           unwanted combinations before selecting others.
         </p>
       )}
@@ -174,7 +177,10 @@ export default function VariantMatrixSection({
                   <input
                     type="checkbox"
                     checked={variant.enabled}
-                    disabled={!variant.enabled && selectedVariantCount >= 100}
+                    disabled={
+                      !variant.enabled &&
+                      selectedVariantCount >= MAX_PRODUCT_VARIANTS
+                    }
                     onChange={(event) =>
                       onUpdateVariant(
                         combination.key,

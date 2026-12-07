@@ -5,6 +5,11 @@ import type {
   VariantDraft,
 } from "@/types/product-form";
 
+import {
+  MAX_PRODUCT_VARIANTS,
+  MAX_POSSIBLE_VARIANT_COMBINATIONS,
+} from "@/constants/product-form";
+
 function isCategoryResponse(value: unknown): value is CategoryResponse {
   if (typeof value !== "object" || value === null) {
     return false;
@@ -67,15 +72,15 @@ function isProductDraft(value: unknown): value is ProductDraft {
   const MAX_IMAGES = 250;
   const MAX_COLORS = 60;
   const MAX_SIZES = 40;
-  const MAX_VARIANT_COMBINATIONS = 1000;
 
   if (
     draft.images.length > MAX_IMAGES ||
     draft.colors.length > MAX_COLORS ||
     draft.sizes.length > MAX_SIZES ||
-    Object.keys(draft.variantDrafts).length > MAX_VARIANT_COMBINATIONS ||
+    Object.keys(draft.variantDrafts).length >
+      MAX_POSSIBLE_VARIANT_COMBINATIONS ||
     Math.max(1, draft.colors.length) * Math.max(1, draft.sizes.length) >
-      MAX_VARIANT_COMBINATIONS
+      MAX_POSSIBLE_VARIANT_COMBINATIONS
   ) {
     return false;
   }
@@ -255,7 +260,7 @@ function ensureVariantDrafts(
       .filter(Boolean),
   );
 
-  // Keep at most 100 existing variants enabled.
+  // Keep at most MAX_PRODUCT_VARIANTS existing variants enabled.
   for (const combination of combinations) {
     const existingVariant = next[combination.key];
 
@@ -263,7 +268,7 @@ function ensureVariantDrafts(
       continue;
     }
 
-    if (enabledCount >= 100) {
+    if (enabledCount >= MAX_PRODUCT_VARIANTS) {
       next[combination.key] = {
         ...existingVariant,
         enabled: false,
@@ -300,7 +305,7 @@ function ensureVariantDrafts(
 
     usedSkus.add(sku);
 
-    const enabled = enabledCount < 100;
+    const enabled = enabledCount < MAX_PRODUCT_VARIANTS;
 
     next[combination.key] = {
       sku,

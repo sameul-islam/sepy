@@ -14,6 +14,7 @@ import type {
 
 import {
   MAX_PRODUCT_IMAGES,
+  MAX_PRODUCT_VARIANTS,
   MAX_POSSIBLE_VARIANT_COMBINATIONS,
   VARIANT_PAGE_SIZE,
   PRODUCT_DRAFT_STORAGE_KEY,
@@ -567,7 +568,7 @@ export default function NewProductPage() {
     setVariantDrafts((current) => {
       const existingVariant = current[key];
 
-      // Prevent selecting more than 100 variants.
+      // Prevent selecting more than MAX_PRODUCT_VARIANTS variants.
       if (field === "enabled" && value === true && !existingVariant?.enabled) {
         const enabledCount = combinations.reduce(
           (count, combination) =>
@@ -575,7 +576,7 @@ export default function NewProductPage() {
           0,
         );
 
-        if (enabledCount >= 100) {
+        if (enabledCount >= MAX_PRODUCT_VARIANTS) {
           return current;
         }
       }
@@ -766,8 +767,10 @@ export default function NewProductPage() {
       return;
     }
 
-    if (selectedVariantCount > 100) {
-      setSubmissionError("A maximum of 100 variants can be created.");
+    if (selectedVariantCount > MAX_PRODUCT_VARIANTS) {
+      setSubmissionError(
+        `A maximum of ${MAX_PRODUCT_VARIANTS} variants can be created.`,
+      );
       return;
     }
 
@@ -917,7 +920,9 @@ export default function NewProductPage() {
           href="/products"
           className="inline-flex items-center gap-2 text-sm font-medium text-[#77766f] transition-colors hover:text-[#171717]"
         >
-          <span aria-hidden="true"><MdOutlineKeyboardDoubleArrowLeft size={22}/></span>
+          <span aria-hidden="true">
+            <MdOutlineKeyboardDoubleArrowLeft size={22} />
+          </span>
           Back to Products
         </Link>
 

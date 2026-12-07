@@ -11,6 +11,8 @@ import { syncProductSearchData } from "./product-search-sync.service.js";
 
 import { assertValidProductColorGallery } from "../utils/product-color-gallery.js";
 
+import { MAX_PRODUCT_VARIANTS } from "../constants/product-limits.js";
+
 export const updateVariant = async (
   variantId: string,
   input: UpdateVariantRequestInput,
@@ -149,6 +151,28 @@ export const createVariant = async (input: CreateVariantRequestInput) => {
 
       if (!product) {
         throw new AppError("Product not found", 404);
+      }
+
+      // Serialize variant mutations for this product and enforce its limit.
+      await Product.updateOne(
+        { _id: product._id },
+        {
+          $inc: {
+            variantMutationVersion: 1,
+          },
+        },
+        { session },
+      );
+
+      const existingVariantCount = await Variant.countDocuments({
+        product: product._id,
+      }).session(session);
+
+      if (existingVariantCount >= MAX_PRODUCT_VARIANTS) {
+        throw new AppError(
+          `A product cannot have more than ${MAX_PRODUCT_VARIANTS} variants`,
+          400,
+        );
       }
 
       if (product.status === "active") {

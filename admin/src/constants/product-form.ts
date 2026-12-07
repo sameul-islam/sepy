@@ -1,5 +1,7 @@
 export const MAX_PRODUCT_IMAGES = 250;
 
+export const MAX_PRODUCT_VARIANTS = 1000;
+
 export const MAX_POSSIBLE_VARIANT_COMBINATIONS = 1000;
 
 export const VARIANT_PAGE_SIZE = 20;
