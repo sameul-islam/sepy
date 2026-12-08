@@ -10,6 +10,8 @@ import type {
   ImageUploadState,
   VariantDraft,
   ProductDraft,
+  ProductDetailsDraft,
+  ProductSeoDraft,
 } from "@/types/product-form";
 
 import {
@@ -33,6 +35,7 @@ import VariantsOptionsSection from "@/components/products/create/variants-option
 import ProductImagesSection from "@/components/products/create/product-images-section";
 import VariantMatrixSection from "@/components/products/create/variant-matrix-section";
 import FormActionsSection from "@/components/products/create/form-actions-section";
+import ProductMerchandisingSection from "@/components/products/create/product-merchandising-section";
 import { MdOutlineKeyboardDoubleArrowLeft } from "react-icons/md";
 
 export default function NewProductPage() {
@@ -72,6 +75,23 @@ export default function NewProductPage() {
   const [variantDrafts, setVariantDrafts] = useState<
     Record<string, VariantDraft>
   >({});
+
+  const [highlights, setHighlights] = useState<string[]>([]);
+
+  const [details, setDetails] = useState<ProductDetailsDraft>({
+    material: "",
+    fit: "",
+    careInstructions: [],
+    activity: [],
+  });
+
+  const [seo, setSeo] = useState<ProductSeoDraft>({
+    title: "",
+    description: "",
+  });
+
+  const [isFeatured, setIsFeatured] = useState(false);
+  const [featuredOrder, setFeaturedOrder] = useState("0");
 
   const [currentVariantPage, setCurrentVariantPage] = useState(1);
 
@@ -114,6 +134,27 @@ export default function NewProductPage() {
             setCategory(parsedDraft.category);
             setAudience(parsedDraft.audience);
             setStatus(parsedDraft.status);
+
+            setHighlights(parsedDraft.highlights ?? []);
+
+            setDetails(
+              parsedDraft.details ?? {
+                material: "",
+                fit: "",
+                careInstructions: [],
+                activity: [],
+              },
+            );
+
+            setSeo(
+              parsedDraft.seo ?? {
+                title: "",
+                description: "",
+              },
+            );
+
+            setIsFeatured(parsedDraft.isFeatured ?? false);
+            setFeaturedOrder(parsedDraft.featuredOrder ?? "0");
 
             setImages(parsedDraft.images);
             setColors(parsedDraft.colors);
@@ -169,6 +210,12 @@ export default function NewProductPage() {
       newSize,
 
       variantDrafts,
+
+      highlights,
+      details,
+      seo,
+      isFeatured,
+      featuredOrder,
     };
 
     try {
@@ -191,6 +238,11 @@ export default function NewProductPage() {
     sizes,
     newSize,
     variantDrafts,
+    highlights,
+    details,
+    seo,
+    isFeatured,
+    featuredOrder,
   ]);
 
   useEffect(() => {
@@ -819,6 +871,35 @@ export default function NewProductPage() {
       })),
 
       variants,
+
+      highlights: highlights.map((item) => item.trim()).filter(Boolean),
+
+      details: {
+        ...(details.material.trim()
+          ? { material: details.material.trim() }
+          : {}),
+
+        ...(details.fit.trim() ? { fit: details.fit.trim() } : {}),
+
+        careInstructions: details.careInstructions
+          .map((item) => item.trim())
+          .filter(Boolean),
+
+        activity: details.activity,
+      },
+
+      seo: {
+        ...(seo.title.trim() ? { title: seo.title.trim() } : {}),
+
+        ...(seo.description.trim()
+          ? { description: seo.description.trim() }
+          : {}),
+      },
+
+      isFeatured,
+
+      featuredOrder: Number(featuredOrder || "0"),
+
       status,
     };
 
@@ -1003,6 +1084,19 @@ export default function NewProductPage() {
           onCancelUpload={() => {
             imageUploadController.current?.abort();
           }}
+        />
+
+        <ProductMerchandisingSection
+          highlights={highlights}
+          setHighlights={setHighlights}
+          details={details}
+          setDetails={setDetails}
+          seo={seo}
+          setSeo={setSeo}
+          isFeatured={isFeatured}
+          setIsFeatured={setIsFeatured}
+          featuredOrder={featuredOrder}
+          setFeaturedOrder={setFeaturedOrder}
         />
 
         <VariantMatrixSection

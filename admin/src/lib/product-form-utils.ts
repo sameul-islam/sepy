@@ -8,6 +8,7 @@ import type {
 import {
   MAX_PRODUCT_VARIANTS,
   MAX_POSSIBLE_VARIANT_COMBINATIONS,
+  PRODUCT_ACTIVITIES,
 } from "@/constants/product-form";
 
 function isCategoryResponse(value: unknown): value is CategoryResponse {
@@ -40,6 +41,54 @@ function isCategoryResponse(value: unknown): value is CategoryResponse {
       typeof category.slug === "string" &&
       "isActive" in category &&
       typeof category.isActive === "boolean",
+  );
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isValidHighlights(value: unknown): boolean {
+  return (
+    Array.isArray(value) &&
+    value.length <= 8 &&
+    value.every((item) => typeof item === "string" && item.length <= 180)
+  );
+}
+
+function isValidProductDetails(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+
+  return (
+    typeof value.material === "string" &&
+    value.material.length <= 160 &&
+    typeof value.fit === "string" &&
+    value.fit.length <= 120 &&
+    Array.isArray(value.careInstructions) &&
+    value.careInstructions.length <= 12 &&
+    value.careInstructions.every(
+      (item) => typeof item === "string" && item.length <= 240,
+    ) &&
+    Array.isArray(value.activity) &&
+    value.activity.length <= PRODUCT_ACTIVITIES.length &&
+    value.activity.every(
+      (item) =>
+        typeof item === "string" &&
+        PRODUCT_ACTIVITIES.includes(
+          item as (typeof PRODUCT_ACTIVITIES)[number],
+        ),
+    )
+  );
+}
+
+function isValidProductSeo(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+
+  return (
+    typeof value.title === "string" &&
+    value.title.length <= 70 &&
+    typeof value.description === "string" &&
+    value.description.length <= 170
   );
 }
 
@@ -188,7 +237,22 @@ function isProductDraft(value: unknown): value is ProductDraft {
     },
   );
 
-  return validImages && validColors && validSizes && validVariants;
+  const validMerchandising =
+    (draft.highlights === undefined || isValidHighlights(draft.highlights)) &&
+    (draft.details === undefined || isValidProductDetails(draft.details)) &&
+    (draft.seo === undefined || isValidProductSeo(draft.seo)) &&
+    (draft.isFeatured === undefined || typeof draft.isFeatured === "boolean") &&
+    (draft.featuredOrder === undefined ||
+      (typeof draft.featuredOrder === "string" &&
+        draft.featuredOrder.length <= 16));
+
+  return (
+    validImages &&
+    validColors &&
+    validSizes &&
+    validVariants &&
+    validMerchandising
+  );
 }
 
 function generateSlug(value: string): string {

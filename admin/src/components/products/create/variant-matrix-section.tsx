@@ -310,10 +310,16 @@ export default function VariantMatrixSection({
 
                       <input
                         id={`variant-stock-${variantNumber}`}
-                        type="number"
-                        min="0"
-                        step="1"
+                        type="text"
+                        inputMode="numeric"
+                        pattern="[0-9]*"
+                        maxLength={16}
                         value={variant.stock}
+                        onFocus={(event) => {
+                          if (variant.stock === "0") {
+                            event.currentTarget.select();
+                          }
+                        }}
                         onChange={(event) =>
                           onUpdateVariant(
                             combination.key,
@@ -321,6 +327,7 @@ export default function VariantMatrixSection({
                             event.target.value,
                           )
                         }
+                        placeholder="Enter stock quantity"
                         className="w-full rounded-lg border border-[#deddd6] bg-white px-3 py-2.5 text-sm text-[#292923] outline-none transition focus:border-[#77766f] focus:ring-2 focus:ring-[#e8e6e0]"
                       />
                     </div>

@@ -13,8 +13,11 @@ type ColorFilterProps = {
 
 const COLOR_SWATCHES: Record<string, string> = {
   black: "#171717",
+  "dusty diamond": "#2B303E",
   white: "#FFFFFF",
   gray: "#808080",
+  "graphite grey": "#45474A",
+  "heathered core medium grey": "#85878A",
   blue: "#2563EB",
   "navy blue": "#172554",
   "dark sky": "#448EE4",
