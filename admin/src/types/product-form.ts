@@ -37,6 +37,7 @@ export interface VariantCombination {
 }
 
 export interface VariantDraft {
+  id?: string;
   sku: string;
   price: string;
   compareAtPrice: string;
