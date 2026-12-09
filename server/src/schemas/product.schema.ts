@@ -403,8 +403,8 @@ export const updateProductSchema = z
 
         details: z
           .object({
-            material: z.string().trim().min(1).max(160).optional(),
-            fit: z.string().trim().min(1).max(120).optional(),
+            material: z.string().trim().max(160).nullable().optional(),
+            fit: z.string().trim().max(120).nullable().optional(),
             careInstructions: z
               .array(z.string().trim().min(1).max(240))
               .max(12)
@@ -419,8 +419,8 @@ export const updateProductSchema = z
 
         seo: z
           .object({
-            title: z.string().trim().min(1).max(70).optional(),
-            description: z.string().trim().min(1).max(170).optional(),
+            title: z.string().trim().max(70).nullable().optional(),
+            description: z.string().trim().max(170).nullable().optional(),
           })
           .strict()
           .optional(),

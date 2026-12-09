@@ -580,21 +580,18 @@ export default function EditProductForm({
       isFeatured,
       featuredOrder: parsedFeaturedOrder,
       highlights: highlights.map((item) => item.trim()),
+
       details: {
-        ...(details.material.trim()
-          ? { material: details.material.trim() }
-          : {}),
-        ...(details.fit.trim() ? { fit: details.fit.trim() } : {}),
+        material: details.material.trim() || null,
+        fit: details.fit.trim() || null,
         careInstructions: details.careInstructions
           .map((item) => item.trim())
           .filter(Boolean),
         activity: details.activity,
       },
       seo: {
-        ...(seo.title.trim() ? { title: seo.title.trim() } : {}),
-        ...(seo.description.trim()
-          ? { description: seo.description.trim() }
-          : {}),
+        title: seo.title.trim() || null,
+        description: seo.description.trim() || null,
       },
     };
   }
@@ -754,16 +751,21 @@ export default function EditProductForm({
     const sizesChanged =
       JSON.stringify(sizes) !== JSON.stringify(initialForm.sizes);
 
+    // Detect every persisted variant activation-state transition.
     const variantStructureChanged = product.variants.some((variant) => {
       const key = JSON.stringify([variant.color ?? "", variant.size ?? ""]);
 
       const draft = variantDrafts[key];
 
-      return (
-        !combinations.some((combination) => combination.key === key) ||
-        !draft ||
-        !draft.enabled
+      const existsInCurrentCombinations = combinations.some(
+        (combination) => combination.key === key,
       );
+
+      const shouldBeActive = Boolean(
+        draft?.enabled && existsInCurrentCombinations,
+      );
+
+      return variant.isActive !== shouldBeActive;
     });
 
     const newEnabledVariant = enabledCombinations.some(
@@ -781,6 +783,7 @@ export default function EditProductForm({
   }
 
   // Save workflow
+
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
@@ -800,29 +803,36 @@ export default function EditProductForm({
     setIsSubmitting(true);
 
     let temporarilyDrafted = false;
+    let keepDraftDuringSync = false;
+    let hasStartedMutating = false;
 
     try {
       const currentIsActive = product.status === "active";
       const structuralChanges = hasStructuralChanges();
 
-      // An active product is temporarily drafted only when structural
-      // changes could conflict with active gallery/variant validation.
+      // Temporarily draft an active product before structural changes.
       if (currentIsActive && structuralChanges) {
         await requestJson(`/api/products/${product._id}`, "PATCH", {
           status: "draft",
         });
 
+        hasStartedMutating = true;
         temporarilyDrafted = true;
       }
 
+      // Any product targeting Active must remain Draft until
+      // all product and variant changes have been synchronized.
+      keepDraftDuringSync =
+        temporarilyDrafted || (status === "active" && !currentIsActive);
+
       const productPayload = getProductPayload();
 
-      // If the product must be temporarily drafted, keep it draft
-      // until its images and variants have been synchronized.
       await requestJson(`/api/products/${product._id}`, "PATCH", {
         ...productPayload,
-        status: temporarilyDrafted ? "draft" : status,
+        status: keepDraftDuringSync ? "draft" : status,
       });
+
+      hasStartedMutating = true;
 
       const currentCombinationKeys = new Set(
         combinations.map((combination) => combination.key),
@@ -845,6 +855,8 @@ export default function EditProductForm({
           await requestJson(`/api/variants/${variant.id}`, "PATCH", {
             isActive: false,
           });
+
+          hasStartedMutating = true;
         }
       }
 
@@ -876,27 +888,33 @@ export default function EditProductForm({
               compareAtPrice: variantPayload.compareAtPrice ?? null,
               isActive: true,
             });
+
+            hasStartedMutating = true;
           }
         } else {
           await requestJson("/api/variants", "POST", {
             product: product._id,
             ...variantPayload,
           });
+
+          hasStartedMutating = true;
         }
       }
 
-      // Apply the final product status only after all variant changes.
-      if (temporarilyDrafted || status !== product.status) {
+      // Restore/apply the target status only after variant synchronization.
+      if (keepDraftDuringSync) {
         await requestJson(`/api/products/${product._id}`, "PATCH", {
           status,
         });
+
+        hasStartedMutating = true;
       }
 
       setSubmissionSuccess(
         "Product updated successfully. Reloading the latest product data...",
       );
 
-      // Reload to obtain the newly created variant IDs and fresh server state.
+      // Reload to obtain newly created variant IDs and fresh server state.
       window.setTimeout(() => {
         window.location.reload();
       }, 900);
@@ -906,11 +924,15 @@ export default function EditProductForm({
           ? error.message
           : "Something went wrong while saving the product.";
 
-      setSubmissionError(
-        temporarilyDrafted
-          ? `${message} The product may have been partially updated and remains in draft status. Please reload the page and review its current data before trying again.`
-          : message,
-      );
+      if (hasStartedMutating) {
+        const partialUpdateMessage = keepDraftDuringSync
+          ? " The product remains in draft status. Some changes may already have been saved. Please reload the page and review its current data before trying again."
+          : " Some changes may already have been saved. Please reload the page and review its current data before trying again.";
+
+        setSubmissionError(`${message}${partialUpdateMessage}`);
+      } else {
+        setSubmissionError(message);
+      }
     } finally {
       submissionLock.current = false;
       setIsSubmitting(false);

@@ -771,14 +771,14 @@ export type UpdateProductInput = {
   featuredOrder?: number;
   highlights?: string[];
   details?: {
-    material?: string;
-    fit?: string;
+    material?: string | null;
+    fit?: string | null;
     careInstructions?: string[];
     activity?: ProductActivity[];
   };
   seo?: {
-    title?: string;
-    description?: string;
+    title?: string | null;
+    description?: string | null;
   };
   status?: "draft" | "active" | "archived";
 };
@@ -792,12 +792,17 @@ export const updateProduct = async (
   }
 
   const updates: Record<string, unknown> = { ...input };
+  const unsets: Record<string, ""> = {};
 
   if (input.details !== undefined) {
     delete updates.details;
 
     for (const [key, value] of Object.entries(input.details)) {
-      updates[`details.${key}`] = value;
+      if (value === null) {
+        unsets[`details.${key}`] = "";
+      } else {
+        updates[`details.${key}`] = value;
+      }
     }
   }
 
@@ -805,7 +810,11 @@ export const updateProduct = async (
     delete updates.seo;
 
     for (const [key, value] of Object.entries(input.seo)) {
-      updates[`seo.${key}`] = value;
+      if (value === null) {
+        unsets[`seo.${key}`] = "";
+      } else {
+        updates[`seo.${key}`] = value;
+      }
     }
   }
 
@@ -886,7 +895,10 @@ export const updateProduct = async (
 
       const updatedProduct = await Product.findByIdAndUpdate(
         productId,
-        { $set: updates },
+        {
+          ...(Object.keys(updates).length > 0 ? { $set: updates } : {}),
+          ...(Object.keys(unsets).length > 0 ? { $unset: unsets } : {}),
+        },
         {
           new: true,
           runValidators: true,
