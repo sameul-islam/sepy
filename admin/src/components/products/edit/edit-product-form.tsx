@@ -1,0 +1,1039 @@
+"use client";
+
+import { useMemo, useRef, useState } from "react";
+
+import type {
+  Category,
+  ImageUploadState,
+  ProductDetailsDraft,
+  ProductImage,
+  ProductSeoDraft,
+  VariantDraft,
+} from "@/types/product-form";
+
+import type { AdminProduct } from "@/types/product-edit";
+
+import {
+  MAX_PRODUCT_IMAGES,
+  MAX_PRODUCT_VARIANTS,
+  MAX_POSSIBLE_VARIANT_COMBINATIONS,
+  VARIANT_PAGE_SIZE,
+} from "@/constants/product-form";
+
+import {
+  buildVariantCombinations,
+  ensureVariantDrafts,
+  generateSlug,
+} from "@/lib/product-form-utils";
+
+import { uploadProductImage } from "@/lib/cloudinary-upload";
+import { mapProductToEditableForm } from "@/lib/product-edit-utils";
+
+import BasicInformationSection from "@/components/products/create/basic-information-section";
+import VariantsOptionsSection from "@/components/products/create/variants-options-section";
+import ProductImagesSection from "@/components/products/create/product-images-section";
+import ProductMerchandisingSection from "@/components/products/create/product-merchandising-section";
+import VariantMatrixSection from "@/components/products/create/variant-matrix-section";
+
+interface EditProductFormProps {
+  product: AdminProduct;
+  categories: Category[];
+}
+
+interface ApiResponse {
+  success?: boolean;
+  message?: string;
+  data?: {
+    _id?: string;
+  };
+}
+
+function getApiErrorMessage(result: unknown, fallback: string): string {
+  if (
+    typeof result === "object" &&
+    result !== null &&
+    "message" in result &&
+    typeof result.message === "string"
+  ) {
+    return result.message;
+  }
+
+  return fallback;
+}
+
+async function requestJson(
+  url: string,
+  method: "PATCH" | "POST",
+  payload: Record<string, unknown>,
+): Promise<ApiResponse> {
+  const response = await fetch(url, {
+    method,
+    credentials: "same-origin",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+    cache: "no-store",
+  });
+
+  let result: unknown;
+
+  try {
+    result = await response.json();
+  } catch {
+    throw new Error("The server returned an invalid response.");
+  }
+
+  if (response.status === 401) {
+    window.location.replace(
+      `/session/refresh?returnTo=${encodeURIComponent(
+        window.location.pathname,
+      )}`,
+    );
+
+    throw new Error("Your session has expired. Please log in again.");
+  }
+
+  if (
+    !response.ok ||
+    typeof result !== "object" ||
+    result === null ||
+    !("success" in result) ||
+    result.success !== true
+  ) {
+    throw new Error(
+      getApiErrorMessage(result, "Unable to save product changes."),
+    );
+  }
+
+  return result as ApiResponse;
+}
+
+export default function EditProductForm({
+  product,
+  categories,
+}: EditProductFormProps) {
+  const [initialForm] = useState(() => mapProductToEditableForm(product));
+
+  // Basic information
+  const [name, setName] = useState(initialForm.name);
+  const [slug, setSlug] = useState(initialForm.slug);
+  const [slugManuallyEdited, setSlugManuallyEdited] = useState(true);
+  const [description, setDescription] = useState(initialForm.description);
+  const [category, setCategory] = useState(initialForm.category);
+  const [audience, setAudience] = useState(initialForm.audience);
+  const [status, setStatus] = useState(initialForm.status);
+
+  // Product images
+  const [images, setImages] = useState<ProductImage[]>(initialForm.images);
+
+  const [imageUploadStates, setImageUploadStates] = useState<
+    Record<number, ImageUploadState>
+  >({});
+
+  const [isImageUploading, setIsImageUploading] = useState(false);
+
+  const imageUploadController = useRef<AbortController | null>(null);
+
+  // Variant options
+  const [colors, setColors] = useState(initialForm.colors);
+  const [newColor, setNewColor] = useState("");
+  const [colorError, setColorError] = useState("");
+
+  const [sizes, setSizes] = useState(initialForm.sizes);
+  const [newSize, setNewSize] = useState("");
+  const [sizeError, setSizeError] = useState("");
+
+  const [variantDrafts, setVariantDrafts] = useState<
+    Record<string, VariantDraft>
+  >(initialForm.variantDrafts);
+
+  const [currentVariantPage, setCurrentVariantPage] = useState(1);
+
+  // Merchandising and SEO
+  const [highlights, setHighlights] = useState<string[]>(
+    initialForm.highlights,
+  );
+
+  const [details, setDetails] = useState<ProductDetailsDraft>(
+    initialForm.details,
+  );
+
+  const [seo, setSeo] = useState<ProductSeoDraft>(initialForm.seo);
+
+  const [isFeatured, setIsFeatured] = useState(initialForm.isFeatured);
+  const [featuredOrder, setFeaturedOrder] = useState(initialForm.featuredOrder);
+
+  // Submission
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submissionError, setSubmissionError] = useState("");
+  const [submissionSuccess, setSubmissionSuccess] = useState("");
+
+  const submissionLock = useRef(false);
+
+  // Variant calculations
+  const combinations = useMemo(
+    () => buildVariantCombinations(colors, sizes),
+    [colors, sizes],
+  );
+
+  const totalVariantPages = Math.max(
+    1,
+    Math.ceil(combinations.length / VARIANT_PAGE_SIZE),
+  );
+
+  const safeVariantPage = Math.min(currentVariantPage, totalVariantPages);
+
+  const paginatedCombinations = useMemo(() => {
+    const startIndex = (safeVariantPage - 1) * VARIANT_PAGE_SIZE;
+
+    return combinations.slice(startIndex, startIndex + VARIANT_PAGE_SIZE);
+  }, [combinations, safeVariantPage]);
+
+  const enabledCombinations = combinations.filter(
+    (combination) => variantDrafts[combination.key]?.enabled,
+  );
+
+  const selectedVariantCount = enabledCombinations.length;
+
+  const skuCounts = new Map<string, number>();
+
+  for (const variant of Object.values(variantDrafts)) {
+    const sku = variant.sku.trim().toUpperCase();
+
+    if (sku) {
+      skuCounts.set(sku, (skuCounts.get(sku) ?? 0) + 1);
+    }
+  }
+
+  function getVariantError(key: string): string {
+    const variant = variantDrafts[key];
+
+    if (!variant) {
+      return "Variant is initializing.";
+    }
+
+    const sku = variant.sku.trim().toUpperCase();
+
+    if (!sku) return "SKU is required.";
+    if (sku.length > 64) return "SKU cannot exceed 64 characters.";
+
+    if ((skuCounts.get(sku) ?? 0) > 1) {
+      return "Duplicate SKU detected.";
+    }
+
+    const price = Number(variant.price);
+
+    if (!variant.price.trim() || !Number.isFinite(price) || price <= 0) {
+      return "Enter a valid selling price greater than zero.";
+    }
+
+    if (variant.compareAtPrice.trim()) {
+      const compareAtPrice = Number(variant.compareAtPrice);
+
+      if (!Number.isFinite(compareAtPrice) || compareAtPrice <= price) {
+        return "Compare-at price must be greater than selling price.";
+      }
+    }
+
+    if (
+      !/^\d+$/.test(variant.stock) ||
+      !Number.isSafeInteger(Number(variant.stock))
+    ) {
+      return "Stock must be a non-negative whole number.";
+    }
+
+    return "";
+  }
+
+  const invalidVariantCount = enabledCombinations.filter(
+    (combination) => getVariantError(combination.key) !== "",
+  ).length;
+
+  // Basic information handlers
+  function handleNameChange(value: string) {
+    setName(value);
+
+    if (!slugManuallyEdited) {
+      setSlug(generateSlug(value));
+    }
+  }
+
+  function handleSlugChange(value: string) {
+    setSlugManuallyEdited(true);
+    setSlug(generateSlug(value));
+  }
+
+  // Image handlers
+  async function handleImageUpload(index: number, file?: File) {
+    if (!file || imageUploadController.current) return;
+
+    const controller = new AbortController();
+
+    imageUploadController.current = controller;
+    setIsImageUploading(true);
+
+    setImageUploadStates((current) => ({
+      ...current,
+      [index]: {
+        status: "uploading",
+        progress: 0,
+        error: "",
+      },
+    }));
+
+    try {
+      const uploadedImage = await uploadProductImage(file, {
+        signal: controller.signal,
+        onProgress: (progress) => {
+          setImageUploadStates((current) => ({
+            ...current,
+            [index]: {
+              status: "uploading",
+              progress,
+              error: "",
+            },
+          }));
+        },
+      });
+
+      setImages((current) =>
+        current.map((image, imageIndex) =>
+          imageIndex === index
+            ? {
+                ...image,
+                url: uploadedImage.url,
+                publicId: uploadedImage.publicId,
+                width: uploadedImage.width,
+                height: uploadedImage.height,
+              }
+            : image,
+        ),
+      );
+
+      setImageUploadStates((current) => ({
+        ...current,
+        [index]: {
+          status: "uploaded",
+          progress: 100,
+          error: "",
+        },
+      }));
+    } catch (error) {
+      const isAborted = error instanceof Error && error.name === "AbortError";
+
+      setImageUploadStates((current) => ({
+        ...current,
+        [index]: {
+          status: isAborted ? "idle" : "error",
+          progress: 0,
+          error: isAborted
+            ? ""
+            : error instanceof Error
+              ? error.message
+              : "Image upload failed. Please try again.",
+        },
+      }));
+    } finally {
+      if (imageUploadController.current === controller) {
+        imageUploadController.current = null;
+      }
+
+      setIsImageUploading(false);
+    }
+  }
+
+  function updateImage(
+    index: number,
+    field: keyof ProductImage,
+    value: string,
+  ) {
+    setImages((current) =>
+      current.map((image, imageIndex) => {
+        if (imageIndex !== index) return image;
+
+        if (field === "url") {
+          return {
+            url: value,
+            alt: image.alt,
+            color: image.color,
+          };
+        }
+
+        return {
+          ...image,
+          [field]: value,
+        };
+      }),
+    );
+
+    if (field === "url") {
+      setImageUploadStates((current) => ({
+        ...current,
+        [index]: {
+          status: "idle",
+          progress: 0,
+          error: "",
+        },
+      }));
+    }
+  }
+
+  function addImage(color = "") {
+    if (isImageUploading) return;
+
+    setImages((current) =>
+      current.length >= MAX_PRODUCT_IMAGES
+        ? current
+        : [
+            ...current,
+            {
+              url: "",
+              alt: "",
+              color,
+            },
+          ],
+    );
+  }
+
+  function removeImage(index: number) {
+    if (isImageUploading) return;
+
+    setImages((current) =>
+      current.filter((_, imageIndex) => imageIndex !== index),
+    );
+
+    setImageUploadStates((current) =>
+      Object.fromEntries(
+        Object.entries(current).flatMap(([key, state]) => {
+          const imageIndex = Number(key);
+
+          if (imageIndex === index) return [];
+
+          return [[imageIndex > index ? imageIndex - 1 : imageIndex, state]];
+        }),
+      ),
+    );
+  }
+
+  // Variant option handlers
+  function syncVariantDrafts(nextColors: string[], nextSizes: string[]) {
+    const nextCombinations = buildVariantCombinations(nextColors, nextSizes);
+
+    // Existing drafts and their database IDs are preserved.
+    setVariantDrafts((current) =>
+      ensureVariantDrafts(nextCombinations, current, slug),
+    );
+  }
+
+  function addColor() {
+    const normalizedColor = newColor.trim().toLowerCase();
+
+    if (!normalizedColor) {
+      setColorError("Please enter a color name.");
+      return;
+    }
+
+    if (normalizedColor.length > 60) {
+      setColorError("Color name cannot exceed 60 characters.");
+      return;
+    }
+
+    if (colors.includes(normalizedColor)) {
+      setColorError("This color has already been added.");
+      return;
+    }
+
+    const nextColors = [...colors, normalizedColor];
+
+    const nextCombinationCount =
+      Math.max(1, nextColors.length) * Math.max(1, sizes.length);
+
+    if (nextCombinationCount > MAX_POSSIBLE_VARIANT_COMBINATIONS) {
+      setColorError(
+        `Adding this color would exceed the maximum of ${MAX_POSSIBLE_VARIANT_COMBINATIONS} possible combinations.`,
+      );
+      return;
+    }
+
+    syncVariantDrafts(nextColors, sizes);
+
+    setColors(nextColors);
+    setCurrentVariantPage(1);
+    setNewColor("");
+    setColorError("");
+  }
+
+  function removeColor(colorToRemove: string) {
+    const nextColors = colors.filter((color) => color !== colorToRemove);
+
+    syncVariantDrafts(nextColors, sizes);
+
+    setColors(nextColors);
+    setCurrentVariantPage(1);
+
+    // Images assigned to a removed color become shared images.
+    setImages((current) =>
+      current.map((image) =>
+        image.color === colorToRemove ? { ...image, color: "" } : image,
+      ),
+    );
+  }
+
+  function addSize() {
+    const normalizedSize = newSize.trim().toUpperCase();
+
+    if (!normalizedSize) {
+      setSizeError("Please enter a size.");
+      return;
+    }
+
+    if (normalizedSize.length > 40) {
+      setSizeError("Size cannot exceed 40 characters.");
+      return;
+    }
+
+    if (sizes.includes(normalizedSize)) {
+      setSizeError("This size has already been added.");
+      return;
+    }
+
+    const nextSizes = [...sizes, normalizedSize];
+
+    const nextCombinationCount =
+      Math.max(1, colors.length) * Math.max(1, nextSizes.length);
+
+    if (nextCombinationCount > MAX_POSSIBLE_VARIANT_COMBINATIONS) {
+      setSizeError(
+        `Adding this size would exceed the maximum of ${MAX_POSSIBLE_VARIANT_COMBINATIONS} possible combinations.`,
+      );
+      return;
+    }
+
+    syncVariantDrafts(colors, nextSizes);
+
+    setSizes(nextSizes);
+    setCurrentVariantPage(1);
+    setNewSize("");
+    setSizeError("");
+  }
+
+  function removeSize(sizeToRemove: string) {
+    const nextSizes = sizes.filter((size) => size !== sizeToRemove);
+
+    syncVariantDrafts(colors, nextSizes);
+
+    setSizes(nextSizes);
+    setCurrentVariantPage(1);
+  }
+
+  function updateVariant(
+    key: string,
+    field: keyof VariantDraft,
+    value: string | boolean,
+  ) {
+    setVariantDrafts((current) => {
+      const existingVariant = current[key];
+
+      if (!existingVariant) return current;
+
+      if (field === "enabled" && value === true && !existingVariant.enabled) {
+        const enabledCount = combinations.reduce(
+          (count, combination) =>
+            count + (current[combination.key]?.enabled ? 1 : 0),
+          0,
+        );
+
+        if (enabledCount >= MAX_PRODUCT_VARIANTS) {
+          return current;
+        }
+      }
+
+      return {
+        ...current,
+        [key]: {
+          ...existingVariant,
+          [field]: value,
+        },
+      };
+    });
+  }
+
+  // Product and variant payload helpers
+  function getProductPayload(): Record<string, unknown> {
+    const parsedFeaturedOrder = Number(featuredOrder);
+
+    return {
+      name: name.trim(),
+      slug: slug.trim(),
+      description: description.trim(),
+      category,
+      audience,
+      images: images.map((image) => ({
+        url: image.url.trim(),
+        alt: image.alt.trim(),
+        ...(image.color ? { color: image.color } : {}),
+        ...(image.publicId ? { publicId: image.publicId } : {}),
+        ...(image.width !== undefined ? { width: image.width } : {}),
+        ...(image.height !== undefined ? { height: image.height } : {}),
+      })),
+      isFeatured,
+      featuredOrder: parsedFeaturedOrder,
+      highlights: highlights.map((item) => item.trim()),
+      details: {
+        ...(details.material.trim()
+          ? { material: details.material.trim() }
+          : {}),
+        ...(details.fit.trim() ? { fit: details.fit.trim() } : {}),
+        careInstructions: details.careInstructions
+          .map((item) => item.trim())
+          .filter(Boolean),
+        activity: details.activity,
+      },
+      seo: {
+        ...(seo.title.trim() ? { title: seo.title.trim() } : {}),
+        ...(seo.description.trim()
+          ? { description: seo.description.trim() }
+          : {}),
+      },
+    };
+  }
+
+  function getVariantPayload(
+    combinationKey: string,
+    variant: VariantDraft,
+  ): Record<string, unknown> {
+    const [color, size] = JSON.parse(combinationKey) as [string, string];
+
+    const price = Number(variant.price);
+    const compareAtPrice = variant.compareAtPrice.trim()
+      ? Number(variant.compareAtPrice)
+      : undefined;
+
+    return {
+      sku: variant.sku.trim().toUpperCase(),
+      ...(color ? { color } : {}),
+      ...(size ? { size } : {}),
+      price,
+      ...(compareAtPrice !== undefined ? { compareAtPrice } : {}),
+      stock: Number(variant.stock),
+    };
+  }
+
+  function validateForm(): string {
+    if (!name.trim()) return "Product name is required.";
+    if (name.trim().length > 160) {
+      return "Product name cannot exceed 160 characters.";
+    }
+
+    if (!slug.trim()) return "Product slug is required.";
+
+    if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug.trim()) || slug.length > 180) {
+      return "Enter a valid product slug.";
+    }
+
+    if (!description.trim()) {
+      return "Product description is required.";
+    }
+
+    if (description.length > 10000) {
+      return "Description cannot exceed 10,000 characters.";
+    }
+
+    if (!category) return "Please select a product category.";
+
+    if (!["women", "men", "unisex"].includes(audience)) {
+      return "Please select a valid audience.";
+    }
+
+    if (!["draft", "active", "archived"].includes(status)) {
+      return "Please select a valid product status.";
+    }
+
+    if (images.length < 1) {
+      return "At least one product image is required.";
+    }
+
+    if (images.length > MAX_PRODUCT_IMAGES) {
+      return `A maximum of ${MAX_PRODUCT_IMAGES} images is allowed.`;
+    }
+
+    if (
+      images.some(
+        (image) =>
+          !image.url.trim() ||
+          !image.alt.trim() ||
+          (image.color && !colors.includes(image.color)),
+      )
+    ) {
+      return "Every product image needs a valid URL, alt text and color assignment.";
+    }
+
+    if (isImageUploading) {
+      return "Please wait until the image upload is complete.";
+    }
+
+    if (selectedVariantCount < 1) {
+      return "At least one variant must be enabled.";
+    }
+
+    if (selectedVariantCount > MAX_PRODUCT_VARIANTS) {
+      return `A maximum of ${MAX_PRODUCT_VARIANTS} variants is allowed.`;
+    }
+
+    if (invalidVariantCount > 0) {
+      return "Please fix all invalid variants before saving.";
+    }
+
+    const newVariantCount = enabledCombinations.filter(
+      (combination) => !variantDrafts[combination.key]?.id,
+    ).length;
+
+    if (product.variants.length + newVariantCount > MAX_PRODUCT_VARIANTS) {
+      return `The product cannot exceed ${MAX_PRODUCT_VARIANTS} total variants, including inactive variants.`;
+    }
+
+    if (highlights.length > 8) {
+      return "A maximum of 8 product highlights is allowed.";
+    }
+
+    if (highlights.some((item) => !item.trim() || item.trim().length > 180)) {
+      return "Each product highlight must contain 1–180 characters.";
+    }
+
+    if (details.material.length > 160) {
+      return "Material cannot exceed 160 characters.";
+    }
+
+    if (details.fit.length > 120) {
+      return "Fit cannot exceed 120 characters.";
+    }
+
+    if (details.careInstructions.length > 12) {
+      return "A maximum of 12 care instructions is allowed.";
+    }
+
+    if (
+      details.careInstructions.some(
+        (item) => !item.trim() || item.trim().length > 240,
+      )
+    ) {
+      return "Each care instruction must contain 1–240 characters.";
+    }
+
+    if (seo.title.length > 70) {
+      return "SEO title cannot exceed 70 characters.";
+    }
+
+    if (seo.description.length > 170) {
+      return "SEO description cannot exceed 170 characters.";
+    }
+
+    const order = Number(featuredOrder);
+
+    if (
+      !/^\d+$/.test(featuredOrder) ||
+      !Number.isSafeInteger(order) ||
+      order < 0
+    ) {
+      return "Featured order must be a non-negative whole number.";
+    }
+
+    return "";
+  }
+
+  function hasStructuralChanges(): boolean {
+    const imagesChanged =
+      JSON.stringify(images) !== JSON.stringify(initialForm.images);
+
+    const categoryChanged = category !== initialForm.category;
+
+    const colorsChanged =
+      JSON.stringify(colors) !== JSON.stringify(initialForm.colors);
+
+    const sizesChanged =
+      JSON.stringify(sizes) !== JSON.stringify(initialForm.sizes);
+
+    const variantStructureChanged = product.variants.some((variant) => {
+      const key = JSON.stringify([variant.color ?? "", variant.size ?? ""]);
+
+      const draft = variantDrafts[key];
+
+      return (
+        !combinations.some((combination) => combination.key === key) ||
+        !draft ||
+        !draft.enabled
+      );
+    });
+
+    const newEnabledVariant = enabledCombinations.some(
+      (combination) => !variantDrafts[combination.key]?.id,
+    );
+
+    return (
+      imagesChanged ||
+      categoryChanged ||
+      colorsChanged ||
+      sizesChanged ||
+      variantStructureChanged ||
+      newEnabledVariant
+    );
+  }
+
+  // Save workflow
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (submissionLock.current || isSubmitting) return;
+
+    setSubmissionError("");
+    setSubmissionSuccess("");
+
+    const validationError = validateForm();
+
+    if (validationError) {
+      setSubmissionError(validationError);
+      return;
+    }
+
+    submissionLock.current = true;
+    setIsSubmitting(true);
+
+    let temporarilyDrafted = false;
+
+    try {
+      const currentIsActive = product.status === "active";
+      const structuralChanges = hasStructuralChanges();
+
+      // An active product is temporarily drafted only when structural
+      // changes could conflict with active gallery/variant validation.
+      if (currentIsActive && structuralChanges) {
+        await requestJson(`/api/products/${product._id}`, "PATCH", {
+          status: "draft",
+        });
+
+        temporarilyDrafted = true;
+      }
+
+      const productPayload = getProductPayload();
+
+      // If the product must be temporarily drafted, keep it draft
+      // until its images and variants have been synchronized.
+      await requestJson(`/api/products/${product._id}`, "PATCH", {
+        ...productPayload,
+        status: temporarilyDrafted ? "draft" : status,
+      });
+
+      const currentCombinationKeys = new Set(
+        combinations.map((combination) => combination.key),
+      );
+
+      // First deactivate persisted variants that were removed or disabled.
+      for (const [key, variant] of Object.entries(variantDrafts)) {
+        if (!variant.id) continue;
+
+        const shouldRemainActive =
+          currentCombinationKeys.has(key) && variant.enabled;
+
+        const originalVariant = product.variants.find(
+          (item) => item._id === variant.id,
+        );
+
+        if (!originalVariant) continue;
+
+        if (!shouldRemainActive && originalVariant.isActive) {
+          await requestJson(`/api/variants/${variant.id}`, "PATCH", {
+            isActive: false,
+          });
+        }
+      }
+
+      // Then update existing variants and create new enabled variants.
+      for (const combination of combinations) {
+        const variant = variantDrafts[combination.key];
+
+        if (!variant || !variant.enabled) continue;
+
+        const variantPayload = getVariantPayload(combination.key, variant);
+
+        if (variant.id) {
+          const originalVariant = product.variants.find(
+            (item) => item._id === variant.id,
+          );
+
+          const changed =
+            !originalVariant ||
+            originalVariant.sku !== variantPayload.sku ||
+            originalVariant.price !== variantPayload.price ||
+            (originalVariant.compareAtPrice ?? null) !==
+              (variantPayload.compareAtPrice ?? null) ||
+            originalVariant.stock !== variantPayload.stock ||
+            !originalVariant.isActive;
+
+          if (changed) {
+            await requestJson(`/api/variants/${variant.id}`, "PATCH", {
+              ...variantPayload,
+              compareAtPrice: variantPayload.compareAtPrice ?? null,
+              isActive: true,
+            });
+          }
+        } else {
+          await requestJson("/api/variants", "POST", {
+            product: product._id,
+            ...variantPayload,
+          });
+        }
+      }
+
+      // Apply the final product status only after all variant changes.
+      if (temporarilyDrafted || status !== product.status) {
+        await requestJson(`/api/products/${product._id}`, "PATCH", {
+          status,
+        });
+      }
+
+      setSubmissionSuccess(
+        "Product updated successfully. Reloading the latest product data...",
+      );
+
+      // Reload to obtain the newly created variant IDs and fresh server state.
+      window.setTimeout(() => {
+        window.location.reload();
+      }, 900);
+    } catch (error) {
+      const message =
+        error instanceof Error
+          ? error.message
+          : "Something went wrong while saving the product.";
+
+      setSubmissionError(
+        temporarilyDrafted
+          ? `${message} The product may have been partially updated and remains in draft status. Please reload the page and review its current data before trying again.`
+          : message,
+      );
+    } finally {
+      submissionLock.current = false;
+      setIsSubmitting(false);
+    }
+  }
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-6">
+      <BasicInformationSection
+        name={name}
+        slug={slug}
+        description={description}
+        category={category}
+        audience={audience}
+        status={status}
+        categories={categories}
+        loadingCategories={false}
+        categoryError=""
+        onNameChange={handleNameChange}
+        onSlugChange={handleSlugChange}
+        onDescriptionChange={setDescription}
+        onCategoryChange={setCategory}
+        onAudienceChange={setAudience}
+        onStatusChange={setStatus}
+        onRetryCategories={() => undefined}
+      />
+
+      <VariantsOptionsSection
+        colors={colors}
+        newColor={newColor}
+        colorError={colorError}
+        sizes={sizes}
+        newSize={newSize}
+        sizeError={sizeError}
+        onNewColorChange={(value) => {
+          setNewColor(value);
+          setColorError("");
+        }}
+        onAddColor={addColor}
+        onRemoveColor={removeColor}
+        onNewSizeChange={(value) => {
+          setNewSize(value);
+          setSizeError("");
+        }}
+        onAddSize={addSize}
+        onRemoveSize={removeSize}
+      />
+
+      <ProductImagesSection
+        images={images}
+        colors={colors}
+        imageUploadStates={imageUploadStates}
+        isImageUploading={isImageUploading}
+        onUploadImage={(index, file) => {
+          void handleImageUpload(index, file);
+        }}
+        onUpdateImage={updateImage}
+        onAddImage={addImage}
+        onRemoveImage={removeImage}
+        onCancelUpload={() => imageUploadController.current?.abort()}
+      />
+
+      <ProductMerchandisingSection
+        highlights={highlights}
+        setHighlights={setHighlights}
+        details={details}
+        setDetails={setDetails}
+        seo={seo}
+        setSeo={setSeo}
+        isFeatured={isFeatured}
+        setIsFeatured={setIsFeatured}
+        featuredOrder={featuredOrder}
+        setFeaturedOrder={setFeaturedOrder}
+      />
+
+      <VariantMatrixSection
+        combinations={combinations}
+        paginatedCombinations={paginatedCombinations}
+        variantDrafts={variantDrafts}
+        safeVariantPage={safeVariantPage}
+        totalVariantPages={totalVariantPages}
+        selectedVariantCount={selectedVariantCount}
+        invalidVariantCount={invalidVariantCount}
+        getVariantError={getVariantError}
+        onPageChange={(page) =>
+          setCurrentVariantPage(Math.max(1, Math.min(totalVariantPages, page)))
+        }
+        onUpdateVariant={updateVariant}
+      />
+
+      {submissionError && (
+        <div
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3"
+        >
+          <p className="text-sm leading-6 text-red-700">{submissionError}</p>
+        </div>
+      )}
+
+      {submissionSuccess && (
+        <div
+          role="status"
+          className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3"
+        >
+          <p className="text-sm leading-6 text-emerald-800">
+            {submissionSuccess}
+          </p>
+        </div>
+      )}
+
+      <div className="flex flex-col-reverse gap-3 border-t border-[#e5e5e0] pt-5 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-xs leading-5 text-[#85857e]">
+          Review all product information and variant details before saving.
+        </p>
+
+        <button
+          type="submit"
+          disabled={isSubmitting || isImageUploading}
+          className="inline-flex h-12 items-center justify-center rounded-xl bg-[#171717] px-7 text-sm font-semibold text-white transition-colors hover:bg-[#383833] disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {isSubmitting ? "Saving Changes..." : "Save Product Changes"}
+        </button>
+      </div>
+    </form>
+  );
+}
