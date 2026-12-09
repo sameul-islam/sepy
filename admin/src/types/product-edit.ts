@@ -2,6 +2,7 @@ import type {
   ProductDetailsDraft,
   ProductImage,
   ProductSeoDraft,
+  VariantDraft,
 } from "@/types/product-form";
 
 export interface AdminProductVariant {
@@ -36,11 +37,11 @@ export interface AdminProduct {
       color?: string;
     }
   >;
-  isFeatured: boolean;
-  featuredOrder: number;
-  highlights: string[];
-  details: ProductDetailsDraft;
-  seo: ProductSeoDraft;
+  isFeatured?: boolean;
+  featuredOrder?: number;
+  highlights?: string[];
+  details?: Partial<ProductDetailsDraft>;
+  seo?: Partial<ProductSeoDraft>;
   status: "draft" | "active" | "archived";
   variants: AdminProductVariant[];
   createdAt?: string;
@@ -53,7 +54,7 @@ export interface ProductDetailsResponse {
   data: AdminProduct;
 }
 
-export type EditableProductForm = {
+export interface EditableProductForm {
   name: string;
   slug: string;
   description: string;
@@ -63,20 +64,10 @@ export type EditableProductForm = {
   images: ProductImage[];
   colors: string[];
   sizes: string[];
-  variantDrafts: Record<
-    string,
-    {
-      id?: string;
-      sku: string;
-      price: string;
-      compareAtPrice: string;
-      stock: string;
-      enabled: boolean;
-    }
-  >;
+  variantDrafts: Record<string, VariantDraft>;
   highlights: string[];
   details: ProductDetailsDraft;
   seo: ProductSeoDraft;
   isFeatured: boolean;
   featuredOrder: string;
-};
+}

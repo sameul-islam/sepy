@@ -1,13 +1,52 @@
+import { PRODUCT_ACTIVITIES } from "@/constants/product-form";
+
 import type {
   AdminProduct,
   AdminProductVariant,
   ProductDetailsResponse,
+  EditableProductForm,
 } from "@/types/product-edit";
 
 import type { ProductImage, VariantDraft } from "@/types/product-form";
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isStringArray(value: unknown): value is string[] {
+  return (
+    Array.isArray(value) && value.every((item) => typeof item === "string")
+  );
+}
+
+function isValidDetails(value: unknown): boolean {
+  if (value === undefined) return true;
+  if (!isRecord(value)) return false;
+
+  const validActivities: readonly string[] = PRODUCT_ACTIVITIES;
+
+  return (
+    (value.material === undefined || typeof value.material === "string") &&
+    (value.fit === undefined || typeof value.fit === "string") &&
+    (value.careInstructions === undefined ||
+      (isStringArray(value.careInstructions) &&
+        value.careInstructions.length <= 12)) &&
+    (value.activity === undefined ||
+      (Array.isArray(value.activity) &&
+        value.activity.every(
+          (item) => typeof item === "string" && validActivities.includes(item),
+        )))
+  );
+}
+
+function isValidSeo(value: unknown): boolean {
+  if (value === undefined) return true;
+  if (!isRecord(value)) return false;
+
+  return (
+    (value.title === undefined || typeof value.title === "string") &&
+    (value.description === undefined || typeof value.description === "string")
+  );
 }
 
 function isValidVariant(value: unknown): value is AdminProductVariant {
@@ -17,14 +56,17 @@ function isValidVariant(value: unknown): value is AdminProductVariant {
     typeof value._id === "string" &&
     /^[a-f\d]{24}$/i.test(value._id) &&
     typeof value.sku === "string" &&
+    value.sku.length > 0 &&
     (value.size === undefined || typeof value.size === "string") &&
     (value.color === undefined || typeof value.color === "string") &&
     typeof value.price === "number" &&
     Number.isFinite(value.price) &&
+    value.price > 0 &&
     (value.compareAtPrice === undefined ||
       value.compareAtPrice === null ||
       (typeof value.compareAtPrice === "number" &&
-        Number.isFinite(value.compareAtPrice))) &&
+        Number.isFinite(value.compareAtPrice) &&
+        value.compareAtPrice > value.price)) &&
     typeof value.stock === "number" &&
     Number.isSafeInteger(value.stock) &&
     value.stock >= 0 &&
@@ -36,8 +78,6 @@ function isValidProduct(value: unknown): value is AdminProduct {
   if (!isRecord(value)) return false;
 
   const category = value.category;
-  const details = value.details;
-  const seo = value.seo;
 
   if (
     typeof value._id !== "string" ||
@@ -59,29 +99,28 @@ function isValidProduct(value: unknown): value is AdminProduct {
       (image) =>
         isRecord(image) &&
         typeof image.url === "string" &&
+        image.url.length > 0 &&
         typeof image.alt === "string" &&
         (image.color === undefined || typeof image.color === "string") &&
         (image.publicId === undefined || typeof image.publicId === "string") &&
         (image.width === undefined ||
           (typeof image.width === "number" &&
-            Number.isSafeInteger(image.width))) &&
+            Number.isSafeInteger(image.width) &&
+            image.width >= 1)) &&
         (image.height === undefined ||
           (typeof image.height === "number" &&
-            Number.isSafeInteger(image.height))),
+            Number.isSafeInteger(image.height) &&
+            image.height >= 1)),
     ) ||
-    typeof value.isFeatured !== "boolean" ||
-    typeof value.featuredOrder !== "number" ||
-    !Number.isSafeInteger(value.featuredOrder) ||
-    !Array.isArray(value.highlights) ||
-    !value.highlights.every((item) => typeof item === "string") ||
-    !isRecord(details) ||
-    !isRecord(seo) ||
-    !Array.isArray(details.careInstructions) ||
-    !Array.isArray(details.activity) ||
-    typeof details.material !== "string" ||
-    typeof details.fit !== "string" ||
-    typeof seo.title !== "string" ||
-    typeof seo.description !== "string" ||
+    (value.isFeatured !== undefined && typeof value.isFeatured !== "boolean") ||
+    (value.featuredOrder !== undefined &&
+      (typeof value.featuredOrder !== "number" ||
+        !Number.isSafeInteger(value.featuredOrder) ||
+        value.featuredOrder < 0)) ||
+    (value.highlights !== undefined &&
+      (!isStringArray(value.highlights) || value.highlights.length > 8)) ||
+    !isValidDetails(value.details) ||
+    !isValidSeo(value.seo) ||
     !Array.isArray(value.variants) ||
     value.variants.length < 1 ||
     value.variants.length > 1000 ||
@@ -104,7 +143,9 @@ export function isProductDetailsResponse(
   );
 }
 
-export function mapProductToEditableForm(product: AdminProduct) {
+export function mapProductToEditableForm(
+  product: AdminProduct,
+): EditableProductForm {
   const colors = [
     ...new Set(
       product.variants.map((variant) => variant.color ?? "").filter(Boolean),
@@ -146,9 +187,12 @@ export function mapProductToEditableForm(product: AdminProduct) {
     alt: image.alt,
     color: image.color ?? "",
     ...(image.publicId ? { publicId: image.publicId } : {}),
-    ...(image.width ? { width: image.width } : {}),
-    ...(image.height ? { height: image.height } : {}),
+    ...(image.width !== undefined ? { width: image.width } : {}),
+    ...(image.height !== undefined ? { height: image.height } : {}),
   }));
+
+  const details = product.details ?? {};
+  const seo = product.seo ?? {};
 
   return {
     name: product.name,
@@ -161,18 +205,18 @@ export function mapProductToEditableForm(product: AdminProduct) {
     colors,
     sizes,
     variantDrafts,
-    highlights: [...product.highlights],
+    highlights: [...(product.highlights ?? [])],
     details: {
-      material: product.details.material,
-      fit: product.details.fit,
-      careInstructions: [...product.details.careInstructions],
-      activity: [...product.details.activity],
+      material: details.material ?? "",
+      fit: details.fit ?? "",
+      careInstructions: [...(details.careInstructions ?? [])],
+      activity: [...(details.activity ?? [])],
     },
     seo: {
-      title: product.seo.title,
-      description: product.seo.description,
+      title: seo.title ?? "",
+      description: seo.description ?? "",
     },
-    isFeatured: product.isFeatured,
-    featuredOrder: String(product.featuredOrder),
+    isFeatured: product.isFeatured ?? false,
+    featuredOrder: String(product.featuredOrder ?? 0),
   };
 }
