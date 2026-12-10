@@ -870,6 +870,11 @@ export default function NewProductPage() {
         ...(image.height ? { height: image.height } : {}),
       })),
 
+      options: {
+        colors,
+        sizes,
+      },
+
       variants,
 
       highlights: highlights.map((item) => item.trim()).filter(Boolean),

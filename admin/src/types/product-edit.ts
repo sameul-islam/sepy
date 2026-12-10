@@ -37,6 +37,10 @@ export interface AdminProduct {
       color?: string;
     }
   >;
+  options?: {
+    colors: string[];
+    sizes: string[];
+  };
   isFeatured?: boolean;
   featuredOrder?: number;
   highlights?: string[];

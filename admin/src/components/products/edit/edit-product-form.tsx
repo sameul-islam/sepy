@@ -577,6 +577,10 @@ export default function EditProductForm({
         ...(image.width !== undefined ? { width: image.width } : {}),
         ...(image.height !== undefined ? { height: image.height } : {}),
       })),
+      options: {
+        colors,
+        sizes,
+      },
       isFeatured,
       featuredOrder: parsedFeaturedOrder,
       highlights: highlights.map((item) => item.trim()),

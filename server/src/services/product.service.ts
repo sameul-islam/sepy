@@ -1168,7 +1168,7 @@ export const getAdminProducts = async (query: AdminProductListQuery) => {
 export const getAdminProductById = async (productId: string) => {
   const product = await Product.findById(productId)
     .select(
-      "name slug description category audience images isFeatured featuredOrder highlights details seo status createdAt updatedAt",
+      "name slug description category audience images options isFeatured featuredOrder highlights details seo status createdAt updatedAt",
     )
     .populate({
       path: "category",

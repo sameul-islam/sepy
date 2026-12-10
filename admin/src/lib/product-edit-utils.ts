@@ -74,6 +74,36 @@ function isValidVariant(value: unknown): value is AdminProductVariant {
   );
 }
 
+function isValidProductOptions(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+
+  const { colors, sizes } = value;
+
+  return (
+    Array.isArray(colors) &&
+    colors.length <= 60 &&
+    colors.every(
+      (color) =>
+        typeof color === "string" &&
+        color.length > 0 &&
+        color.length <= 60 &&
+        color === color.trim().toLowerCase(),
+    ) &&
+    new Set(colors).size === colors.length &&
+    Array.isArray(sizes) &&
+    sizes.length <= 40 &&
+    sizes.every(
+      (size) =>
+        typeof size === "string" &&
+        size.length > 0 &&
+        size.length <= 40 &&
+        size === size.trim().toUpperCase(),
+    ) &&
+    new Set(sizes).size === sizes.length &&
+    Math.max(1, colors.length) * Math.max(1, sizes.length) <= 1000
+  );
+}
+
 function isValidProduct(value: unknown): value is AdminProduct {
   if (!isRecord(value)) return false;
 
@@ -121,6 +151,7 @@ function isValidProduct(value: unknown): value is AdminProduct {
       (!isStringArray(value.highlights) || value.highlights.length > 8)) ||
     !isValidDetails(value.details) ||
     !isValidSeo(value.seo) ||
+    (value.options !== undefined && !isValidProductOptions(value.options)) ||
     !Array.isArray(value.variants) ||
     value.variants.length < 1 ||
     value.variants.length > 1000 ||
@@ -146,18 +177,23 @@ export function isProductDetailsResponse(
 export function mapProductToEditableForm(
   product: AdminProduct,
 ): EditableProductForm {
-  const colors = [
-    ...new Set(
-      product.variants.map((variant) => variant.color ?? "").filter(Boolean),
-    ),
-  ];
+  const colors = product.options
+    ? [...product.options.colors]
+    : [
+        ...new Set(
+          product.variants
+            .map((variant) => variant.color ?? "")
+            .filter(Boolean),
+        ),
+      ];
 
-  const sizes = [
-    ...new Set(
-      product.variants.map((variant) => variant.size ?? "").filter(Boolean),
-    ),
-  ];
-
+  const sizes = product.options
+    ? [...product.options.sizes]
+    : [
+        ...new Set(
+          product.variants.map((variant) => variant.size ?? "").filter(Boolean),
+        ),
+      ];
   const variantDrafts: Record<string, VariantDraft> = {};
 
   for (const variant of product.variants) {
