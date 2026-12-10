@@ -1,0 +1,579 @@
+"use client";
+
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  LuPlus,
+  LuSearch,
+  LuPencil,
+  LuX,
+  LuRefreshCw,
+  LuChevronLeft,
+  LuChevronRight,
+  LuLayers,
+} from "react-icons/lu";
+
+type Category = {
+  _id: string;
+  name: string;
+  slug: string;
+  images?: {
+    women?: string;
+    men?: string;
+    default?: string;
+  };
+  isActive: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+};
+
+type Pagination = {
+  page: number;
+  limit: number;
+  total: number;
+  totalPages: number;
+  hasNextPage: boolean;
+  hasPreviousPage: boolean;
+};
+
+type CategoryResponse = {
+  success: boolean;
+  message: string;
+  data: {
+    categories: Category[];
+    pagination: Pagination;
+  };
+};
+
+type CategoryForm = {
+  name: string;
+  women: string;
+  men: string;
+  default: string;
+  isActive: boolean;
+};
+
+const emptyForm: CategoryForm = {
+  name: "",
+  women: "",
+  men: "",
+  default: "",
+  isActive: true,
+};
+
+const initialPagination: Pagination = {
+  page: 1,
+  limit: 12,
+  total: 0,
+  totalPages: 0,
+  hasNextPage: false,
+  hasPreviousPage: false,
+};
+
+export default function CategoriesPage() {
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [pagination, setPagination] = useState<Pagination>(initialPagination);
+
+  const [searchInput, setSearchInput] = useState("");
+  const [search, setSearch] = useState("");
+  const [status, setStatus] = useState("");
+  const [page, setPage] = useState(1);
+
+  const [form, setForm] = useState<CategoryForm>(emptyForm);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
+
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const loadCategories = useCallback(async () => {
+    setLoading(true);
+    setError("");
+
+    try {
+      const params = new URLSearchParams({
+        page: String(page),
+        limit: "12",
+        sort: "name-asc",
+      });
+
+      if (search) params.set("search", search);
+      if (status) params.set("isActive", status);
+
+      const response = await fetch(`/api/categories?${params}`, {
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: { Accept: "application/json" },
+      });
+
+      if (response.status === 401) {
+        window.location.replace(
+          `/session/refresh?returnTo=${encodeURIComponent("/categories")}`,
+        );
+        return;
+      }
+
+      const result = (await response.json()) as CategoryResponse;
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Unable to load categories.");
+      }
+
+      setCategories(result.data.categories);
+      setPagination(result.data.pagination);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Unable to load categories.",
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [page, search, status]);
+
+  useEffect(() => {
+    void loadCategories();
+  }, [loadCategories]);
+
+  function openCreateForm() {
+    setEditingId(null);
+    setForm(emptyForm);
+    setError("");
+    setNotice("");
+    setFormOpen(true);
+  }
+
+  function openEditForm(category: Category) {
+    setEditingId(category._id);
+    setForm({
+      name: category.name,
+      women: category.images?.women ?? "",
+      men: category.images?.men ?? "",
+      default: category.images?.default ?? "",
+      isActive: category.isActive,
+    });
+    setError("");
+    setNotice("");
+    setFormOpen(true);
+  }
+
+  function closeForm() {
+    if (saving) return;
+    setFormOpen(false);
+    setEditingId(null);
+    setForm(emptyForm);
+  }
+
+  function updateForm<K extends keyof CategoryForm>(
+    key: K,
+    value: CategoryForm[K],
+  ) {
+    setForm((current) => ({ ...current, [key]: value }));
+  }
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (saving) return;
+
+    setSaving(true);
+    setError("");
+    setNotice("");
+
+    const images = editingId
+      ? {
+          women: form.women.trim() || null,
+          men: form.men.trim() || null,
+          default: form.default.trim() || null,
+        }
+      : {
+          ...(form.women.trim() ? { women: form.women.trim() } : {}),
+          ...(form.men.trim() ? { men: form.men.trim() } : {}),
+          ...(form.default.trim() ? { default: form.default.trim() } : {}),
+        };
+
+    const payload = editingId
+      ? {
+          name: form.name.trim(),
+          images,
+          isActive: form.isActive,
+        }
+      : {
+          name: form.name.trim(),
+          ...(Object.keys(images).length > 0 ? { images } : {}),
+          isActive: form.isActive,
+        };
+
+    try {
+      const response = await fetch(
+        editingId ? `/api/categories/${editingId}` : "/api/categories",
+        {
+          method: editingId ? "PATCH" : "POST",
+          credentials: "same-origin",
+          cache: "no-store",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify(payload),
+        },
+      );
+
+      if (response.status === 401) {
+        window.location.replace(
+          `/session/refresh?returnTo=${encodeURIComponent("/categories")}`,
+        );
+        return;
+      }
+
+      const result = (await response.json()) as {
+        success: boolean;
+        message: string;
+      };
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Unable to save category.");
+      }
+
+      setNotice(
+        editingId
+          ? "Category updated successfully."
+          : "Category created successfully.",
+      );
+
+      setFormOpen(false);
+      setEditingId(null);
+      setForm(emptyForm);
+
+      await loadCategories();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Unable to save category.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  function handleSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setPage(1);
+    setSearch(searchInput.trim());
+  }
+
+  function handleStatusChange(value: string) {
+    setStatus(value);
+    setPage(1);
+  }
+
+  return (
+    <div className="space-y-8">
+      <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#85857e]">
+            Catalogue management
+          </p>
+          <h1 className="mt-3 text-3xl font-bold tracking-tighter sm:text-4xl">
+            Categories
+          </h1>
+          <p className="mt-3 max-w-xl text-sm font-medium leading-6 text-[#77776f]">
+            Create and manage product categories, images and availability.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={openCreateForm}
+          className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#171717] px-5 text-xs font-bold text-white hover:bg-[#363636]"
+        >
+          <LuPlus size={16} />
+          Add category
+        </button>
+      </div>
+
+      {notice && (
+        <p
+          role="status"
+          className="border border-green-200 bg-green-50 px-4 py-3 text-sm font-semibold text-green-800"
+        >
+          {notice}
+        </p>
+      )}
+
+      {error && (
+        <div
+          role="alert"
+          className="flex flex-col gap-3 border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <p>{error}</p>
+          <button
+            type="button"
+            onClick={() => void loadCategories()}
+            className="flex items-center gap-2 text-xs font-bold"
+          >
+            <LuRefreshCw size={14} />
+            Retry
+          </button>
+        </div>
+      )}
+
+      {formOpen && (
+        <section className="rounded-2xl border border-[#e5e5e0] bg-white p-5 sm:p-7">
+          <div className="mb-6 flex items-center justify-between gap-4">
+            <div>
+              <h2 className="text-lg font-bold">
+                {editingId ? "Edit category" : "Create category"}
+              </h2>
+              <p className="mt-1 text-xs text-[#85857e]">
+                Add a category name and optional department images.
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={closeForm}
+              disabled={saving}
+              aria-label="Close category form"
+              className="flex size-9 items-center justify-center rounded-lg border border-[#e5e5e0] hover:bg-[#f7f7f5]"
+            >
+              <LuX size={17} />
+            </button>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-5">
+            <div>
+              <label
+                htmlFor="category-name"
+                className="mb-2 block text-xs font-bold"
+              >
+                Category name
+              </label>
+              <input
+                id="category-name"
+                required
+                minLength={1}
+                maxLength={100}
+                value={form.name}
+                onChange={(event) => updateForm("name", event.target.value)}
+                placeholder="e.g. Training Tops"
+                className="h-11 w-full rounded-lg border border-[#e5e5e0] px-3 text-sm outline-none focus:border-[#777]"
+              />
+              <p className="mt-2 text-[11px] text-[#85857e]">
+                The URL slug will be generated automatically.
+              </p>
+            </div>
+
+            <div className="grid gap-4 md:grid-cols-3">
+              {(
+                [
+                  ["women", "Women image URL"],
+                  ["men", "Men image URL"],
+                  ["default", "Default image URL"],
+                ] as const
+              ).map(([key, label]) => (
+                <div key={key}>
+                  <label
+                    htmlFor={`category-${key}`}
+                    className="mb-2 block text-xs font-bold"
+                  >
+                    {label}
+                  </label>
+                  <input
+                    id={`category-${key}`}
+                    type="url"
+                    maxLength={2048}
+                    value={form[key]}
+                    onChange={(event) => updateForm(key, event.target.value)}
+                    placeholder="https://..."
+                    className="h-11 w-full rounded-lg border border-[#e5e5e0] px-3 text-xs outline-none focus:border-[#777]"
+                  />
+                </div>
+              ))}
+            </div>
+
+            <label className="flex items-center gap-3 text-sm font-semibold">
+              <input
+                type="checkbox"
+                checked={form.isActive}
+                onChange={(event) =>
+                  updateForm("isActive", event.target.checked)
+                }
+                className="size-4 accent-[#171717]"
+              />
+              Category is active
+            </label>
+
+            <div className="flex flex-wrap gap-3 border-t border-[#eeeeea] pt-5">
+              <button
+                type="submit"
+                disabled={saving}
+                className="h-11 rounded-lg bg-[#171717] px-6 text-xs font-bold text-white hover:bg-[#363636] disabled:opacity-50"
+              >
+                {saving
+                  ? "Saving..."
+                  : editingId
+                    ? "Save changes"
+                    : "Create category"}
+              </button>
+
+              <button
+                type="button"
+                onClick={closeForm}
+                disabled={saving}
+                className="h-11 rounded-lg border border-[#e5e5e0] px-6 text-xs font-bold hover:bg-[#f7f7f5]"
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        </section>
+      )}
+
+      <section className="space-y-4 rounded-2xl border border-[#e5e5e0] bg-white p-4 sm:p-5">
+        <form
+          onSubmit={handleSearch}
+          className="flex flex-col gap-3 sm:flex-row"
+        >
+          <div className="relative flex-1">
+            <LuSearch
+              aria-hidden="true"
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#85857e]"
+              size={16}
+            />
+            <input
+              type="search"
+              value={searchInput}
+              onChange={(event) => setSearchInput(event.target.value)}
+              maxLength={80}
+              placeholder="Search category name..."
+              className="h-11 w-full rounded-lg border border-[#e5e5e0] pl-10 pr-3 text-sm outline-none focus:border-[#777]"
+            />
+          </div>
+
+          <button
+            type="submit"
+            className="h-11 rounded-lg bg-[#171717] px-6 text-xs font-bold text-white"
+          >
+            Search
+          </button>
+
+          <select
+            aria-label="Filter category status"
+            value={status}
+            onChange={(event) => handleStatusChange(event.target.value)}
+            className="h-11 rounded-lg border border-[#e5e5e0] bg-white px-3 text-xs font-semibold"
+          >
+            <option value="">All categories</option>
+            <option value="true">Active</option>
+            <option value="false">Inactive</option>
+          </select>
+        </form>
+
+        <div className="flex items-center justify-between border-b border-[#eeeeea] pb-4">
+          <div>
+            <h2 className="text-sm font-bold">Category list</h2>
+            <p className="mt-1 text-[11px] text-[#85857e]">
+              {loading ? "Loading..." : `${pagination.total} categories`}
+            </p>
+          </div>
+          <LuLayers size={19} className="text-[#85857e]" />
+        </div>
+
+        {loading ? (
+          <div className="flex min-h-48 items-center justify-center text-xs font-semibold text-[#85857e]">
+            Loading categories...
+          </div>
+        ) : categories.length === 0 ? (
+          <div className="flex min-h-48 flex-col items-center justify-center text-center">
+            <LuLayers size={28} className="text-[#aaa]" />
+            <p className="mt-3 text-sm font-bold">No categories found</p>
+            <p className="mt-1 text-xs text-[#85857e]">
+              Try another search or create a category.
+            </p>
+          </div>
+        ) : (
+          <div className="divide-y divide-[#eeeeea]">
+            {categories.map((category) => (
+              <article
+                key={category._id}
+                className="flex flex-col gap-4 py-4 sm:flex-row sm:items-center sm:justify-between"
+              >
+                <div className="min-w-0">
+                  <h3 className="truncate text-sm font-bold">
+                    {category.name}
+                  </h3>
+                  <p className="mt-1 text-xs text-[#85857e]">
+                    /{category.slug}
+                  </p>
+                  <div className="mt-2 flex flex-wrap gap-2 text-[10px] font-semibold text-[#77776f]">
+                    <span>
+                      Women image: {category.images?.women ? "Yes" : "No"}
+                    </span>
+                    <span>·</span>
+                    <span>
+                      Men image: {category.images?.men ? "Yes" : "No"}
+                    </span>
+                    <span>·</span>
+                    <span>
+                      Default image: {category.images?.default ? "Yes" : "No"}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between gap-4 sm:justify-end">
+                  <span
+                    className={`rounded-full px-3 py-1 text-[10px] font-bold ${
+                      category.isActive
+                        ? "bg-green-50 text-green-700"
+                        : "bg-[#f1f1ee] text-[#77776f]"
+                    }`}
+                  >
+                    {category.isActive ? "Active" : "Inactive"}
+                  </span>
+
+                  <button
+                    type="button"
+                    onClick={() => openEditForm(category)}
+                    className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#e5e5e0] px-3 text-xs font-bold hover:bg-[#f7f7f5]"
+                  >
+                    <LuPencil size={14} />
+                    Edit
+                  </button>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+
+        {!loading && pagination.total > 0 && (
+          <div className="flex flex-col gap-3 border-t border-[#eeeeea] pt-4 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-[11px] font-semibold text-[#85857e]">
+              Page {pagination.page} of {Math.max(1, pagination.totalPages)}
+              {" · "}
+              {pagination.total} total
+            </p>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                disabled={!pagination.hasPreviousPage}
+                onClick={() => setPage((current) => current - 1)}
+                aria-label="Previous page"
+                className="flex size-9 items-center justify-center rounded-lg border border-[#e5e5e0] disabled:opacity-30"
+              >
+                <LuChevronLeft size={17} />
+              </button>
+              <button
+                type="button"
+                disabled={!pagination.hasNextPage}
+                onClick={() => setPage((current) => current + 1)}
+                aria-label="Next page"
+                className="flex size-9 items-center justify-center rounded-lg border border-[#e5e5e0] disabled:opacity-30"
+              >
+                <LuChevronRight size={17} />
+              </button>
+            </div>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

@@ -4,7 +4,17 @@ export const runtime = "nodejs";
 
 const ACCESS_COOKIE = "sepy_admin_access";
 
-function jsonResponse(body: Record<string, unknown>, status: number) {
+const allowedSorts = [
+  "newest",
+  "oldest",
+  "name-asc",
+  "name-desc",
+  "recently-updated",
+] as const;
+
+type CategorySort = (typeof allowedSorts)[number];
+
+function jsonResponse(body: unknown, status: number) {
   return NextResponse.json(body, {
     status,
     headers: {
@@ -14,23 +24,61 @@ function jsonResponse(body: Record<string, unknown>, status: number) {
   });
 }
 
-export async function GET(request: NextRequest) {
-  // 1. Read and validate the HttpOnly access cookie.
-  const accessToken = request.cookies.get(ACCESS_COOKIE)?.value;
+function getAccessToken(request: NextRequest): string | null {
+  const token = request.cookies.get(ACCESS_COOKIE)?.value;
 
   if (
-    !accessToken ||
-    accessToken.length > 8192 ||
-    !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(accessToken)
+    !token ||
+    token.length > 8192 ||
+    !/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token)
   ) {
+    return null;
+  }
+
+  return token;
+}
+
+function getBackendUrl(): string | null {
+  const url = process.env.BACKEND_API_URL;
+  return url ? url.replace(/\/+$/, "") : null;
+}
+
+async function parseBackendResponse(response: Response) {
+  try {
+    return await response.json();
+  } catch {
+    return null;
+  }
+}
+
+function getBackendErrorMessage(data: unknown, fallback: string) {
+  if (
+    typeof data === "object" &&
+    data !== null &&
+    "message" in data &&
+    typeof data.message === "string"
+  ) {
+    return data.message;
+  }
+
+  return fallback;
+}
+
+function mapBackendStatus(status: number) {
+  return [400, 401, 403, 404, 409, 422].includes(status) ? status : 502;
+}
+
+export async function GET(request: NextRequest) {
+  const accessToken = getAccessToken(request);
+
+  if (!accessToken) {
     return jsonResponse(
       { success: false, message: "Authentication required" },
       401,
     );
   }
 
-  // 2. Read server-only backend configuration.
-  const backendUrl = process.env.BACKEND_API_URL;
+  const backendUrl = getBackendUrl();
 
   if (!backendUrl) {
     return jsonResponse(
@@ -39,24 +87,191 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  // 3. Request active categories from the protected backend endpoint.
-  const url = new URL(
-    `${backendUrl.replace(/\/+$/, "")}/api/v1/categories/admin`,
-  );
+  const params = request.nextUrl.searchParams;
 
-  url.searchParams.set("isActive", "true");
-  url.searchParams.set("page", "1");
-  url.searchParams.set("limit", "100");
-  url.searchParams.set("sort", "name-asc");
+  const allowedParameters = new Set([
+    "search",
+    "page",
+    "limit",
+    "isActive",
+    "sort",
+  ]);
+
+  for (const key of params.keys()) {
+    if (!allowedParameters.has(key)) {
+      return jsonResponse(
+        {
+          success: false,
+          message: `Unsupported query parameter: ${key}`,
+        },
+        400,
+      );
+    }
+  }
+
+  const search = params.get("search")?.trim();
+  const pageValue = params.get("page");
+  const limitValue = params.get("limit");
+  const activeValue = params.get("isActive");
+  const sortValue = params.get("sort");
+
+  const page = pageValue === null ? 1 : Number(pageValue);
+  const limit = limitValue === null ? 12 : Number(limitValue);
+
+  if (
+    !Number.isSafeInteger(page) ||
+    page < 1 ||
+    !Number.isSafeInteger(limit) ||
+    limit < 1 ||
+    limit > 100
+  ) {
+    return jsonResponse(
+      { success: false, message: "Invalid pagination parameters" },
+      400,
+    );
+  }
+
+  if (search !== undefined && (search.length < 1 || search.length > 80)) {
+    return jsonResponse(
+      { success: false, message: "Invalid category search" },
+      400,
+    );
+  }
+
+  if (
+    activeValue !== null &&
+    activeValue !== "true" &&
+    activeValue !== "false"
+  ) {
+    return jsonResponse(
+      { success: false, message: "Invalid category status filter" },
+      400,
+    );
+  }
+
+  if (sortValue !== null && !allowedSorts.includes(sortValue as CategorySort)) {
+    return jsonResponse(
+      { success: false, message: "Invalid category sort option" },
+      400,
+    );
+  }
+
+  const query = new URLSearchParams({
+    page: String(page),
+    limit: String(limit),
+    sort: sortValue ?? "newest",
+  });
+
+  if (search) query.set("search", search);
+  if (activeValue !== null) query.set("isActive", activeValue);
 
   let backendResponse: Response;
 
   try {
-    backendResponse = await fetch(url, {
-      method: "GET",
+    backendResponse = await fetch(
+      `${backendUrl}/api/v1/categories/admin?${query.toString()}`,
+      {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          Accept: "application/json",
+        },
+        cache: "no-store",
+        signal: AbortSignal.timeout(10_000),
+      },
+    );
+  } catch {
+    return jsonResponse(
+      { success: false, message: "Category service unavailable" },
+      502,
+    );
+  }
+
+  const data = await parseBackendResponse(backendResponse);
+
+  if (!backendResponse.ok) {
+    return jsonResponse(
+      {
+        success: false,
+        message: getBackendErrorMessage(data, "Unable to retrieve categories"),
+      },
+      mapBackendStatus(backendResponse.status),
+    );
+  }
+
+  if (
+    typeof data !== "object" ||
+    data === null ||
+    !("success" in data) ||
+    data.success !== true ||
+    !("data" in data)
+  ) {
+    return jsonResponse(
+      { success: false, message: "Invalid category service response" },
+      502,
+    );
+  }
+
+  return jsonResponse(data, 200);
+}
+
+export async function POST(request: NextRequest) {
+  const accessToken = getAccessToken(request);
+
+  if (!accessToken) {
+    return jsonResponse(
+      { success: false, message: "Authentication required" },
+      401,
+    );
+  }
+
+  const backendUrl = getBackendUrl();
+
+  if (!backendUrl) {
+    return jsonResponse(
+      { success: false, message: "Server configuration error" },
+      500,
+    );
+  }
+
+  let body: unknown;
+
+  try {
+    const rawBody = await request.text();
+
+    if (rawBody.length > 16_384) {
+      return jsonResponse(
+        { success: false, message: "Request body is too large" },
+        413,
+      );
+    }
+
+    body = JSON.parse(rawBody);
+  } catch {
+    return jsonResponse(
+      { success: false, message: "Invalid JSON request body" },
+      400,
+    );
+  }
+
+  if (typeof body !== "object" || body === null || Array.isArray(body)) {
+    return jsonResponse(
+      { success: false, message: "Invalid category data" },
+      400,
+    );
+  }
+
+  let backendResponse: Response;
+
+  try {
+    backendResponse = await fetch(`${backendUrl}/api/v1/categories/admin`, {
+      method: "POST",
       headers: {
         Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+        Accept: "application/json",
       },
+      body: JSON.stringify(body),
       cache: "no-store",
       signal: AbortSignal.timeout(10_000),
     });
@@ -67,63 +282,17 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  // 4. Parse the backend response.
-  let backendData: unknown;
+  const data = await parseBackendResponse(backendResponse);
 
-  try {
-    backendData = await backendResponse.json();
-  } catch {
-    return jsonResponse(
-      { success: false, message: "Invalid category service response" },
-      502,
-    );
-  }
-
-  // 5. Preserve expected client error statuses.
   if (!backendResponse.ok) {
-    const status = [400, 401, 403, 422].includes(backendResponse.status)
-      ? backendResponse.status
-      : 502;
-
-    const message =
-      typeof backendData === "object" &&
-      backendData !== null &&
-      "message" in backendData &&
-      typeof backendData.message === "string"
-        ? backendData.message
-        : "Unable to retrieve categories";
-
-    return jsonResponse({ success: false, message }, status);
-  }
-
-  // 6. Validate the successful response structure.
-  if (
-    typeof backendData !== "object" ||
-    backendData === null ||
-    !("success" in backendData) ||
-    backendData.success !== true ||
-    !("data" in backendData)
-  ) {
     return jsonResponse(
-      { success: false, message: "Invalid category service response" },
-      502,
+      {
+        success: false,
+        message: getBackendErrorMessage(data, "Unable to create category"),
+      },
+      mapBackendStatus(backendResponse.status),
     );
   }
 
-  const data = backendData.data;
-
-  if (
-    typeof data !== "object" ||
-    data === null ||
-    !("categories" in data) ||
-    !Array.isArray(data.categories)
-  ) {
-    return jsonResponse(
-      { success: false, message: "Invalid category data" },
-      502,
-    );
-  }
-
-  // 7. Return the category response without caching.
-  return jsonResponse(backendData as Record<string, unknown>, 200);
+  return jsonResponse(data, backendResponse.status);
 }

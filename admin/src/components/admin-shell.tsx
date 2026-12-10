@@ -13,6 +13,7 @@ import {
   LuShoppingBag,
   LuLogOut,
   LuLock,
+  LuHouse,
 } from "react-icons/lu";
 import { MdArrowRight } from "react-icons/md";
 import { RiCloseLargeLine } from "react-icons/ri";
@@ -28,13 +29,19 @@ const activeNavigation = [
     href: "/products",
     icon: LuPackage,
   },
+  {
+  label: "Categories",
+  href: "/categories",
+  icon: LuPanelsTopLeft,
+},
+{
+  label: "Homepage Categories",
+  href: "/homepage-categories",
+  icon: LuHouse,
+},
 ];
 
 const upcomingNavigation = [
-  {
-    label: "Categories",
-    icon: LuPanelsTopLeft,
-  },
   {
     label: "Variants",
     icon: LuLayers2,
