@@ -8,6 +8,8 @@ import { MdOutlineKeyboardDoubleArrowLeft } from "react-icons/md";
 import type { AdminProduct } from "@/types/product-edit";
 import type { Category } from "@/types/product-form";
 
+import EditProductForm from "@/components/products/edit/edit-product-form";
+
 import {
   isProductDetailsResponse,
   mapProductToEditableForm,
@@ -185,7 +187,6 @@ export default function EditProductPage() {
   }
 
   const { product } = pageData;
-  const editableForm = mapProductToEditableForm(product);
 
   const activeVariantCount = product.variants.filter(
     (variant) => variant.isActive,
@@ -281,32 +282,7 @@ export default function EditProductPage() {
         </div>
       </section>
 
-      <section className="rounded-2xl border border-[#e5e5e0] bg-white p-5 shadow-sm sm:p-7">
-        <h2 className="text-base font-semibold text-[#171717]">
-          Edit data preparation
-        </h2>
-        <p className="mt-2 text-sm leading-6 text-[#77766f]">
-          Product information has been loaded and mapped into the editable form
-          structure. The next implementation step will connect this data to the
-          existing product form sections and add the safe multi-request save
-          workflow.
-        </p>
-
-        <div className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
-          <p className="text-[#45443e]">
-            Colors: <strong>{editableForm.colors.length}</strong>
-          </p>
-          <p className="text-[#45443e]">
-            Sizes: <strong>{editableForm.sizes.length}</strong>
-          </p>
-          <p className="text-[#45443e]">
-            Highlights: <strong>{editableForm.highlights.length}</strong>
-          </p>
-          <p className="text-[#45443e]">
-            Available categories: <strong>{pageData.categories.length}</strong>
-          </p>
-        </div>
-      </section>
+      <EditProductForm product={product} categories={pageData.categories} />
     </div>
   );
 }
