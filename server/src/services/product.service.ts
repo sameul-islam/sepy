@@ -695,6 +695,7 @@ export const createProduct = async (input: CreateProductInput) => {
             category: category._id,
             audience: input.audience,
             images: input.images,
+            options: input.options,
             isFeatured: input.isFeatured,
             featuredOrder: input.featuredOrder,
             highlights: input.highlights,
@@ -767,6 +768,10 @@ export type UpdateProductInput = {
     width?: number;
     height?: number;
   }[];
+  options?: {
+    colors: string[];
+    sizes: string[];
+  };
   isFeatured?: boolean;
   featuredOrder?: number;
   highlights?: string[];

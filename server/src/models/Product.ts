@@ -96,6 +96,41 @@ const productDetailsSchema = new mongoose.Schema(
   },
 );
 
+const productOptionsSchema = new mongoose.Schema(
+  {
+    colors: {
+      type: [String],
+      default: [],
+      lowercase: true,
+      trim: true,
+      validate: {
+        validator: (items: string[]) =>
+          items.length <= 60 &&
+          new Set(items).size === items.length &&
+          items.every((item) => item.length > 0 && item.length <= 60),
+        message: "Product colors must contain up to 60 unique valid items",
+      },
+    },
+
+    sizes: {
+      type: [String],
+      default: [],
+      uppercase: true,
+      trim: true,
+      validate: {
+        validator: (items: string[]) =>
+          items.length <= 40 &&
+          new Set(items).size === items.length &&
+          items.every((item) => item.length > 0 && item.length <= 40),
+        message: "Product sizes must contain up to 40 unique valid items",
+      },
+    },
+  },
+  {
+    _id: false,
+  },
+);
+
 const productSearchSchema = new mongoose.Schema(
   {
     categoryName: {
@@ -184,6 +219,11 @@ const productSchema = new mongoose.Schema(
           images.length >= 1 && images.length <= 250,
         message: "A product must have between 1 and 250 images",
       },
+    },
+
+    options: {
+      type: productOptionsSchema,
+      default: undefined,
     },
 
     isFeatured: {

@@ -14,6 +14,46 @@ const slugSchema = z
     "Slug must contain lowercase letters, numbers, and single hyphens",
   );
 
+const productOptionsSchema = z
+  .object({
+    colors: z
+      .array(
+        z
+          .string()
+          .trim()
+          .min(1)
+          .max(60)
+          .transform((value) => value.toLowerCase()),
+      )
+      .max(60)
+      .refine((items) => new Set(items).size === items.length, {
+        message: "Product colors must be unique",
+      }),
+
+    sizes: z
+      .array(
+        z
+          .string()
+          .trim()
+          .min(1)
+          .max(40)
+          .transform((value) => value.toUpperCase()),
+      )
+      .max(40)
+      .refine((items) => new Set(items).size === items.length, {
+        message: "Product sizes must be unique",
+      }),
+  })
+  .strict()
+  .refine(
+    (options) =>
+      Math.max(1, options.colors.length) * Math.max(1, options.sizes.length) <=
+      MAX_PRODUCT_VARIANTS,
+    {
+      message: `Product options cannot exceed ${MAX_PRODUCT_VARIANTS} possible combinations`,
+    },
+  );
+
 const variantInputSchema = z
   .object({
     sku: z
@@ -115,6 +155,8 @@ export const createProductSchema = z
           )
           .min(1)
           .max(250),
+
+        options: productOptionsSchema.optional(),
 
         isFeatured: z.boolean().default(false),
 
@@ -386,6 +428,8 @@ export const updateProductSchema = z
           .min(1)
           .max(250)
           .optional(),
+
+        options: productOptionsSchema.optional(),
 
         isFeatured: z.boolean().optional(),
 
