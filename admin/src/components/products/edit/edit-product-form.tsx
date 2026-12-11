@@ -35,6 +35,11 @@ import ProductImagesSection from "@/components/products/create/product-images-se
 import ProductMerchandisingSection from "@/components/products/create/product-merchandising-section";
 import VariantMatrixSection from "@/components/products/create/variant-matrix-section";
 
+import {
+  cleanupUnusedCloudinaryImages,
+  getCloudinaryPublicIdFromUrl,
+} from "@/lib/cloudinary-asset";
+
 interface EditProductFormProps {
   product: AdminProduct;
   categories: Category[];
@@ -134,6 +139,7 @@ export default function EditProductForm({
   const [isImageUploading, setIsImageUploading] = useState(false);
 
   const imageUploadController = useRef<AbortController | null>(null);
+  const uploadedImagePublicIds = useRef<Set<string>>(new Set());
 
   // Variant options
   const [colors, setColors] = useState(initialForm.colors);
@@ -296,6 +302,8 @@ export default function EditProductForm({
           }));
         },
       });
+
+      uploadedImagePublicIds.current.add(uploadedImage.publicId);
 
       setImages((current) =>
         current.map((image, imageIndex) =>
@@ -912,6 +920,50 @@ export default function EditProductForm({
         });
 
         hasStartedMutating = true;
+      }
+
+      // Collect all images currently retained by the saved product.
+      const retainedPublicIds = new Set(
+        images
+          .map(
+            (image) =>
+              image.publicId ||
+              getCloudinaryPublicIdFromUrl(image.url, "product"),
+          )
+          .filter((publicId): publicId is string => Boolean(publicId)),
+      );
+
+      // Collect previously saved images that are no longer retained.
+      const removedOriginalPublicIds = initialForm.images
+        .map(
+          (image) =>
+            image.publicId ||
+            getCloudinaryPublicIdFromUrl(image.url, "product"),
+        )
+        .filter((publicId): publicId is string => Boolean(publicId))
+        .filter((publicId) => !retainedPublicIds.has(publicId));
+
+      // Include newly uploaded images that were replaced or removed.
+      const removedNewPublicIds = [...uploadedImagePublicIds.current].filter(
+        (publicId) => !retainedPublicIds.has(publicId),
+      );
+
+      const cleanupPublicIds = [
+        ...new Set([...removedOriginalPublicIds, ...removedNewPublicIds]),
+      ];
+
+      if (cleanupPublicIds.length > 0) {
+        const cleanup = await cleanupUnusedCloudinaryImages(
+          "product",
+          cleanupPublicIds,
+        );
+
+        if (cleanup.failed.length > 0) {
+          console.warn(
+            "Some unused product images could not be cleaned up:",
+            cleanup.failed,
+          );
+        }
       }
 
       setSubmissionSuccess(

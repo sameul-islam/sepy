@@ -37,6 +37,7 @@ import VariantMatrixSection from "@/components/products/create/variant-matrix-se
 import FormActionsSection from "@/components/products/create/form-actions-section";
 import ProductMerchandisingSection from "@/components/products/create/product-merchandising-section";
 import { MdOutlineKeyboardDoubleArrowLeft } from "react-icons/md";
+import { cleanupUnusedCloudinaryImages } from "@/lib/cloudinary-asset";
 
 export default function NewProductPage() {
   const router = useRouter();
@@ -104,6 +105,7 @@ export default function NewProductPage() {
   const [isImageUploading, setIsImageUploading] = useState(false);
 
   const imageUploadController = useRef<AbortController | null>(null);
+  const uploadedImagePublicIds = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     const timeoutId = window.setTimeout(() => {
@@ -389,6 +391,8 @@ export default function NewProductPage() {
           }));
         },
       });
+
+      uploadedImagePublicIds.current.add(uploadedImage.publicId);
 
       setImages((current) =>
         current.map((image, imageIndex) =>
@@ -968,6 +972,31 @@ export default function NewProductPage() {
             : `Product creation failed. Unexpected server response (HTTP ${response.status}).`;
 
         throw new Error(message);
+      }
+
+      // Clean up newly uploaded images that were not included in the saved product.
+      const retainedPublicIds = new Set(
+        images
+          .map((image) => image.publicId)
+          .filter((publicId): publicId is string => Boolean(publicId)),
+      );
+
+      const orphanedPublicIds = [...uploadedImagePublicIds.current].filter(
+        (publicId) => !retainedPublicIds.has(publicId),
+      );
+
+      if (orphanedPublicIds.length > 0) {
+        const cleanup = await cleanupUnusedCloudinaryImages(
+          "product",
+          orphanedPublicIds,
+        );
+
+        if (cleanup.failed.length > 0) {
+          console.warn(
+            "Some unused product images could not be cleaned up:",
+            cleanup.failed,
+          );
+        }
       }
 
       // 6. Clear the draft only after successful creation.
