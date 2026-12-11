@@ -16,6 +16,7 @@ import {
   LuChevronLeft,
   LuChevronRight,
   LuLayers,
+  LuTrash2,
 } from "react-icons/lu";
 
 import CategoryImageUploader from "@/components/categories/category-image-uploader";
@@ -108,6 +109,9 @@ export default function CategoriesPage() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
+
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState("");
 
   const [uploadingImages, setUploadingImages] = useState<
     Record<string, boolean>
@@ -397,6 +401,82 @@ export default function CategoriesPage() {
     setStatus(value);
   }
 
+  async function handleDeleteCategory(category: Category) {
+    if (deletingId !== null) return;
+
+    const confirmed = window.confirm(
+      `Are you sure you want to permanently delete "${category.name}"?\n\n` +
+        "This action cannot be undone. All unused category images will also be deleted from Cloudinary.\n\n" +
+        "Categories used by products or homepage configuration cannot be deleted.",
+    );
+
+    if (!confirmed) return;
+
+    setDeletingId(category._id);
+    setDeleteError("");
+    setError("");
+    setNotice("");
+
+    try {
+      const response = await fetch(`/api/categories/${category._id}`, {
+        method: "DELETE",
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: {
+          Accept: "application/json",
+        },
+      });
+
+      if (response.status === 401) {
+        window.location.replace(
+          `/session/refresh?returnTo=${encodeURIComponent("/categories")}`,
+        );
+        return;
+      }
+
+      const result = (await response.json()) as {
+        success: boolean;
+        message: string;
+        data?: {
+          deleted?: boolean;
+          imageCleanup?: {
+            deleted: number;
+            alreadyDeleted: number;
+            failed: Array<{
+              publicId: string;
+              message: string;
+            }>;
+          };
+        };
+      };
+
+      if (!response.ok || !result.success || !result.data?.deleted) {
+        throw new Error(result.message || "Unable to delete category.");
+      }
+
+      const failedImages = result.data.imageCleanup?.failed ?? [];
+
+      if (failedImages.length > 0) {
+        setNotice(
+          `Category deleted, but ${failedImages.length} image(s) could not be removed from Cloudinary. Cleanup will need attention.`,
+        );
+
+        console.warn("Category image cleanup failures:", failedImages);
+      } else {
+        setNotice("Category deleted successfully.");
+      }
+
+      setLoading(true);
+      setRefreshKey((current) => current + 1);
+    } catch (err) {
+      setDeleteError(
+        err instanceof Error ? err.message : "Unable to delete category.",
+      );
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
   function refreshCategories() {
     setLoading(true);
     setError("");
@@ -452,6 +532,15 @@ export default function CategoriesPage() {
             <LuRefreshCw size={14} />
             Retry
           </button>
+        </div>
+      )}
+
+      {deleteError && (
+        <div
+          role="alert"
+          className="border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700"
+        >
+          {deleteError}
         </div>
       )}
 
@@ -698,14 +787,32 @@ export default function CategoriesPage() {
                     {category.isActive ? "Active" : "Inactive"}
                   </span>
 
-                  <button
-                    type="button"
-                    onClick={() => openEditForm(category)}
-                    className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#e5e5e0] px-3 text-xs font-bold hover:bg-[#f7f7f5]"
-                  >
-                    <LuPencil size={14} />
-                    Edit
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => openEditForm(category)}
+                      disabled={deletingId !== null}
+                      className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#e5e5e0] px-3 text-xs font-bold hover:bg-[#f7f7f5] disabled:opacity-40"
+                    >
+                      <LuPencil size={14} />
+                      Edit
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => void handleDeleteCategory(category)}
+                      disabled={deletingId !== null}
+                      aria-label={`Delete ${category.name}`}
+                      title="Delete category"
+                      className="inline-flex size-9 items-center justify-center rounded-lg border border-red-200 text-red-600 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      {deletingId === category._id ? (
+                        <span className="size-4 animate-spin rounded-full border-2 border-red-200 border-t-red-600" />
+                      ) : (
+                        <LuTrash2 size={16} />
+                      )}
+                    </button>
+                  </div>
                 </div>
               </article>
             ))}
