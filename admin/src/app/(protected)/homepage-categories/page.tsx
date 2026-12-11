@@ -27,15 +27,14 @@ type CategoriesResponse = {
   };
 };
 
-type HomepageResponse = {
+type HomepageConfigResponse = {
   success: boolean;
   message: string;
   data: {
-    _id: string;
-    name: string;
-    slug: string;
-    image: string;
-  }[];
+    department: Department;
+    categoryIds: string[];
+    categories: Category[];
+  };
 };
 
 export default function HomepageCategoriesPage() {
@@ -56,7 +55,7 @@ export default function HomepageCategoriesPage() {
         cache: "no-store",
         headers: { Accept: "application/json" },
       }),
-      fetch(`/api/categories/homepage?department=${department}`, {
+      fetch(`/api/categories/homepage/admin?department=${department}`, {
         credentials: "same-origin",
         cache: "no-store",
         headers: { Accept: "application/json" },
@@ -73,7 +72,7 @@ export default function HomepageCategoriesPage() {
     const [categoryResult, homepageResult] = (await Promise.all([
       categoryResponse.json(),
       homepageResponse.json(),
-    ])) as [CategoriesResponse, HomepageResponse];
+    ])) as [CategoriesResponse, HomepageConfigResponse];
 
     if (!categoryResponse.ok || !categoryResult.success) {
       throw new Error(categoryResult.message || "Unable to load categories.");
@@ -85,9 +84,21 @@ export default function HomepageCategoriesPage() {
       );
     }
 
+    const categoryMap = new Map(
+      categoryResult.data.categories.map((category) => [
+        category._id,
+        category,
+      ]),
+    );
+
+    // Include configured categories even if they are inactive.
+    for (const category of homepageResult.data.categories) {
+      categoryMap.set(category._id, category);
+    }
+
     return {
-      categories: categoryResult.data.categories,
-      selectedIds: homepageResult.data.map((item) => item._id),
+      categories: [...categoryMap.values()],
+      selectedIds: homepageResult.data.categoryIds,
     };
   }, [department]);
 
@@ -327,7 +338,9 @@ export default function HomepageCategoriesPage() {
                   type="button"
                   onClick={() => toggleCategory(category)}
                   disabled={
-                    unavailable || (!selected && selectedIds.length >= 4)
+                    unavailable ||
+                    (!category.isActive && !selected) ||
+                    (!selected && selectedIds.length >= 4)
                   }
                   aria-pressed={selected}
                   className={`relative flex min-h-24 items-center gap-4 rounded-xl border p-4 text-left transition-colors ${
@@ -361,6 +374,11 @@ export default function HomepageCategoriesPage() {
                     {unavailable && (
                       <p className="mt-1 text-[10px] font-semibold text-red-600">
                         Department image required
+                      </p>
+                    )}
+                    {!category.isActive && (
+                      <p className="mt-1 text-[10px] font-semibold text-amber-700">
+                        Inactive — remove from homepage or activate category
                       </p>
                     )}
                   </div>

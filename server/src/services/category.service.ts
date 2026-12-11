@@ -8,9 +8,11 @@ import type {
   CategoryImagesUpdateInput,
   HomepageCategoriesQuery,
   HomepageCategoryConfigInput,
+  CreateCategoryInput,
   AdminCategoryListQuery,
+  AdminHomepageCategoriesQuery,
 } from "../schemas/category.schema.js";
-import type { CreateCategoryInput } from "../schemas/category.schema.js";
+
 import AppError from "../utils/AppError.js";
 
 const CATEGORY_ORDER = [
@@ -87,6 +89,46 @@ export const getHomepageCategories = async (query: HomepageCategoriesQuery) => {
       },
     ];
   });
+};
+
+export const getAdminHomepageCategoryConfig = async (
+  query: AdminHomepageCategoriesQuery,
+) => {
+  const { department } = query;
+
+  const config = await HomepageCategoryConfig.findById(HOMEPAGE_CONFIG_ID)
+    .select(department)
+    .lean();
+
+  const categoryIds = (config?.[department] ?? []).map(String);
+
+  if (categoryIds.length === 0) {
+    return {
+      department,
+      categoryIds: [],
+      categories: [],
+    };
+  }
+
+  // Admin must see configured categories even when inactive.
+  const categories = await Category.find({
+    _id: { $in: categoryIds },
+  })
+    .select("_id name slug images isActive")
+    .lean();
+
+  const categoryMap = new Map(
+    categories.map((category) => [String(category._id), category]),
+  );
+
+  return {
+    department,
+    categoryIds,
+    categories: categoryIds.flatMap((id) => {
+      const category = categoryMap.get(id);
+      return category ? [category] : [];
+    }),
+  };
 };
 
 export const updateHomepageCategories = async (

@@ -45,6 +45,22 @@ export type HomepageCategoriesQuery = z.infer<
   typeof homepageCategoriesQuerySchema
 >["query"];
 
+export const adminHomepageCategoriesQuerySchema = z
+  .object({
+    body: z.object({}).strict().default({}),
+    params: z.object({}).strict(),
+    query: z
+      .object({
+        department: z.enum(["women", "men"]),
+      })
+      .strict(),
+  })
+  .strict();
+
+export type AdminHomepageCategoriesQuery = z.infer<
+  typeof adminHomepageCategoriesQuerySchema
+>["query"];
+
 export const categoryImagesUpdateSchema = z
   .object({
     body: z

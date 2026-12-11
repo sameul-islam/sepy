@@ -7,6 +7,7 @@ import {
   updateHomepageCategories,
   getAdminCategories,
   updateCategory,
+  getAdminHomepageCategoryConfig,
 } from "../services/category.service.js";
 import type {
   CategoryImagesUpdateInput,
@@ -15,6 +16,7 @@ import type {
   AdminCategoryListQuery,
   CreateCategoryInput,
   UpdateCategoryInput,
+  AdminHomepageCategoriesQuery,
 } from "../schemas/category.schema.js";
 import { sendSuccess } from "../utils/apiResponse.js";
 
@@ -49,6 +51,29 @@ export const getHomepageCategoriesController = async (
       200,
       "Homepage categories retrieved successfully",
       categories,
+    );
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getAdminHomepageCategoriesController = async (
+  _req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const { query } = res.locals.validatedData as {
+      query: AdminHomepageCategoriesQuery;
+    };
+
+    const config = await getAdminHomepageCategoryConfig(query);
+
+    sendSuccess(
+      res,
+      200,
+      "Admin homepage category configuration retrieved successfully",
+      config,
     );
   } catch (error) {
     next(error);
