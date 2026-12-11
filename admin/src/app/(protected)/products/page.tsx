@@ -12,6 +12,7 @@ import {
   LuArrowUpDown,
   LuRefreshCw,
   LuPlus,
+  LuTrash2,
 } from "react-icons/lu";
 
 import CustomSelect from "@/components/ui/custom-select";
@@ -126,6 +127,11 @@ export default function ProductsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteNotice, setDeleteNotice] = useState("");
+  const [deleteError, setDeleteError] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
+
   const queryString = new URLSearchParams({
     page: String(page),
     limit: "12",
@@ -189,7 +195,7 @@ export default function ProductsPage() {
     return () => {
       cancelled = true;
     };
-  }, [queryString]);
+  }, [queryString, refreshKey]);
 
   function handleSearch(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -259,6 +265,79 @@ export default function ProductsPage() {
       .reduce((total, variant) => total + variant.stock, 0);
   }
 
+  async function handleDeleteProduct(product: Product) {
+    const confirmed = window.confirm(
+      `Are you sure you want to permanently delete "${product.name}"?\n\nThis will also delete all its variants. This action cannot be undone.`,
+    );
+
+    if (!confirmed) return;
+
+    setDeletingId(product._id);
+    setDeleteError("");
+    setDeleteNotice("");
+
+    try {
+      const response = await fetch(`/api/products/${product._id}`, {
+        method: "DELETE",
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: {
+          Accept: "application/json",
+        },
+      });
+
+      if (response.status === 401) {
+        const returnTo = `/products?${queryString}`;
+
+        window.location.replace(
+          `/session/refresh?returnTo=${encodeURIComponent(returnTo)}`,
+        );
+
+        return;
+      }
+
+      const result = (await response.json()) as {
+        success: boolean;
+        message: string;
+        data?: {
+          deleted: boolean;
+          imageCleanup?: {
+            deleted: number;
+            alreadyDeleted: number;
+            failed: Array<{
+              publicId: string;
+              message: string;
+            }>;
+          };
+        };
+      };
+
+      if (!response.ok || !result.success || !result.data?.deleted) {
+        throw new Error(result.message || "Unable to delete product.");
+      }
+
+      const failedImages = result.data.imageCleanup?.failed ?? [];
+
+      if (failedImages.length > 0) {
+        setDeleteNotice(
+          `Product deleted successfully, but ${failedImages.length} image(s) could not be removed from Cloudinary. Cleanup is still required.`,
+        );
+      } else {
+        setDeleteNotice("Product deleted successfully.");
+      }
+
+      setRefreshKey((current) => current + 1);
+    } catch (error) {
+      setDeleteError(
+        error instanceof Error
+          ? error.message
+          : "Something went wrong while deleting the product.",
+      );
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
   return (
     <div className="space-y-8">
       {/* Page heading */}
@@ -277,7 +356,7 @@ export default function ProductsPage() {
           </p>
         </div>
 
-       <Link
+        <Link
           href="/products/new"
           className="inline-flex h-11 items-center justify-center gap-2 bg-[#171717] rounded-xl px-5 text-xs font-bold text-white transition-colors hover:bg-[#363636]"
         >
@@ -412,6 +491,24 @@ export default function ProductsPage() {
           />
         </div>
 
+        {deleteNotice && (
+          <div
+            role="status"
+            className="border-b border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-800 sm:px-5"
+          >
+            {deleteNotice}
+          </div>
+        )}
+
+        {deleteError && (
+          <div
+            role="alert"
+            className="border-b border-red-200 bg-red-50 px-4 py-3 text-xs font-semibold text-red-700 sm:px-5"
+          >
+            {deleteError}
+          </div>
+        )}
+
         {loading ? (
           <div className="flex min-h-64 flex-col items-center justify-center gap-3">
             <div className="size-6 animate-spin rounded-full border-2 border-[#e5e5e0] border-t-[#171717]" />
@@ -536,12 +633,29 @@ export default function ProductsPage() {
                       {product.status}
                     </span>
 
-                    <Link
-                      href={`/products/${product._id}`}
-                      className="text-xs font-bold underline decoration-[#cfcfc8] underline-offset-4 transition-colors hover:text-[#77776f]"
-                    >
-                      Edit
-                    </Link>
+                    <div className="flex items-center gap-3">
+                      <Link
+                        href={`/products/${product._id}`}
+                        className="text-xs font-bold underline decoration-[#cfcfc8] underline-offset-4 transition-colors hover:text-[#77776f]"
+                      >
+                        Edit
+                      </Link>
+
+                      <button
+                        type="button"
+                        onClick={() => void handleDeleteProduct(product)}
+                        disabled={deletingId !== null}
+                        aria-label={`Delete ${product.name}`}
+                        title="Delete product"
+                        className="inline-flex size-9 items-center justify-center rounded-lg border border-red-200 text-red-600 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        {deletingId === product._id ? (
+                          <span className="size-4 animate-spin rounded-full border-2 border-red-200 border-t-red-600" />
+                        ) : (
+                          <LuTrash2 size={16} />
+                        )}
+                      </button>
+                    </div>
                   </div>
                 </article>
               );

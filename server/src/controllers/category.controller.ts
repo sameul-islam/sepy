@@ -8,6 +8,7 @@ import {
   getAdminCategories,
   updateCategory,
   getAdminHomepageCategoryConfig,
+  deleteCategory,
 } from "../services/category.service.js";
 import type {
   CategoryImagesUpdateInput,
@@ -170,6 +171,24 @@ export const updateCategoryController = async (
     const category = await updateCategory(params.id, body);
 
     sendSuccess(res, 200, "Category updated successfully", category);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const deleteCategoryController = async (
+  _req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const { params } = res.locals.validatedData as {
+      params: { id: string };
+    };
+
+    const result = await deleteCategory(params.id);
+
+    sendSuccess(res, 200, "Category deleted successfully", result);
   } catch (error) {
     next(error);
   }

@@ -20,7 +20,10 @@ import type {
 import AppError from "../utils/AppError.js";
 import Variant from "../models/Variant.js";
 
-import { verifyProductImageAssets } from "./cloudinary.service.js";
+import {
+  verifyProductImageAssets,
+  deleteUnusedImageAsset,
+} from "./cloudinary.service.js";
 
 export const getActiveProducts = async (query: ProductListQuery) => {
   const {
@@ -1196,5 +1199,95 @@ export const getAdminProductById = async (productId: string) => {
   return {
     ...product,
     variants,
+  };
+};
+
+export const deleteProduct = async (productId: string) => {
+  const session = await Product.startSession();
+
+  let imagePublicIds: string[] = [];
+
+  try {
+    await session.withTransaction(async () => {
+      const product = await Product.findById(productId)
+        .select("images")
+        .session(session)
+        .lean();
+
+      if (!product) {
+        throw new AppError("Product not found", 404);
+      }
+
+      // Keep only valid SEPY product image public IDs.
+      imagePublicIds = [
+        ...new Set(
+          product.images
+            .map((image) => image.publicId)
+            .filter(
+              (publicId): publicId is string =>
+                typeof publicId === "string" &&
+                /^sepy\/products\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+                  publicId,
+                ),
+            ),
+        ),
+      ];
+
+      // Delete all variants belonging to this product.
+      await Variant.deleteMany({ product: product._id }, { session });
+
+      // Delete the product itself.
+      const result = await Product.deleteOne({ _id: product._id }, { session });
+
+      if (result.deletedCount !== 1) {
+        throw new AppError("Product could not be deleted", 409);
+      }
+    });
+  } finally {
+    await session.endSession();
+  }
+
+  // Cloudinary cleanup happens only after the DB transaction commits.
+  const cleanupResults = await Promise.allSettled(
+    imagePublicIds.map((publicId) =>
+      deleteUnusedImageAsset("product", publicId),
+    ),
+  );
+
+  const imageCleanup = {
+    deleted: 0,
+    alreadyDeleted: 0,
+    failed: [] as Array<{
+      publicId: string;
+      message: string;
+    }>,
+  };
+
+  cleanupResults.forEach((result, index) => {
+    if (result.status === "fulfilled") {
+      if (result.value.deleted) {
+        imageCleanup.deleted += 1;
+      }
+
+      if (result.value.alreadyDeleted) {
+        imageCleanup.alreadyDeleted += 1;
+      }
+
+      return;
+    }
+
+    imageCleanup.failed.push({
+      publicId: imagePublicIds[index],
+      message:
+        result.reason instanceof Error
+          ? result.reason.message
+          : "Unable to delete image asset",
+    });
+  });
+
+  return {
+    deleted: true,
+    deletedVariants: true,
+    imageCleanup,
   };
 };

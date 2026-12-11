@@ -15,6 +15,8 @@ import type {
 
 import AppError from "../utils/AppError.js";
 
+import { deleteUnusedImageAsset } from "./cloudinary.service.js";
+
 const CATEGORY_ORDER = [
   "tops",
   "bottoms",
@@ -490,4 +492,138 @@ export const updateCategory = async (
   } finally {
     await session.endSession();
   }
+};
+
+const getCategoryImagePublicId = (imageUrl: string): string | null => {
+  try {
+    const url = new URL(imageUrl);
+
+    if (url.protocol !== "https:" || url.hostname !== "res.cloudinary.com") {
+      return null;
+    }
+
+    const segments = url.pathname.split("/").filter(Boolean);
+    const uploadIndex = segments.indexOf("upload");
+
+    if (uploadIndex === -1) {
+      return null;
+    }
+
+    const assetSegments = segments.slice(uploadIndex + 1);
+
+    while (
+      assetSegments.length > 0 &&
+      (/^v\d+$/.test(assetSegments[0]) || assetSegments[0].includes(","))
+    ) {
+      assetSegments.shift();
+    }
+
+    const publicId = assetSegments.join("/").replace(/\.[^/.]+$/, "");
+
+    const pattern =
+      /^sepy\/categories\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+    return pattern.test(publicId) ? publicId : null;
+  } catch {
+    return null;
+  }
+};
+
+export const deleteCategory = async (categoryId: string) => {
+  const session = await mongoose.startSession();
+
+  let imageUrls: string[] = [];
+
+  try {
+    await session.withTransaction(async () => {
+      const category = await Category.findById(categoryId)
+        .session(session)
+        .lean();
+
+      if (!category) {
+        throw new AppError("Category not found", 404);
+      }
+
+      const productReference = await Product.exists({
+        category: category._id,
+      }).session(session);
+
+      if (productReference) {
+        throw new AppError(
+          "This category cannot be deleted because products are using it.",
+          409,
+        );
+      }
+
+      const homepageReference = await HomepageCategoryConfig.exists({
+        $or: [{ women: category._id }, { men: category._id }],
+      }).session(session);
+
+      if (homepageReference) {
+        throw new AppError(
+          "Remove this category from homepage configuration before deleting it.",
+          409,
+        );
+      }
+
+      imageUrls = Object.values(category.images ?? {}).filter(
+        (url): url is string => typeof url === "string" && url.length > 0,
+      );
+
+      const deletion = await Category.deleteOne(
+        { _id: category._id },
+        { session },
+      );
+
+      if (deletion.deletedCount !== 1) {
+        throw new AppError("Category deletion failed", 500);
+      }
+    });
+  } finally {
+    await session.endSession();
+  }
+
+  const publicIds = [
+    ...new Set(
+      imageUrls
+        .map(getCategoryImagePublicId)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  ];
+
+  const cleanupResults = await Promise.allSettled(
+    publicIds.map((publicId) => deleteUnusedImageAsset("category", publicId)),
+  );
+
+  const imageCleanup = {
+    deleted: 0,
+    alreadyDeleted: 0,
+    failed: [] as Array<{
+      publicId: string;
+      message: string;
+    }>,
+  };
+
+  cleanupResults.forEach((result, index) => {
+    if (result.status === "fulfilled") {
+      if (result.value.deleted) {
+        imageCleanup.deleted += 1;
+      } else if (result.value.alreadyDeleted) {
+        imageCleanup.alreadyDeleted += 1;
+      }
+    } else {
+      imageCleanup.failed.push({
+        publicId: publicIds[index],
+        message:
+          result.reason instanceof Error
+            ? result.reason.message
+            : "Image cleanup failed",
+      });
+    }
+  });
+
+  return {
+    deleted: true,
+    imageCleanup,
+  };
 };

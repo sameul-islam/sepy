@@ -197,3 +197,16 @@ export const updateCategorySchema = z
   .strict();
 
 export type UpdateCategoryInput = z.infer<typeof updateCategorySchema>["body"];
+
+
+export const deleteCategorySchema = z
+  .object({
+    body: z.object({}).strict().default({}),
+    params: z
+      .object({
+        id: objectIdSchema,
+      })
+      .strict(),
+    query: z.object({}).strict(),
+  })
+  .strict();
