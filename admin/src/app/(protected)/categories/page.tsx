@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import {
   LuPlus,
   LuSearch,
@@ -15,6 +21,11 @@ import {
 import CategoryImageUploader from "@/components/categories/category-image-uploader";
 
 import CustomSelect from "@/components/ui/custom-select";
+
+import {
+  cleanupUnusedCloudinaryImages,
+  getCloudinaryPublicIdFromUrl,
+} from "@/lib/cloudinary-asset";
 
 type Category = {
   _id: string;
@@ -56,6 +67,12 @@ type CategoryForm = {
   isActive: boolean;
 };
 
+type CategoryImageSet = {
+  women: string;
+  men: string;
+  default: string;
+};
+
 const emptyForm: CategoryForm = {
   name: "",
   women: "",
@@ -95,6 +112,9 @@ export default function CategoriesPage() {
   const [uploadingImages, setUploadingImages] = useState<
     Record<string, boolean>
   >({});
+
+  const originalImagesRef = useRef<CategoryImageSet | null>(null);
+  const uploadedImageUrlsRef = useRef<Set<string>>(new Set());
 
   function handleImageUploadingChange(
     key: "women" | "men" | "default",
@@ -174,10 +194,19 @@ export default function CategoriesPage() {
     setNotice("");
     setUploadingImages({});
     setFormOpen(true);
+    originalImagesRef.current = null;
+    uploadedImageUrlsRef.current.clear();
   }
 
   function openEditForm(category: Category) {
     setEditingId(category._id);
+    originalImagesRef.current = {
+      women: category.images?.women ?? "",
+      men: category.images?.men ?? "",
+      default: category.images?.default ?? "",
+    };
+
+    uploadedImageUrlsRef.current.clear();
     setForm({
       name: category.name,
       women: category.images?.women ?? "",
@@ -197,6 +226,8 @@ export default function CategoriesPage() {
     setEditingId(null);
     setForm(emptyForm);
     setUploadingImages({});
+    originalImagesRef.current = null;
+    uploadedImageUrlsRef.current.clear();
   }
 
   function updateForm<K extends keyof CategoryForm>(
@@ -275,11 +306,56 @@ export default function CategoriesPage() {
         throw new Error(result.message || "Unable to save category.");
       }
 
+      // Collect the image URLs retained by the saved category.
+      const retainedUrls = new Set(
+        [form.women, form.men, form.default]
+          .map((url) => url.trim())
+          .filter(Boolean),
+      );
+
+      // Collect previously saved images that were removed or replaced.
+      const removedOriginalUrls = originalImagesRef.current
+        ? Object.values(originalImagesRef.current).filter(
+            (url) => url && !retainedUrls.has(url),
+          )
+        : [];
+
+      // Collect newly uploaded images that are no longer retained.
+      const removedUploadedUrls = [...uploadedImageUrlsRef.current].filter(
+        (url) => !retainedUrls.has(url),
+      );
+
+      // Convert URLs into validated Cloudinary public IDs.
+      const cleanupPublicIds = [
+        ...new Set(
+          [...removedOriginalUrls, ...removedUploadedUrls]
+            .map((url) => getCloudinaryPublicIdFromUrl(url, "category"))
+            .filter((publicId): publicId is string => Boolean(publicId)),
+        ),
+      ];
+
+      if (cleanupPublicIds.length > 0) {
+        const cleanup = await cleanupUnusedCloudinaryImages(
+          "category",
+          cleanupPublicIds,
+        );
+
+        if (cleanup.failed.length > 0) {
+          console.warn(
+            "Some unused category images could not be cleaned up:",
+            cleanup.failed,
+          );
+        }
+      }
+
       setNotice(
         editingId
           ? "Category updated successfully."
           : "Category created successfully.",
       );
+
+      originalImagesRef.current = null;
+      uploadedImageUrlsRef.current.clear();
 
       setFormOpen(false);
       setEditingId(null);
@@ -440,6 +516,9 @@ export default function CategoriesPage() {
                   label="Women Image"
                   value={form.women}
                   onChange={(value) => updateForm("women", value)}
+                  onUploadComplete={(url) =>
+                    uploadedImageUrlsRef.current.add(url)
+                  }
                   onUploadingChange={(uploading) =>
                     handleImageUploadingChange("women", uploading)
                   }
@@ -450,6 +529,9 @@ export default function CategoriesPage() {
                   label="Men Image"
                   value={form.men}
                   onChange={(value) => updateForm("men", value)}
+                  onUploadComplete={(url) =>
+                    uploadedImageUrlsRef.current.add(url)
+                  }
                   onUploadingChange={(uploading) =>
                     handleImageUploadingChange("men", uploading)
                   }
@@ -460,6 +542,9 @@ export default function CategoriesPage() {
                   label="Default Image"
                   value={form.default}
                   onChange={(value) => updateForm("default", value)}
+                  onUploadComplete={(url) =>
+                    uploadedImageUrlsRef.current.add(url)
+                  }
                   onUploadingChange={(uploading) =>
                     handleImageUploadingChange("default", uploading)
                   }

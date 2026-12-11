@@ -20,6 +20,7 @@ interface CategoryImageUploaderProps {
   onChange: (value: string) => void;
   onUploadingChange: (uploading: boolean) => void;
   disabled?: boolean;
+  onUploadComplete?: (url: string) => void;
 }
 
 export default function CategoryImageUploader({
@@ -28,6 +29,7 @@ export default function CategoryImageUploader({
   onChange,
   onUploadingChange,
   disabled = false,
+  onUploadComplete,
 }: CategoryImageUploaderProps) {
   const [uploading, setUploading] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -62,6 +64,7 @@ export default function CategoryImageUploader({
       });
 
       onChange(result.url);
+      onUploadComplete?.(result.url);
       setUploaded(true);
     } catch (err) {
       const aborted = err instanceof Error && err.name === "AbortError";
