@@ -12,6 +12,8 @@ import {
   LuLayers,
 } from "react-icons/lu";
 
+import CategoryImageUploader from "@/components/categories/category-image-uploader";
+
 import CustomSelect from "@/components/ui/custom-select";
 
 type Category = {
@@ -90,6 +92,22 @@ export default function CategoriesPage() {
   const [notice, setNotice] = useState("");
   const [refreshKey, setRefreshKey] = useState(0);
 
+  const [uploadingImages, setUploadingImages] = useState<
+    Record<string, boolean>
+  >({});
+
+  function handleImageUploadingChange(
+    key: "women" | "men" | "default",
+    uploading: boolean,
+  ) {
+    setUploadingImages((current) => ({
+      ...current,
+      [key]: uploading,
+    }));
+  }
+
+  const isAnyImageUploading = Object.values(uploadingImages).some(Boolean);
+
   const fetchCategories = useCallback(async () => {
     const params = new URLSearchParams({
       page: String(page),
@@ -154,6 +172,7 @@ export default function CategoriesPage() {
     setForm(emptyForm);
     setError("");
     setNotice("");
+    setUploadingImages({});
     setFormOpen(true);
   }
 
@@ -168,6 +187,7 @@ export default function CategoriesPage() {
     });
     setError("");
     setNotice("");
+    setUploadingImages({});
     setFormOpen(true);
   }
 
@@ -176,6 +196,7 @@ export default function CategoriesPage() {
     setFormOpen(false);
     setEditingId(null);
     setForm(emptyForm);
+    setUploadingImages({});
   }
 
   function updateForm<K extends keyof CategoryForm>(
@@ -189,6 +210,11 @@ export default function CategoriesPage() {
     event.preventDefault();
 
     if (saving) return;
+
+    if (isAnyImageUploading) {
+      setError("Please wait until all image uploads are complete.");
+      return;
+    }
 
     setSaving(true);
     setError("");
@@ -399,32 +425,47 @@ export default function CategoriesPage() {
               </p>
             </div>
 
-            <div className="grid gap-4 md:grid-cols-3">
-              {(
-                [
-                  ["women", "Women image URL"],
-                  ["men", "Men image URL"],
-                  ["default", "Default image URL"],
-                ] as const
-              ).map(([key, label]) => (
-                <div key={key}>
-                  <label
-                    htmlFor={`category-${key}`}
-                    className="mb-2 block text-xs font-bold"
-                  >
-                    {label}
-                  </label>
-                  <input
-                    id={`category-${key}`}
-                    type="url"
-                    maxLength={2048}
-                    value={form[key]}
-                    onChange={(event) => updateForm(key, event.target.value)}
-                    placeholder="https://..."
-                    className="h-11 w-full rounded-lg border border-[#e5e5e0] px-3 text-xs outline-none focus:border-[#777]"
-                  />
-                </div>
-              ))}
+            <div className="space-y-4">
+              <div>
+                <h3 className="text-sm font-bold">Category Images</h3>
+                <p className="mt-1 text-[11px] leading-5 text-[#85857e]">
+                  Upload images for each department. All images are optional
+                  when creating or editing a category. A suitable image is
+                  required before featuring the category on the homepage.
+                </p>
+              </div>
+
+              <div className="grid gap-5 md:grid-cols-3">
+                <CategoryImageUploader
+                  label="Women Image"
+                  value={form.women}
+                  onChange={(value) => updateForm("women", value)}
+                  onUploadingChange={(uploading) =>
+                    handleImageUploadingChange("women", uploading)
+                  }
+                  disabled={saving}
+                />
+
+                <CategoryImageUploader
+                  label="Men Image"
+                  value={form.men}
+                  onChange={(value) => updateForm("men", value)}
+                  onUploadingChange={(uploading) =>
+                    handleImageUploadingChange("men", uploading)
+                  }
+                  disabled={saving}
+                />
+
+                <CategoryImageUploader
+                  label="Default Image"
+                  value={form.default}
+                  onChange={(value) => updateForm("default", value)}
+                  onUploadingChange={(uploading) =>
+                    handleImageUploadingChange("default", uploading)
+                  }
+                  disabled={saving}
+                />
+              </div>
             </div>
 
             <label className="flex items-center gap-3 text-sm font-semibold">
@@ -442,7 +483,7 @@ export default function CategoriesPage() {
             <div className="flex flex-wrap gap-3 border-t border-[#eeeeea] pt-5">
               <button
                 type="submit"
-                disabled={saving}
+                disabled={saving || isAnyImageUploading}
                 className="h-11 rounded-lg bg-[#171717] px-6 text-xs font-bold text-white hover:bg-[#363636] disabled:opacity-50"
               >
                 {saving
