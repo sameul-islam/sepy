@@ -12,6 +12,8 @@ import {
   LuLayers,
 } from "react-icons/lu";
 
+import CustomSelect from "@/components/ui/custom-select";
+
 type Category = {
   _id: string;
   name: string;
@@ -259,7 +261,6 @@ export default function CategoriesPage() {
 
       setLoading(true);
 
-      setLoading(true);
       setRefreshKey((current) => current + 1);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to save category.");
@@ -464,44 +465,49 @@ export default function CategoriesPage() {
         </section>
       )}
 
-      <section className="space-y-4 rounded-2xl border border-[#e5e5e0] bg-white p-4 sm:p-5">
+      <section className="space-y-4 rounded-2xl border border-[#e5e5e0] bg-white p-4 sm:p-5 md:p-10">
         <form
           onSubmit={handleSearch}
-          className="flex flex-col gap-3 sm:flex-row"
+          className="flex flex-col items-center gap-3 sm:flex-row"
         >
-          <div className="relative flex-1">
-            <LuSearch
-              aria-hidden="true"
-              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#85857e]"
-              size={16}
-            />
-            <input
-              type="search"
-              value={searchInput}
-              onChange={(event) => setSearchInput(event.target.value)}
-              maxLength={80}
-              placeholder="Search category name..."
-              className="h-11 w-full rounded-lg border border-[#e5e5e0] pl-10 pr-3 text-sm outline-none focus:border-[#777]"
-            />
+          <div className="flex items-center w-full gap-3">
+            <div className="relative flex-1">
+              <LuSearch
+                aria-hidden="true"
+                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#85857e]"
+                size={16}
+              />
+              <input
+                type="search"
+                value={searchInput}
+                onChange={(event) => setSearchInput(event.target.value)}
+                maxLength={80}
+                placeholder="Search category name..."
+                className="h-11 w-full rounded-lg border border-[#e5e5e0] pl-10 pr-3 text-sm outline-none focus:border-[#777]"
+              />
+            </div>
+
+            <button
+              type="submit"
+              className="h-11 rounded-lg bg-[#171717] px-6 text-xs font-bold text-white"
+            >
+              Search
+            </button>
           </div>
 
-          <button
-            type="submit"
-            className="h-11 rounded-lg bg-[#171717] px-6 text-xs font-bold text-white"
-          >
-            Search
-          </button>
-
-          <select
-            aria-label="Filter category status"
-            value={status}
-            onChange={(event) => handleStatusChange(event.target.value)}
-            className="h-11 rounded-lg border border-[#e5e5e0] bg-white px-3 text-xs font-semibold"
-          >
-            <option value="">All categories</option>
-            <option value="true">Active</option>
-            <option value="false">Inactive</option>
-          </select>
+          <div className="w-full sm:w-48">
+            <CustomSelect
+              label=""
+              value={status}
+              onChange={handleStatusChange}
+              options={[
+                { label: "All Categories", value: "" },
+                { label: "Active", value: "true" },
+                { label: "Inactive", value: "false" },
+              ]}
+              placeholder="All Categories"
+            />
+          </div>
         </form>
 
         <div className="flex items-center justify-between border-b border-[#eeeeea] pb-4">

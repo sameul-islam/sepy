@@ -1,5 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
-import { createProductImageUploadSignature } from "../services/cloudinary.service.js";
+import { createImageUploadSignature } from "../services/cloudinary.service.js";
+import type { CreateUploadSignatureInput } from "../schemas/upload.schema.js";
 import { sendSuccess } from "../utils/apiResponse.js";
 
 export const createUploadSignatureController = (
@@ -8,7 +9,11 @@ export const createUploadSignatureController = (
   next: NextFunction,
 ): void => {
   try {
-    const signature = createProductImageUploadSignature();
+    const { body } = res.locals.validatedData as {
+      body: CreateUploadSignatureInput;
+    };
+
+    const signature = createImageUploadSignature(body.purpose);
 
     sendSuccess(res, 200, "Upload signature generated successfully", signature);
   } catch (error) {

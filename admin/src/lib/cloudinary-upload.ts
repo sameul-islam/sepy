@@ -54,6 +54,7 @@ function validateImageFile(file: File): void {
 
 async function getUploadSignature(
   signal?: AbortSignal,
+  purpose: "product" | "category" = "product",
 ): Promise<UploadSignatureResponse["data"]> {
   const response = await fetch("/api/uploads/signature", {
     method: "POST",
@@ -61,7 +62,7 @@ async function getUploadSignature(
     headers: {
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({}),
+    body: JSON.stringify({ purpose }),
     cache: "no-store",
     signal,
   });
@@ -94,7 +95,8 @@ async function getUploadSignature(
     typeof data.cloudName !== "string" ||
     typeof data.apiKey !== "string" ||
     !Number.isSafeInteger(data.timestamp) ||
-    data.folder !== "sepy/products" ||
+    data.folder !==
+      (purpose === "category" ? "sepy/categories" : "sepy/products") ||
     typeof data.publicId !== "string" ||
     typeof data.signature !== "string" ||
     data.overwrite !== false
@@ -262,6 +264,21 @@ export async function uploadProductImage(
   }
 
   const signature = await getUploadSignature(options.signal);
+
+  return uploadToCloudinary(file, signature, options);
+}
+
+export async function uploadCategoryImage(
+  file: File,
+  options: UploadOptions = {},
+): Promise<UploadedProductImage> {
+  validateImageFile(file);
+
+  if (options.signal?.aborted) {
+    throw new DOMException("Upload aborted.", "AbortError");
+  }
+
+  const signature = await getUploadSignature(options.signal, "category");
 
   return uploadToCloudinary(file, signature, options);
 }

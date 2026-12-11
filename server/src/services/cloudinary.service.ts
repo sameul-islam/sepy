@@ -3,7 +3,12 @@ import { randomUUID } from "node:crypto";
 import { env } from "../config/env.js";
 import AppError from "../utils/AppError.js";
 
-const UPLOAD_FOLDER = "sepy/products";
+const UPLOAD_FOLDERS = {
+  product: "sepy/products",
+  category: "sepy/categories",
+} as const;
+
+export type UploadPurpose = keyof typeof UPLOAD_FOLDERS;
 
 const cloudinaryConfig = {
   cloud_name: env.CLOUDINARY_CLOUD_NAME,
@@ -23,33 +28,35 @@ export interface CloudinaryUploadSignature {
   overwrite: false;
 }
 
-export const createProductImageUploadSignature =
-  (): CloudinaryUploadSignature => {
-    const timestamp = Math.floor(Date.now() / 1000);
-    const publicId = randomUUID();
+export const createImageUploadSignature = (
+  purpose: UploadPurpose,
+): CloudinaryUploadSignature => {
+  const timestamp = Math.floor(Date.now() / 1000);
+  const publicId = randomUUID();
+  const folder = UPLOAD_FOLDERS[purpose];
 
-    const paramsToSign = {
-      folder: UPLOAD_FOLDER,
-      overwrite: false,
-      public_id: publicId,
-      timestamp,
-    };
-
-    const signature = cloudinary.utils.api_sign_request(
-      paramsToSign,
-      env.CLOUDINARY_API_SECRET,
-    );
-
-    return {
-      cloudName: env.CLOUDINARY_CLOUD_NAME,
-      apiKey: env.CLOUDINARY_API_KEY,
-      timestamp,
-      folder: UPLOAD_FOLDER,
-      publicId,
-      signature,
-      overwrite: false,
-    };
+  const paramsToSign = {
+    folder,
+    overwrite: false,
+    public_id: publicId,
+    timestamp,
   };
+
+  const signature = cloudinary.utils.api_sign_request(
+    paramsToSign,
+    env.CLOUDINARY_API_SECRET,
+  );
+
+  return {
+    cloudName: env.CLOUDINARY_CLOUD_NAME,
+    apiKey: env.CLOUDINARY_API_KEY,
+    timestamp,
+    folder,
+    publicId,
+    signature,
+    overwrite: false,
+  };
+};
 
 const MAX_PRODUCT_IMAGE_SIZE = 10 * 1024 * 1024;
 
