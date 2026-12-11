@@ -86,54 +86,66 @@ export default function CategoriesPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
 
-  const loadCategories = useCallback(async () => {
-    setLoading(true);
-    setError("");
+  const fetchCategories = useCallback(async () => {
+    const params = new URLSearchParams({
+      page: String(page),
+      limit: "12",
+      sort: "name-asc",
+    });
 
-    try {
-      const params = new URLSearchParams({
-        page: String(page),
-        limit: "12",
-        sort: "name-asc",
-      });
+    if (search) params.set("search", search);
+    if (status) params.set("isActive", status);
 
-      if (search) params.set("search", search);
-      if (status) params.set("isActive", status);
+    const response = await fetch(`/api/categories?${params}`, {
+      credentials: "same-origin",
+      cache: "no-store",
+      headers: { Accept: "application/json" },
+    });
 
-      const response = await fetch(`/api/categories?${params}`, {
-        credentials: "same-origin",
-        cache: "no-store",
-        headers: { Accept: "application/json" },
-      });
-
-      if (response.status === 401) {
-        window.location.replace(
-          `/session/refresh?returnTo=${encodeURIComponent("/categories")}`,
-        );
-        return;
-      }
-
-      const result = (await response.json()) as CategoryResponse;
-
-      if (!response.ok || !result.success) {
-        throw new Error(result.message || "Unable to load categories.");
-      }
-
-      setCategories(result.data.categories);
-      setPagination(result.data.pagination);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Unable to load categories.",
+    if (response.status === 401) {
+      window.location.replace(
+        `/session/refresh?returnTo=${encodeURIComponent("/categories")}`,
       );
-    } finally {
-      setLoading(false);
+      return null;
     }
+
+    const result = (await response.json()) as CategoryResponse;
+
+    if (!response.ok || !result.success) {
+      throw new Error(result.message || "Unable to load categories.");
+    }
+
+    return result.data;
   }, [page, search, status]);
 
   useEffect(() => {
-    void loadCategories();
-  }, [loadCategories]);
+    let cancelled = false;
+
+    fetchCategories()
+      .then((data) => {
+        if (cancelled || !data) return;
+
+        setCategories(data.categories);
+        setPagination(data.pagination);
+        setError("");
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+
+        setError(
+          err instanceof Error ? err.message : "Unable to load categories.",
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchCategories, refreshKey]);
 
   function openCreateForm() {
     setEditingId(null);
@@ -245,7 +257,10 @@ export default function CategoriesPage() {
       setEditingId(null);
       setForm(emptyForm);
 
-      await loadCategories();
+      setLoading(true);
+
+      setLoading(true);
+      setRefreshKey((current) => current + 1);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to save category.");
     } finally {
@@ -255,13 +270,35 @@ export default function CategoriesPage() {
 
   function handleSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
+    const nextSearch = searchInput.trim();
+
+    setError("");
+    setNotice("");
+    setLoading(true);
     setPage(1);
-    setSearch(searchInput.trim());
+
+    if (nextSearch === search && page === 1) {
+      setRefreshKey((current) => current + 1);
+      return;
+    }
+
+    setSearch(nextSearch);
   }
 
   function handleStatusChange(value: string) {
-    setStatus(value);
+    setError("");
+    setNotice("");
+    setLoading(true);
     setPage(1);
+    setStatus(value);
+  }
+
+  function refreshCategories() {
+    setLoading(true);
+    setError("");
+    setNotice("");
+    setRefreshKey((current) => current + 1);
   }
 
   return (
@@ -306,7 +343,7 @@ export default function CategoriesPage() {
           <p>{error}</p>
           <button
             type="button"
-            onClick={() => void loadCategories()}
+            onClick={refreshCategories}
             className="flex items-center gap-2 text-xs font-bold"
           >
             <LuRefreshCw size={14} />
@@ -555,7 +592,10 @@ export default function CategoriesPage() {
               <button
                 type="button"
                 disabled={!pagination.hasPreviousPage}
-                onClick={() => setPage((current) => current - 1)}
+                onClick={() => {
+                  setLoading(true);
+                  setPage((current) => current - 1);
+                }}
                 aria-label="Previous page"
                 className="flex size-9 items-center justify-center rounded-lg border border-[#e5e5e0] disabled:opacity-30"
               >
@@ -564,7 +604,10 @@ export default function CategoriesPage() {
               <button
                 type="button"
                 disabled={!pagination.hasNextPage}
-                onClick={() => setPage((current) => current + 1)}
+                onClick={() => {
+                  setLoading(true);
+                  setPage((current) => current + 1);
+                }}
                 aria-label="Next page"
                 className="flex size-9 items-center justify-center rounded-lg border border-[#e5e5e0] disabled:opacity-30"
               >

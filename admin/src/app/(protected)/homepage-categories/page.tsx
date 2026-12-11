@@ -47,64 +47,78 @@ export default function HomepageCategoriesPage() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
-    setError("");
-    setNotice("");
+  const fetchData = useCallback(async () => {
+    const [categoryResponse, homepageResponse] = await Promise.all([
+      fetch("/api/categories?isActive=true&page=1&limit=100&sort=name-asc", {
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: { Accept: "application/json" },
+      }),
+      fetch(`/api/categories/homepage?department=${department}`, {
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: { Accept: "application/json" },
+      }),
+    ]);
 
-    try {
-      const [categoryResponse, homepageResponse] = await Promise.all([
-        fetch("/api/categories?isActive=true&page=1&limit=100&sort=name-asc", {
-          credentials: "same-origin",
-          cache: "no-store",
-          headers: { Accept: "application/json" },
-        }),
-        fetch(`/api/categories/homepage?department=${department}`, {
-          credentials: "same-origin",
-          cache: "no-store",
-          headers: { Accept: "application/json" },
-        }),
-      ]);
-
-      if (categoryResponse.status === 401 || homepageResponse.status === 401) {
-        window.location.replace(
-          `/session/refresh?returnTo=${encodeURIComponent("/homepage-categories")}`,
-        );
-        return;
-      }
-
-      const [categoryResult, homepageResult] = (await Promise.all([
-        categoryResponse.json(),
-        homepageResponse.json(),
-      ])) as [CategoriesResponse, HomepageResponse];
-
-      if (!categoryResponse.ok || !categoryResult.success) {
-        throw new Error(categoryResult.message || "Unable to load categories.");
-      }
-
-      if (!homepageResponse.ok || !homepageResult.success) {
-        throw new Error(
-          homepageResult.message || "Unable to load homepage settings.",
-        );
-      }
-
-      setCategories(categoryResult.data.categories);
-      setSelectedIds(homepageResult.data.map((item) => item._id));
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Unable to load homepage settings.",
+    if (categoryResponse.status === 401 || homepageResponse.status === 401) {
+      window.location.replace(
+        `/session/refresh?returnTo=${encodeURIComponent("/homepage-categories")}`,
       );
-    } finally {
-      setLoading(false);
+      return null;
     }
+
+    const [categoryResult, homepageResult] = (await Promise.all([
+      categoryResponse.json(),
+      homepageResponse.json(),
+    ])) as [CategoriesResponse, HomepageResponse];
+
+    if (!categoryResponse.ok || !categoryResult.success) {
+      throw new Error(categoryResult.message || "Unable to load categories.");
+    }
+
+    if (!homepageResponse.ok || !homepageResult.success) {
+      throw new Error(
+        homepageResult.message || "Unable to load homepage settings.",
+      );
+    }
+
+    return {
+      categories: categoryResult.data.categories,
+      selectedIds: homepageResult.data.map((item) => item._id),
+    };
   }, [department]);
 
   useEffect(() => {
-    void loadData();
-  }, [loadData]);
+    let cancelled = false;
+
+    fetchData()
+      .then((data) => {
+        if (cancelled || !data) return;
+
+        setCategories(data.categories);
+        setSelectedIds(data.selectedIds);
+        setError("");
+      })
+      .catch((err: unknown) => {
+        if (cancelled) return;
+
+        setError(
+          err instanceof Error
+            ? err.message
+            : "Unable to load homepage settings.",
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchData, refreshKey]);
 
   function hasDepartmentImage(category: Category) {
     return Boolean(category.images?.[department] || category.images?.default);
@@ -170,11 +184,12 @@ export default function HomepageCategoriesPage() {
         );
       }
 
+      setLoading(true);
+      setRefreshKey((current) => current + 1);
+
       setNotice(
         `${department === "women" ? "Women" : "Men"} homepage categories saved successfully.`,
       );
-
-      await loadData();
     } catch (err) {
       setError(
         err instanceof Error
@@ -184,6 +199,22 @@ export default function HomepageCategoriesPage() {
     } finally {
       setSaving(false);
     }
+  }
+
+  function changeDepartment(nextDepartment: Department) {
+    if (department === nextDepartment) return;
+
+    setLoading(true);
+    setError("");
+    setNotice("");
+    setDepartment(nextDepartment);
+  }
+
+  function refreshData() {
+    setLoading(true);
+    setError("");
+    setNotice("");
+    setRefreshKey((current) => current + 1);
   }
 
   return (
@@ -213,7 +244,7 @@ export default function HomepageCategoriesPage() {
           <div className="grid grid-cols-2 rounded-xl bg-[#f1f1ee] p-1">
             <button
               type="button"
-              onClick={() => setDepartment("women")}
+              onClick={() => changeDepartment("women")}
               aria-pressed={department === "women"}
               className={`h-10 rounded-lg px-5 text-xs font-bold transition-colors ${
                 department === "women"
@@ -225,7 +256,7 @@ export default function HomepageCategoriesPage() {
             </button>
             <button
               type="button"
-              onClick={() => setDepartment("men")}
+              onClick={() => changeDepartment("men")}
               aria-pressed={department === "men"}
               className={`h-10 rounded-lg px-5 text-xs font-bold transition-colors ${
                 department === "men"
@@ -307,7 +338,6 @@ export default function HomepageCategoriesPage() {
                 >
                   <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-[#efefeb]">
                     {image ? (
-                      // eslint-disable-next-line @next/next/no-img-element
                       <Image
                         src={image}
                         alt=""
@@ -353,7 +383,7 @@ export default function HomepageCategoriesPage() {
         <div className="mt-6 flex flex-col gap-3 border-t border-[#eeeeea] pt-5 sm:flex-row sm:items-center sm:justify-between">
           <button
             type="button"
-            onClick={() => void loadData()}
+            onClick={refreshData}
             disabled={loading || saving}
             className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-[#e5e5e0] px-5 text-xs font-bold hover:bg-[#f7f7f5] disabled:opacity-50"
           >
