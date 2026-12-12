@@ -65,6 +65,14 @@ cloudinaryCleanupTaskSchema.index({
   lockedUntil: 1,
 });
 
+// Automatically remove completed cleanup tasks after 30 days.
+cloudinaryCleanupTaskSchema.index(
+  { completedAt: 1 },
+  {
+    expireAfterSeconds: 30 * 24 * 60 * 60,
+  },
+);
+
 export type CloudinaryCleanupTaskDocument = InferSchemaType<
   typeof cloudinaryCleanupTaskSchema
 >;
