@@ -12,7 +12,9 @@
     "seed:admin": "tsx src/scripts/seedAdmin.ts",
     "migrate:product-audience": "tsx src/scripts/migrateProductAudience.ts",
     "migrate:categories": "tsx src/scripts/migrateCategories.ts",
-    "check:mongodb": "tsx src/scripts/checkMongoTopology.ts"
+    "check:mongodb": "tsx src/scripts/checkMongoTopology.ts",
+    "dev:worker:cloudinary-cleanup": "tsx watch src/workers/cloudinary-cleanup.worker.ts",
+    "worker:cloudinary-cleanup": "node dist/workers/cloudinary-cleanup.worker.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

@@ -20,10 +20,8 @@ import type {
 import AppError from "../utils/AppError.js";
 import Variant from "../models/Variant.js";
 
-import {
-  verifyProductImageAssets,
-  deleteUnusedImageAsset,
-} from "./cloudinary.service.js";
+import { verifyProductImageAssets } from "./cloudinary.service.js";
+import { enqueueCloudinaryCleanupBatch } from "./cloudinary-cleanup-queue.service.js";
 
 export const getActiveProducts = async (query: ProductListQuery) => {
   const {
@@ -1242,52 +1240,23 @@ export const deleteProduct = async (productId: string) => {
       if (result.deletedCount !== 1) {
         throw new AppError("Product could not be deleted", 409);
       }
+
+      // Persist cleanup tasks in the same transaction.
+      await enqueueCloudinaryCleanupBatch(
+        imagePublicIds.map((publicId) => ({
+          purpose: "product" as const,
+          publicId,
+        })),
+        session,
+      );
     });
   } finally {
     await session.endSession();
   }
 
-  // Cloudinary cleanup happens only after the DB transaction commits.
-  const cleanupResults = await Promise.allSettled(
-    imagePublicIds.map((publicId) =>
-      deleteUnusedImageAsset("product", publicId),
-    ),
-  );
-
-  const imageCleanup = {
-    deleted: 0,
-    alreadyDeleted: 0,
-    failed: [] as Array<{
-      publicId: string;
-      message: string;
-    }>,
-  };
-
-  cleanupResults.forEach((result, index) => {
-    if (result.status === "fulfilled") {
-      if (result.value.deleted) {
-        imageCleanup.deleted += 1;
-      }
-
-      if (result.value.alreadyDeleted) {
-        imageCleanup.alreadyDeleted += 1;
-      }
-
-      return;
-    }
-
-    imageCleanup.failed.push({
-      publicId: imagePublicIds[index],
-      message:
-        result.reason instanceof Error
-          ? result.reason.message
-          : "Unable to delete image asset",
-    });
-  });
-
   return {
     deleted: true,
     deletedVariants: true,
-    imageCleanup,
+    cleanupQueued: imagePublicIds.length,
   };
 };

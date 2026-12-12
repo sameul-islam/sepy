@@ -15,7 +15,7 @@ import type {
 
 import AppError from "../utils/AppError.js";
 
-import { deleteUnusedImageAsset } from "./cloudinary.service.js";
+import { enqueueCloudinaryCleanupBatch } from "./cloudinary-cleanup-queue.service.js";
 
 const CATEGORY_ORDER = [
   "tops",
@@ -578,6 +578,22 @@ export const deleteCategory = async (categoryId: string) => {
       if (deletion.deletedCount !== 1) {
         throw new AppError("Category deletion failed", 500);
       }
+
+      const publicIds = [
+        ...new Set(
+          imageUrls
+            .map(getCategoryImagePublicId)
+            .filter((id): id is string => Boolean(id)),
+        ),
+      ];
+
+      await enqueueCloudinaryCleanupBatch(
+        publicIds.map((publicId) => ({
+          purpose: "category" as const,
+          publicId,
+        })),
+        session,
+      );
     });
   } finally {
     await session.endSession();
@@ -591,39 +607,8 @@ export const deleteCategory = async (categoryId: string) => {
     ),
   ];
 
-  const cleanupResults = await Promise.allSettled(
-    publicIds.map((publicId) => deleteUnusedImageAsset("category", publicId)),
-  );
-
-  const imageCleanup = {
-    deleted: 0,
-    alreadyDeleted: 0,
-    failed: [] as Array<{
-      publicId: string;
-      message: string;
-    }>,
-  };
-
-  cleanupResults.forEach((result, index) => {
-    if (result.status === "fulfilled") {
-      if (result.value.deleted) {
-        imageCleanup.deleted += 1;
-      } else if (result.value.alreadyDeleted) {
-        imageCleanup.alreadyDeleted += 1;
-      }
-    } else {
-      imageCleanup.failed.push({
-        publicId: publicIds[index],
-        message:
-          result.reason instanceof Error
-            ? result.reason.message
-            : "Image cleanup failed",
-      });
-    }
-  });
-
   return {
     deleted: true,
-    imageCleanup,
+    cleanupQueued: publicIds.length,
   };
 };
