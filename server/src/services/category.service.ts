@@ -198,41 +198,90 @@ export const updateCategoryImages = async (
   categoryId: string,
   input: CategoryImagesUpdateInput,
 ) => {
-  const updates: Record<string, string> = {};
-  const removals: Record<string, ""> = {};
+  const session = await mongoose.startSession();
 
-  for (const [key, value] of Object.entries(input.images)) {
-    const path = `images.${key}`;
+  try {
+    await session.withTransaction(async () => {
+      const existingCategory = await Category.findById(categoryId)
+        .session(session)
+        .lean();
 
-    if (value === null) {
-      removals[path] = "";
-    } else if (value !== undefined) {
-      updates[path] = value;
+      if (!existingCategory) {
+        throw new AppError("Category not found", 404);
+      }
+
+      const updates: Record<string, string> = {};
+      const removals: Record<string, ""> = {};
+      const removedPublicIds: string[] = [];
+
+      for (const [key, value] of Object.entries(input.images)) {
+        const oldUrl =
+          existingCategory.images?.[
+            key as keyof typeof existingCategory.images
+          ];
+
+        const path = `images.${key}`;
+
+        if (value === null) {
+          removals[path] = "";
+
+          if (typeof oldUrl === "string" && oldUrl) {
+            const publicId = getCategoryImagePublicId(oldUrl);
+
+            if (publicId) removedPublicIds.push(publicId);
+          }
+        } else if (value !== undefined) {
+          updates[path] = value;
+
+          if (typeof oldUrl === "string" && oldUrl && oldUrl !== value) {
+            const publicId = getCategoryImagePublicId(oldUrl);
+
+            if (publicId) removedPublicIds.push(publicId);
+          }
+        }
+      }
+
+      const update: Record<string, unknown> = {};
+
+      if (Object.keys(updates).length > 0) {
+        update.$set = updates;
+      }
+
+      if (Object.keys(removals).length > 0) {
+        update.$unset = removals;
+      }
+
+      const category = await Category.findByIdAndUpdate(categoryId, update, {
+        new: true,
+        runValidators: true,
+        session,
+      });
+
+      if (!category) {
+        throw new AppError("Category not found", 404);
+      }
+
+      await enqueueCloudinaryCleanupBatch(
+        [...new Set(removedPublicIds)].map((publicId) => ({
+          purpose: "category" as const,
+          publicId,
+        })),
+        session,
+      );
+    });
+
+    const category = await Category.findById(categoryId)
+      .select("_id name slug images isActive")
+      .lean();
+
+    if (!category) {
+      throw new AppError("Category not found", 404);
     }
+
+    return category;
+  } finally {
+    await session.endSession();
   }
-
-  const update: Record<string, unknown> = {};
-
-  if (Object.keys(updates).length > 0) {
-    update.$set = updates;
-  }
-
-  if (Object.keys(removals).length > 0) {
-    update.$unset = removals;
-  }
-
-  const category = await Category.findByIdAndUpdate(categoryId, update, {
-    new: true,
-    runValidators: true,
-  })
-    .select("_id name slug images isActive")
-    .lean();
-
-  if (!category) {
-    throw new AppError("Category not found", 404);
-  }
-
-  return category;
 };
 
 export const getAdminCategories = async (query: AdminCategoryListQuery) => {
@@ -460,6 +509,41 @@ export const updateCategory = async (
 
       if (!updatedCategory) {
         throw new AppError("Category not found", 404);
+      }
+
+      // Queue replaced or removed category images.
+      if (input.images !== undefined) {
+        const removedPublicIds = [
+          ...new Set(
+            Object.entries(input.images).flatMap(([key, value]) => {
+              const oldUrl =
+                existingCategory.images?.[
+                  key as keyof typeof existingCategory.images
+                ];
+
+              if (
+                typeof oldUrl !== "string" ||
+                !oldUrl ||
+                oldUrl === value ||
+                (value !== null && value !== undefined)
+              ) {
+                return [];
+              }
+
+              return [getCategoryImagePublicId(oldUrl)].filter(
+                (id): id is string => Boolean(id),
+              );
+            }),
+          ),
+        ];
+
+        await enqueueCloudinaryCleanupBatch(
+          removedPublicIds.map((publicId) => ({
+            purpose: "category" as const,
+            publicId,
+          })),
+          session,
+        );
       }
 
       // 5. Synchronize product search metadata if the name changed.
