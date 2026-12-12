@@ -225,3 +225,40 @@ export const deleteUnusedImageAsset = async (
     alreadyDeleted: result.result === "not found",
   };
 };
+
+export interface CloudinaryListedImageAsset {
+  publicId: string;
+  secureUrl: string;
+  createdAt: string;
+}
+
+export const listCloudinaryImageAssets = async (
+  purpose: UploadPurpose,
+  nextCursor?: string,
+): Promise<{
+  assets: CloudinaryListedImageAsset[];
+  nextCursor?: string;
+}> => {
+  const response = await cloudinary.api.resources({
+    resource_type: "image",
+    type: "upload",
+    prefix: `${UPLOAD_FOLDERS[purpose]}/`,
+    max_results: 500,
+    ...(nextCursor ? { next_cursor: nextCursor } : {}),
+  });
+
+  return {
+    assets: response.resources.map(
+      (resource: {
+        public_id: string;
+        secure_url: string;
+        created_at: string;
+      }) => ({
+        publicId: resource.public_id,
+        secureUrl: resource.secure_url,
+        createdAt: resource.created_at,
+      }),
+    ),
+    ...(response.next_cursor ? { nextCursor: response.next_cursor } : {}),
+  };
+};
