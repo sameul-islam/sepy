@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type {
   Category,
@@ -43,6 +43,9 @@ import {
 interface EditProductFormProps {
   product: AdminProduct;
   categories: Category[];
+  onRegisterCancelHandler: (handler: () => Promise<boolean>) => void;
+  onCancel: () => void;
+  isCancelling: boolean;
 }
 
 interface ApiResponse {
@@ -117,6 +120,9 @@ async function requestJson(
 export default function EditProductForm({
   product,
   categories,
+  onRegisterCancelHandler,
+  onCancel,
+  isCancelling,
 }: EditProductFormProps) {
   const [initialForm] = useState(() => mapProductToEditableForm(product));
 
@@ -176,6 +182,10 @@ export default function EditProductForm({
   const [submissionSuccess, setSubmissionSuccess] = useState("");
 
   const submissionLock = useRef(false);
+
+  const [cleanupError, setCleanupError] = useState("");
+  const [isCleaningUploadedImages, setIsCleaningUploadedImages] =
+    useState(false);
 
   // Variant calculations
   const combinations = useMemo(
@@ -299,6 +309,72 @@ export default function EditProductForm({
 
     uploadedImagePublicIds.current.delete(publicId);
   }
+
+  const cleanupUploadedImagesBeforeCancel = useCallback(async () => {
+    if (submissionLock.current || imageUploadController.current) {
+      setCleanupError(
+        "Please wait until the current save or image upload operation is complete.",
+      );
+      return false;
+    }
+
+    const publicIds = [...uploadedImagePublicIds.current];
+
+    if (publicIds.length === 0) {
+      setCleanupError("");
+      return true;
+    }
+
+    setIsCleaningUploadedImages(true);
+    setCleanupError("");
+
+    try {
+      const cleanup = await cleanupUnusedCloudinaryImages("product", publicIds);
+
+      const failedPublicIds = new Set(
+        cleanup.failed.map((item) => item.publicId),
+      );
+
+      // Remove successfully deleted or already-deleted IDs.
+      // Keep failed IDs so the user can retry.
+      for (const publicId of publicIds) {
+        if (!failedPublicIds.has(publicId)) {
+          uploadedImagePublicIds.current.delete(publicId);
+        }
+      }
+
+      if (cleanup.failed.length > 0) {
+        setCleanupError(
+          `${cleanup.failed.length} uploaded image(s) could not be cleaned up. Please retry before leaving this page.`,
+        );
+
+        console.warn(
+          "Product edit cancellation cleanup failures:",
+          cleanup.failed,
+        );
+
+        return false;
+      }
+
+      return true;
+    } catch (error) {
+      console.error("Unable to clean up uploaded product images:", error);
+
+      setCleanupError(
+        error instanceof Error
+          ? error.message
+          : "Unable to clean up uploaded images. Please try again.",
+      );
+
+      return false;
+    } finally {
+      setIsCleaningUploadedImages(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    onRegisterCancelHandler(cleanupUploadedImagesBeforeCancel);
+  }, [onRegisterCancelHandler, cleanupUploadedImagesBeforeCancel]);
 
   // Image handlers
   async function handleImageUpload(index: number, file?: File) {
@@ -1127,6 +1203,15 @@ export default function EditProductForm({
         onUpdateVariant={updateVariant}
       />
 
+      {cleanupError && (
+        <div
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3"
+        >
+          <p className="text-sm leading-6 text-red-700">{cleanupError}</p>
+        </div>
+      )}
+
       {submissionError && (
         <div
           role="alert"
@@ -1148,17 +1233,43 @@ export default function EditProductForm({
       )}
 
       <div className="flex flex-col-reverse gap-3 border-t border-[#e5e5e0] pt-5 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-xs leading-5 text-[#85857e]">
-          Review all product information and variant details before saving.
-        </p>
+        <div className="space-y-1">
+          <p className="text-xs leading-5 text-[#85857e]">
+            Review all product information and variant details before saving.
+          </p>
 
-        <button
-          type="submit"
-          disabled={isSubmitting || isImageUploading}
-          className="inline-flex h-12 items-center justify-center rounded-xl bg-[#171717] px-7 text-sm font-semibold text-white transition-colors hover:bg-[#383833] disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {isSubmitting ? "Saving Changes..." : "Save Product Changes"}
-        </button>
+          {isCleaningUploadedImages && (
+            <p className="text-xs text-[#77766f]">
+              Cleaning up uploaded images...
+            </p>
+          )}
+        </div>
+
+        <div className="flex flex-col-reverse gap-3 sm:flex-row">
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={
+              isSubmitting ||
+              isImageUploading ||
+              isCancelling ||
+              isCleaningUploadedImages
+            }
+            className="inline-flex h-12 items-center justify-center rounded-xl border border-[#e5e5e0] px-7 text-sm font-semibold text-[#45443e] transition-colors hover:bg-[#f7f7f5] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {isCancelling || isCleaningUploadedImages
+              ? "Cleaning..."
+              : "Cancel"}
+          </button>
+
+          <button
+            type="submit"
+            disabled={isSubmitting || isImageUploading || isCancelling}
+            className="inline-flex h-12 items-center justify-center rounded-xl bg-[#171717] px-7 text-sm font-semibold text-white transition-colors hover:bg-[#383833] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {isSubmitting ? "Saving Changes..." : "Save Product Changes"}
+          </button>
+        </div>
       </div>
     </form>
   );
