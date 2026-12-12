@@ -113,12 +113,82 @@ export default function CategoriesPage() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState("");
 
+  const [cleanupError, setCleanupError] = useState("");
+  const [isCleaningImages, setIsCleaningImages] = useState(false);
+
   const [uploadingImages, setUploadingImages] = useState<
     Record<string, boolean>
   >({});
 
   const originalImagesRef = useRef<CategoryImageSet | null>(null);
   const uploadedImageUrlsRef = useRef<Set<string>>(new Set());
+
+  async function cleanupUploadedCategoryImages(
+    imageUrls: string[],
+  ): Promise<boolean> {
+    const uniqueUrls = [...new Set(imageUrls)].filter((url) =>
+      uploadedImageUrlsRef.current.has(url),
+    );
+
+    if (uniqueUrls.length === 0) return true;
+
+    const publicIds = uniqueUrls.map((url) =>
+      getCloudinaryPublicIdFromUrl(url, "category"),
+    );
+
+    const invalidUrls = uniqueUrls.filter((_, index) => !publicIds[index]);
+
+    if (invalidUrls.length > 0) {
+      setCleanupError(
+        "Some uploaded images could not be identified for cleanup. Please retry or contact support.",
+      );
+      return false;
+    }
+
+    setIsCleaningImages(true);
+    setCleanupError("");
+
+    try {
+      const cleanup = await cleanupUnusedCloudinaryImages(
+        "category",
+        publicIds.filter((id): id is string => Boolean(id)),
+      );
+
+      const failedIds = new Set(cleanup.failed.map((item) => item.publicId));
+
+      uniqueUrls.forEach((url, index) => {
+        const publicId = publicIds[index];
+
+        if (publicId && !failedIds.has(publicId)) {
+          uploadedImageUrlsRef.current.delete(url);
+        }
+      });
+
+      if (cleanup.failed.length > 0) {
+        console.warn("Category image cleanup failures:", cleanup.failed);
+
+        setCleanupError(
+          `${cleanup.failed.length} uploaded image(s) could not be deleted from Cloudinary. Please retry.`,
+        );
+
+        return false;
+      }
+
+      return true;
+    } catch (error) {
+      console.error("Category image cleanup failed:", error);
+
+      setCleanupError(
+        error instanceof Error
+          ? error.message
+          : "Unable to clean up uploaded images.",
+      );
+
+      return false;
+    } finally {
+      setIsCleaningImages(false);
+    }
+  }
 
   function handleImageUploadingChange(
     key: "women" | "men" | "default",
@@ -224,12 +294,21 @@ export default function CategoriesPage() {
     setFormOpen(true);
   }
 
-  function closeForm() {
-    if (saving) return;
+  async function closeForm() {
+    if (saving || isAnyImageUploading || isCleaningImages) return;
+
+    const uploadedUrls = [...uploadedImageUrlsRef.current];
+
+    const cleaned = await cleanupUploadedCategoryImages(uploadedUrls);
+
+    if (!cleaned) return;
+
     setFormOpen(false);
     setEditingId(null);
     setForm(emptyForm);
     setUploadingImages({});
+    setCleanupError("");
+
     originalImagesRef.current = null;
     uploadedImageUrlsRef.current.clear();
   }
@@ -348,6 +427,10 @@ export default function CategoriesPage() {
           console.warn(
             "Some unused category images could not be cleaned up:",
             cleanup.failed,
+          );
+
+          setNotice(
+            `Category saved successfully, but ${cleanup.failed.length} image(s) could not be deleted from Cloudinary. Please review the cleanup warning.`,
           );
         }
       }
@@ -484,6 +567,36 @@ export default function CategoriesPage() {
     setRefreshKey((current) => current + 1);
   }
 
+  async function handleCategoryImageChange(
+    key: "women" | "men" | "default",
+    nextUrl: string,
+  ) {
+    const previousUrl = form[key];
+
+    updateForm(key, nextUrl);
+
+    if (
+      !previousUrl ||
+      previousUrl === nextUrl ||
+      !uploadedImageUrlsRef.current.has(previousUrl)
+    ) {
+      return;
+    }
+
+    const isUsedElsewhere = (
+      Object.keys(form) as Array<keyof CategoryForm>
+    ).some(
+      (field) =>
+        (field === "women" || field === "men" || field === "default") &&
+        field !== key &&
+        form[field] === previousUrl,
+    );
+
+    if (!isUsedElsewhere) {
+      await cleanupUploadedCategoryImages([previousUrl]);
+    }
+  }
+
   return (
     <div className="space-y-8">
       <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
@@ -541,6 +654,28 @@ export default function CategoriesPage() {
           className="border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700"
         >
           {deleteError}
+        </div>
+      )}
+
+      {cleanupError && (
+        <div
+          role="alert"
+          className="flex flex-col gap-3 border border-red-200 bg-red-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <p className="text-sm font-medium text-red-700">{cleanupError}</p>
+
+          <button
+            type="button"
+            onClick={() =>
+              void cleanupUploadedCategoryImages([
+                ...uploadedImageUrlsRef.current,
+              ])
+            }
+            disabled={isCleaningImages}
+            className="shrink-0 text-xs font-bold text-red-700 underline disabled:opacity-50"
+          >
+            {isCleaningImages ? "Retrying..." : "Retry cleanup"}
+          </button>
         </div>
       )}
 
@@ -604,7 +739,9 @@ export default function CategoriesPage() {
                 <CategoryImageUploader
                   label="Women Image"
                   value={form.women}
-                  onChange={(value) => updateForm("women", value)}
+                  onChange={(value) =>
+                    void handleCategoryImageChange("women", value)
+                  }
                   onUploadComplete={(url) =>
                     uploadedImageUrlsRef.current.add(url)
                   }
@@ -617,7 +754,9 @@ export default function CategoriesPage() {
                 <CategoryImageUploader
                   label="Men Image"
                   value={form.men}
-                  onChange={(value) => updateForm("men", value)}
+                  onChange={(value) =>
+                    void handleCategoryImageChange("men", value)
+                  }
                   onUploadComplete={(url) =>
                     uploadedImageUrlsRef.current.add(url)
                   }
@@ -630,7 +769,9 @@ export default function CategoriesPage() {
                 <CategoryImageUploader
                   label="Default Image"
                   value={form.default}
-                  onChange={(value) => updateForm("default", value)}
+                  onChange={(value) =>
+                    void handleCategoryImageChange("default", value)
+                  }
                   onUploadComplete={(url) =>
                     uploadedImageUrlsRef.current.add(url)
                   }
@@ -657,7 +798,7 @@ export default function CategoriesPage() {
             <div className="flex flex-wrap gap-3 border-t border-[#eeeeea] pt-5">
               <button
                 type="submit"
-                disabled={saving || isAnyImageUploading}
+                disabled={saving || isAnyImageUploading || isCleaningImages}
                 className="h-11 rounded-lg bg-[#171717] px-6 text-xs font-bold text-white hover:bg-[#363636] disabled:opacity-50"
               >
                 {saving
@@ -670,10 +811,10 @@ export default function CategoriesPage() {
               <button
                 type="button"
                 onClick={closeForm}
-                disabled={saving}
+                disabled={saving || isAnyImageUploading || isCleaningImages}
                 className="h-11 rounded-lg border border-[#e5e5e0] px-6 text-xs font-bold hover:bg-[#f7f7f5]"
               >
-                Cancel
+                {isCleaningImages ? "Cleaning images..." : "Cancel"}
               </button>
             </div>
           </form>
