@@ -37,7 +37,10 @@ import VariantMatrixSection from "@/components/products/create/variant-matrix-se
 import FormActionsSection from "@/components/products/create/form-actions-section";
 import ProductMerchandisingSection from "@/components/products/create/product-merchandising-section";
 import { MdOutlineKeyboardDoubleArrowLeft } from "react-icons/md";
-import { cleanupUnusedCloudinaryImages } from "@/lib/cloudinary-asset";
+import {
+  cleanupUnusedCloudinaryImages,
+  getCloudinaryPublicIdFromUrl,
+} from "@/lib/cloudinary-asset";
 
 export default function NewProductPage() {
   const router = useRouter();
@@ -359,6 +362,36 @@ export default function NewProductPage() {
     setSlug(generateSlug(value));
   }
 
+  async function cleanupNewProductImageIfUnused(
+    image: ProductImage,
+    remainingImages: ProductImage[],
+  ) {
+    const publicId =
+      image.publicId || getCloudinaryPublicIdFromUrl(image.url, "product");
+
+    if (!publicId || !uploadedImagePublicIds.current.has(publicId)) {
+      return;
+    }
+
+    const isStillUsed = remainingImages.some((item) => {
+      const itemPublicId =
+        item.publicId || getCloudinaryPublicIdFromUrl(item.url, "product");
+
+      return itemPublicId === publicId;
+    });
+
+    if (isStillUsed) return;
+
+    const cleanup = await cleanupUnusedCloudinaryImages("product", [publicId]);
+
+    if (cleanup.failed.length > 0) {
+      console.warn("Unable to clean up unused product image:", cleanup.failed);
+      return;
+    }
+
+    uploadedImagePublicIds.current.delete(publicId);
+  }
+
   async function handleImageUpload(index: number, file?: File) {
     if (!file || imageUploadController.current) return;
 
@@ -394,19 +427,25 @@ export default function NewProductPage() {
 
       uploadedImagePublicIds.current.add(uploadedImage.publicId);
 
-      setImages((current) =>
-        current.map((image, imageIndex) =>
-          imageIndex === index
-            ? {
-                ...image,
-                url: uploadedImage.url,
-                publicId: uploadedImage.publicId,
-                width: uploadedImage.width,
-                height: uploadedImage.height,
-              }
-            : image,
-        ),
+      const previousImage = images[index];
+
+      const nextImages = images.map((image, imageIndex) =>
+        imageIndex === index
+          ? {
+              ...image,
+              url: uploadedImage.url,
+              publicId: uploadedImage.publicId,
+              width: uploadedImage.width,
+              height: uploadedImage.height,
+            }
+          : image,
       );
+
+      setImages(nextImages);
+
+      if (previousImage) {
+        void cleanupNewProductImageIfUnused(previousImage, nextImages);
+      }
 
       setImageUploadStates((current) => ({
         ...current,
@@ -445,26 +484,30 @@ export default function NewProductPage() {
     field: keyof ProductImage,
     value: string,
   ) {
-    setImages((current) =>
-      current.map((image, imageIndex) => {
-        if (imageIndex !== index) return image;
+    const previousImage = images[index];
 
-        if (field === "url") {
-          return {
-            url: value,
-            alt: image.alt,
-            color: image.color,
-          };
-        }
+    const nextImages = images.map((image, imageIndex) => {
+      if (imageIndex !== index) return image;
 
+      if (field === "url") {
         return {
-          ...image,
-          [field]: value,
+          url: value,
+          alt: image.alt,
+          color: image.color,
         };
-      }),
-    );
+      }
 
-    if (field === "url") {
+      return {
+        ...image,
+        [field]: value,
+      };
+    });
+
+    setImages(nextImages);
+
+    if (field === "url" && previousImage) {
+      void cleanupNewProductImageIfUnused(previousImage, nextImages);
+
       setImageUploadStates((current) => ({
         ...current,
         [index]: {
@@ -490,9 +533,14 @@ export default function NewProductPage() {
   function removeImage(index: number) {
     if (isImageUploading) return;
 
-    setImages((current) =>
-      current.filter((_, imageIndex) => imageIndex !== index),
-    );
+    const removedImage = images[index];
+    const nextImages = images.filter((_, imageIndex) => imageIndex !== index);
+
+    setImages(nextImages);
+
+    if (removedImage) {
+      void cleanupNewProductImageIfUnused(removedImage, nextImages);
+    }
 
     setImageUploadStates((current) =>
       Object.fromEntries(
@@ -1021,6 +1069,34 @@ export default function NewProductPage() {
     }
   }
 
+  async function handleCancel() {
+    if (isSubmitting || isImageUploading || submissionLock.current) return;
+
+    const publicIds = [...uploadedImagePublicIds.current];
+
+    if (publicIds.length > 0) {
+      const cleanup = await cleanupUnusedCloudinaryImages("product", publicIds);
+
+      if (cleanup.failed.length > 0) {
+        setSubmissionError(
+          "Some uploaded images could not be deleted. Please try cancelling again.",
+        );
+        console.warn("Product image cleanup failed:", cleanup.failed);
+        return;
+      }
+
+      uploadedImagePublicIds.current.clear();
+    }
+
+    try {
+      localStorage.removeItem(PRODUCT_DRAFT_STORAGE_KEY);
+    } catch (error) {
+      console.error("Unable to clear product draft:", error);
+    }
+
+    router.push("/products");
+  }
+
   return (
     <form
       onSubmit={(event) => {
@@ -1033,6 +1109,10 @@ export default function NewProductPage() {
       <header>
         <Link
           href="/products"
+          onClick={(event) => {
+            event.preventDefault();
+            void handleCancel();
+          }}
           className="inline-flex items-center gap-2 text-sm font-medium text-[#77766f] transition-colors hover:text-[#171717]"
         >
           <span aria-hidden="true">
@@ -1158,6 +1238,7 @@ export default function NewProductPage() {
         loadingCategories={loadingCategories}
         isDraftLoaded={isDraftLoaded}
         submissionError={submissionError}
+        onCancel={() => void handleCancel}
       />
     </form>
   );

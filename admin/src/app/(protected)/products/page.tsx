@@ -13,6 +13,7 @@ import {
   LuRefreshCw,
   LuPlus,
   LuTrash2,
+  LuPencil,
 } from "react-icons/lu";
 
 import CustomSelect from "@/components/ui/custom-select";
@@ -633,11 +634,12 @@ export default function ProductsPage() {
                       {product.status}
                     </span>
 
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-2">
                       <Link
                         href={`/products/${product._id}`}
-                        className="text-xs font-bold underline decoration-[#cfcfc8] underline-offset-4 transition-colors hover:text-[#77776f]"
+                        className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#e5e5e0] px-3 text-xs font-bold hover:bg-[#f7f7f5] disabled:opacity-40"
                       >
+                        <LuPencil size={14} />
                         Edit
                       </Link>
 
