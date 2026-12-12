@@ -1,14 +1,5 @@
 export type CloudinaryImagePurpose = "product" | "category";
 
-interface DeleteImageResponse {
-  success: true;
-  message: string;
-  data: {
-    queued: true;
-    publicId: string;
-  };
-}
-
 export interface CloudinaryCleanupResult {
   queued: number;
   failed: Array<{
