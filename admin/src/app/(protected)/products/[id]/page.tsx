@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { MdOutlineKeyboardDoubleArrowLeft } from "react-icons/md";
 
@@ -29,6 +28,8 @@ export default function EditProductPage() {
 
   const cancelHandlerRef = useRef<(() => Promise<boolean>) | null>(null);
 
+  const navigationLockRef = useRef(false);
+
   const [isCancelling, setIsCancelling] = useState(false);
 
   const registerCancelHandler = useCallback(
@@ -39,12 +40,13 @@ export default function EditProductPage() {
   );
 
   const handleCancelNavigation = useCallback(async () => {
-    if (isCancelling) return;
+    if (navigationLockRef.current) return;
 
     const cleanupHandler = cancelHandlerRef.current;
 
     if (!cleanupHandler) return;
 
+    navigationLockRef.current = true;
     setIsCancelling(true);
 
     try {
@@ -53,10 +55,13 @@ export default function EditProductPage() {
       if (canLeave) {
         router.push("/products");
       }
+    } catch (error) {
+      console.error("Product edit cancellation failed:", error);
     } finally {
+      navigationLockRef.current = false;
       setIsCancelling(false);
     }
-  }, [isCancelling, router]);
+  }, [router]);
 
   const [pageData, setPageData] = useState<PageData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -232,13 +237,15 @@ export default function EditProductPage() {
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
       <header className="space-y-4">
-        <Link
-          href="/products"
-          className="inline-flex items-center gap-2 text-sm font-medium text-[#77766f] transition-colors hover:text-[#171717]"
+        <button
+          type="button"
+          onClick={() => void handleCancelNavigation()}
+          disabled={isCancelling}
+          className="inline-flex items-center gap-2 text-sm font-medium text-[#77776f] transition-colors hover:text-[#171717] disabled:cursor-not-allowed disabled:opacity-50"
         >
           <MdOutlineKeyboardDoubleArrowLeft size={22} />
-          Back to Products
-        </Link>
+          {isCancelling ? "Cleaning uploaded images..." : "Back to Products"}
+        </button>
 
         <div>
           <h1 className="text-3xl font-bold tracking-tight text-[#171717] sm:text-4xl">

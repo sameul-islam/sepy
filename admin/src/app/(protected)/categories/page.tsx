@@ -123,52 +123,42 @@ export default function CategoriesPage() {
   const originalImagesRef = useRef<CategoryImageSet | null>(null);
   const uploadedImageUrlsRef = useRef<Set<string>>(new Set());
 
-  async function cleanupUploadedCategoryImages(
-    imageUrls: string[],
-  ): Promise<boolean> {
-    const uniqueUrls = [...new Set(imageUrls)].filter((url) =>
-      uploadedImageUrlsRef.current.has(url),
-    );
+  const pendingCleanupPublicIdsRef = useRef<Set<string>>(new Set());
+  const cleanupLockRef = useRef(false);
 
-    if (uniqueUrls.length === 0) return true;
+  async function retryPendingCategoryImageCleanup(): Promise<boolean> {
+    if (cleanupLockRef.current) return false;
 
-    const publicIds = uniqueUrls.map((url) =>
-      getCloudinaryPublicIdFromUrl(url, "category"),
-    );
+    const publicIds = [...pendingCleanupPublicIdsRef.current];
 
-    const invalidUrls = uniqueUrls.filter((_, index) => !publicIds[index]);
-
-    if (invalidUrls.length > 0) {
-      setCleanupError(
-        "Some uploaded images could not be identified for cleanup. Please retry or contact support.",
-      );
-      return false;
+    if (publicIds.length === 0) {
+      setCleanupError("");
+      return true;
     }
 
+    cleanupLockRef.current = true;
     setIsCleaningImages(true);
     setCleanupError("");
 
     try {
       const cleanup = await cleanupUnusedCloudinaryImages(
         "category",
-        publicIds.filter((id): id is string => Boolean(id)),
+        publicIds,
       );
 
       const failedIds = new Set(cleanup.failed.map((item) => item.publicId));
 
-      uniqueUrls.forEach((url, index) => {
-        const publicId = publicIds[index];
-
-        if (publicId && !failedIds.has(publicId)) {
-          uploadedImageUrlsRef.current.delete(url);
+      for (const publicId of publicIds) {
+        if (!failedIds.has(publicId)) {
+          pendingCleanupPublicIdsRef.current.delete(publicId);
         }
-      });
+      }
 
       if (cleanup.failed.length > 0) {
-        console.warn("Category image cleanup failures:", cleanup.failed);
+        console.warn("Category cleanup failures:", cleanup.failed);
 
         setCleanupError(
-          `${cleanup.failed.length} uploaded image(s) could not be deleted from Cloudinary. Please retry.`,
+          `${cleanup.failed.length} image(s) are still waiting for Cloudinary cleanup. Please retry.`,
         );
 
         return false;
@@ -181,13 +171,45 @@ export default function CategoriesPage() {
       setCleanupError(
         error instanceof Error
           ? error.message
-          : "Unable to clean up uploaded images.",
+          : "Unable to clean up category images. Please retry.",
       );
 
       return false;
     } finally {
+      cleanupLockRef.current = false;
       setIsCleaningImages(false);
     }
+  }
+
+  async function cleanupUploadedCategoryImages(
+    imageUrls: string[],
+  ): Promise<boolean> {
+    const uniqueUrls = [...new Set(imageUrls)].filter((url) =>
+      uploadedImageUrlsRef.current.has(url),
+    );
+
+    const publicIds = uniqueUrls.map((url) =>
+      getCloudinaryPublicIdFromUrl(url, "category"),
+    );
+
+    if (publicIds.some((id) => !id)) {
+      setCleanupError(
+        "Some uploaded images could not be identified for cleanup.",
+      );
+      return false;
+    }
+
+    publicIds.forEach((id) => {
+      if (id) pendingCleanupPublicIdsRef.current.add(id);
+    });
+
+    const cleaned = await retryPendingCategoryImageCleanup();
+
+    if (cleaned) {
+      uniqueUrls.forEach((url) => uploadedImageUrlsRef.current.delete(url));
+    }
+
+    return cleaned;
   }
 
   function handleImageUploadingChange(
@@ -262,6 +284,10 @@ export default function CategoriesPage() {
   }, [fetchCategories, refreshKey]);
 
   function openCreateForm() {
+    if (formOpen || saving || isAnyImageUploading || isCleaningImages) {
+      return;
+    }
+
     setEditingId(null);
     setForm(emptyForm);
     setError("");
@@ -273,6 +299,10 @@ export default function CategoriesPage() {
   }
 
   function openEditForm(category: Category) {
+    if (formOpen || saving || isAnyImageUploading || isCleaningImages) {
+      return;
+    }
+
     setEditingId(category._id);
     originalImagesRef.current = {
       women: category.images?.women ?? "",
@@ -295,7 +325,14 @@ export default function CategoriesPage() {
   }
 
   async function closeForm() {
-    if (saving || isAnyImageUploading || isCleaningImages) return;
+    if (
+      saving ||
+      isAnyImageUploading ||
+      isCleaningImages ||
+      cleanupLockRef.current
+    ) {
+      return;
+    }
 
     const uploadedUrls = [...uploadedImageUrlsRef.current];
 
@@ -389,56 +426,54 @@ export default function CategoriesPage() {
         throw new Error(result.message || "Unable to save category.");
       }
 
-      // Collect the image URLs retained by the saved category.
+      // Collect URLs retained by the successfully saved category.
       const retainedUrls = new Set(
         [form.women, form.men, form.default]
           .map((url) => url.trim())
           .filter(Boolean),
       );
 
-      // Collect previously saved images that were removed or replaced.
+      // Previously saved images that were removed or replaced.
       const removedOriginalUrls = originalImagesRef.current
         ? Object.values(originalImagesRef.current).filter(
             (url) => url && !retainedUrls.has(url),
           )
         : [];
 
-      // Collect newly uploaded images that are no longer retained.
+      // Newly uploaded images that were not retained.
       const removedUploadedUrls = [...uploadedImageUrlsRef.current].filter(
         (url) => !retainedUrls.has(url),
       );
 
-      // Convert URLs into validated Cloudinary public IDs.
-      const cleanupPublicIds = [
+      // Add all removed assets to persistent in-memory retry tracking.
+      const removedPublicIds = [
         ...new Set(
           [...removedOriginalUrls, ...removedUploadedUrls]
             .map((url) => getCloudinaryPublicIdFromUrl(url, "category"))
-            .filter((publicId): publicId is string => Boolean(publicId)),
+            .filter((id): id is string => Boolean(id)),
         ),
       ];
 
-      if (cleanupPublicIds.length > 0) {
-        const cleanup = await cleanupUnusedCloudinaryImages(
-          "category",
-          cleanupPublicIds,
-        );
+      removedPublicIds.forEach((id) =>
+        pendingCleanupPublicIdsRef.current.add(id),
+      );
 
-        if (cleanup.failed.length > 0) {
-          console.warn(
-            "Some unused category images could not be cleaned up:",
-            cleanup.failed,
-          );
-
-          setNotice(
-            `Category saved successfully, but ${cleanup.failed.length} image(s) could not be deleted from Cloudinary. Please review the cleanup warning.`,
-          );
-        }
+      // The retained uploads now belong to the saved category.
+      for (const url of retainedUrls) {
+        uploadedImageUrlsRef.current.delete(url);
       }
 
+      // Retry cleanup without undoing the successful category save.
+      const cleanupSuccessful = await retryPendingCategoryImageCleanup();
+
+      const successMessage = editingId
+        ? "Category updated successfully."
+        : "Category created successfully.";
+
       setNotice(
-        editingId
-          ? "Category updated successfully."
-          : "Category created successfully.",
+        cleanupSuccessful
+          ? successMessage
+          : `${successMessage} Some unused images still require Cloudinary cleanup.`,
       );
 
       originalImagesRef.current = null;
@@ -449,7 +484,6 @@ export default function CategoriesPage() {
       setForm(emptyForm);
 
       setLoading(true);
-
       setRefreshKey((current) => current + 1);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to save category.");
@@ -615,6 +649,7 @@ export default function CategoriesPage() {
         <button
           type="button"
           onClick={openCreateForm}
+          disabled={formOpen || saving || isCleaningImages}
           className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#171717] px-5 text-xs font-bold text-white hover:bg-[#363636]"
         >
           <LuPlus size={16} />
@@ -666,11 +701,7 @@ export default function CategoriesPage() {
 
           <button
             type="button"
-            onClick={() =>
-              void cleanupUploadedCategoryImages([
-                ...uploadedImageUrlsRef.current,
-              ])
-            }
+            onClick={() => void retryPendingCategoryImageCleanup()}
             disabled={isCleaningImages}
             className="shrink-0 text-xs font-bold text-red-700 underline disabled:opacity-50"
           >
@@ -932,7 +963,12 @@ export default function CategoriesPage() {
                     <button
                       type="button"
                       onClick={() => openEditForm(category)}
-                      disabled={deletingId !== null}
+                      disabled={
+                        formOpen ||
+                        deletingId !== null ||
+                        saving ||
+                        isCleaningImages
+                      }
                       className="inline-flex h-9 items-center gap-2 rounded-lg border border-[#e5e5e0] px-3 text-xs font-bold hover:bg-[#f7f7f5] disabled:opacity-40"
                     >
                       <LuPencil size={14} />
@@ -942,7 +978,12 @@ export default function CategoriesPage() {
                     <button
                       type="button"
                       onClick={() => void handleDeleteCategory(category)}
-                      disabled={deletingId !== null}
+                      disabled={
+                        formOpen ||
+                        deletingId !== null ||
+                        saving ||
+                        isCleaningImages
+                      }
                       aria-label={`Delete ${category.name}`}
                       title="Delete category"
                       className="inline-flex size-9 items-center justify-center rounded-lg border border-red-200 text-red-600 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
