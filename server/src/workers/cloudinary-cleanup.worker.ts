@@ -9,11 +9,18 @@ import AppError from "../utils/AppError.js";
 
 const POLL_INTERVAL_MS = 3000;
 const LOCK_DURATION_MS = 5 * 60 * 1000;
+const LOCK_RENEW_INTERVAL_MS = 60 * 1000;
+
+const RECOVERY_INTERVAL_MS = 60 * 1000;
+
 const MAX_ATTEMPTS = 12;
 const BASE_RETRY_MS = 30 * 1000;
 const MAX_RETRY_MS = 6 * 60 * 60 * 1000;
 
+const DATABASE_RETRY_MS = 5000;
+
 let isStopping = false;
+let lastRecoveryAt = 0;
 
 process.once("SIGINT", () => {
   isStopping = true;
@@ -23,10 +30,9 @@ process.once("SIGTERM", () => {
   isStopping = true;
 });
 
-const claimNextTask = async () => {
+const recoverExpiredTasks = async (): Promise<void> => {
   const now = new Date();
 
-  // Recover tasks whose worker crashed after claiming them.
   await CloudinaryCleanupTask.updateMany(
     {
       status: "processing",
@@ -44,6 +50,16 @@ const claimNextTask = async () => {
       },
     },
   );
+
+  lastRecoveryAt = Date.now();
+};
+
+const claimNextTask = async () => {
+  const now = new Date();
+
+  if (Date.now() - lastRecoveryAt >= RECOVERY_INTERVAL_MS) {
+    await recoverExpiredTasks();
+  }
 
   const lockToken = randomUUID();
 
@@ -85,8 +101,8 @@ const updateTask = async (
   taskId: mongoose.Types.ObjectId,
   lockToken: string,
   update: Record<string, unknown>,
-) => {
-  await CloudinaryCleanupTask.updateOne(
+): Promise<boolean> => {
+  const result = await CloudinaryCleanupTask.updateOne(
     {
       _id: taskId,
       lockToken,
@@ -94,6 +110,8 @@ const updateTask = async (
     },
     update,
   );
+
+  return result.matchedCount === 1;
 };
 
 const processTask = async (
@@ -103,10 +121,56 @@ const processTask = async (
 
   if (!lockToken) return;
 
+  let heartbeatInProgress = false;
+  let heartbeatPromise: Promise<void> | undefined;
+  let leaseLost = false;
+
+  const heartbeatTimer = setInterval(() => {
+    if (heartbeatInProgress || leaseLost) return;
+
+    heartbeatInProgress = true;
+
+    heartbeatPromise = (async () => {
+      try {
+        const result = await CloudinaryCleanupTask.updateOne(
+          {
+            _id: task._id,
+            lockToken,
+            status: "processing",
+          },
+          {
+            $set: {
+              lockedUntil: new Date(Date.now() + LOCK_DURATION_MS),
+            },
+          },
+        );
+
+        if (result.matchedCount !== 1) {
+          leaseLost = true;
+
+          console.warn("Cloudinary cleanup lease lost:", task.publicId);
+        }
+      } catch (error) {
+        console.error("Cloudinary cleanup lease renewal failed:", error);
+      } finally {
+        heartbeatInProgress = false;
+      }
+    })();
+  }, LOCK_RENEW_INTERVAL_MS);
+
   try {
     await deleteUnusedImageAsset(task.purpose, task.publicId);
 
-    await updateTask(task._id, lockToken, {
+    if (leaseLost) {
+      console.warn(
+        "Cleanup completed but task ownership was lost:",
+        task.publicId,
+      );
+
+      return;
+    }
+
+    const updated = await updateTask(task._id, lockToken, {
       $set: {
         status: "completed",
         completedAt: new Date(),
@@ -118,8 +182,19 @@ const processTask = async (
       },
     });
 
+    if (!updated) {
+      console.warn(
+        "Unable to mark completed task because ownership changed:",
+        task.publicId,
+      );
+
+      return;
+    }
+
     console.info("Cloudinary cleanup completed:", task.publicId);
   } catch (error) {
+    if (leaseLost) return;
+
     const statusCode = error instanceof AppError ? error.statusCode : 0;
 
     const message =
@@ -127,8 +202,6 @@ const processTask = async (
         ? error.message.slice(0, 2000)
         : "Unknown Cloudinary cleanup error";
 
-    // A referenced image must never be deleted.
-    // It is skipped until another cleanup request requeues it.
     if (statusCode === 409) {
       await updateTask(task._id, lockToken, {
         $set: {
@@ -144,7 +217,6 @@ const processTask = async (
       return;
     }
 
-    // Invalid requests are not useful to retry.
     if (statusCode >= 400 && statusCode < 500) {
       await updateTask(task._id, lockToken, {
         $set: {
@@ -173,6 +245,7 @@ const processTask = async (
       });
 
       console.error("Cloudinary cleanup exhausted retries:", task.publicId);
+
       return;
     }
 
@@ -194,6 +267,12 @@ const processTask = async (
     });
 
     console.warn(`Cloudinary cleanup retry scheduled for ${task.publicId}`);
+  } finally {
+    clearInterval(heartbeatTimer);
+
+    if (heartbeatPromise) {
+      await heartbeatPromise;
+    }
   }
 };
 
@@ -204,17 +283,24 @@ const startWorker = async (): Promise<void> => {
 
   try {
     while (!isStopping) {
-      const task = await claimNextTask();
+      try {
+        const task = await claimNextTask();
 
-      if (!task) {
-        await sleep(POLL_INTERVAL_MS);
-        continue;
+        if (!task) {
+          await sleep(POLL_INTERVAL_MS);
+          continue;
+        }
+
+        await processTask(task);
+      } catch (error) {
+        console.error("Cloudinary cleanup worker iteration failed:", error);
+
+        await sleep(DATABASE_RETRY_MS);
       }
-
-      await processTask(task);
     }
   } finally {
     await mongoose.disconnect();
+
     console.info("SEPY Cloudinary cleanup worker stopped.");
   }
 };
