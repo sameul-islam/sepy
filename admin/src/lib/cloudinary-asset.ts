@@ -4,14 +4,13 @@ interface DeleteImageResponse {
   success: true;
   message: string;
   data: {
-    deleted: boolean;
-    alreadyDeleted: boolean;
+    queued: true;
+    publicId: string;
   };
 }
 
 export interface CloudinaryCleanupResult {
-  deleted: number;
-  alreadyDeleted: number;
+  queued: number;
   failed: Array<{
     publicId: string;
     message: string;
@@ -72,7 +71,7 @@ export function getCloudinaryPublicIdFromUrl(
 export async function deleteUnusedCloudinaryImage(
   purpose: CloudinaryImagePurpose,
   publicId: string,
-): Promise<DeleteImageResponse["data"]> {
+): Promise<{ queued: true }> {
   const expectedPrefix =
     purpose === "product" ? "sepy/products/" : "sepy/categories/";
 
@@ -99,7 +98,7 @@ export async function deleteUnusedCloudinaryImage(
   try {
     result = await response.json();
   } catch {
-    throw new Error("Invalid image deletion response.");
+    throw new Error("Invalid image cleanup response.");
   }
 
   const responseObject =
@@ -110,38 +109,29 @@ export async function deleteUnusedCloudinaryImage(
       ? responseObject.data
       : undefined;
 
-  const deleted =
-    typeof data === "object" && data !== null && "deleted" in data
-      ? data.deleted
-      : undefined;
-
-  const alreadyDeleted =
-    typeof data === "object" && data !== null && "alreadyDeleted" in data
-      ? data.alreadyDeleted
-      : undefined;
-
   if (
     !response.ok ||
     !responseObject ||
     !("success" in responseObject) ||
     responseObject.success !== true ||
-    typeof deleted !== "boolean" ||
-    typeof alreadyDeleted !== "boolean"
+    typeof data !== "object" ||
+    data === null ||
+    !("queued" in data) ||
+    data.queued !== true ||
+    !("publicId" in data) ||
+    data.publicId !== publicId
   ) {
     const message =
       responseObject &&
       "message" in responseObject &&
       typeof responseObject.message === "string"
         ? responseObject.message
-        : "Unable to delete image.";
+        : "Unable to queue image cleanup.";
 
     throw new Error(message);
   }
 
-  return {
-    deleted,
-    alreadyDeleted,
-  };
+  return { queued: true };
 }
 
 export async function cleanupUnusedCloudinaryImages(
@@ -157,8 +147,7 @@ export async function cleanupUnusedCloudinaryImages(
   );
 
   const summary: CloudinaryCleanupResult = {
-    deleted: 0,
-    alreadyDeleted: 0,
+    queued: 0,
     failed: [],
   };
 
@@ -171,17 +160,13 @@ export async function cleanupUnusedCloudinaryImages(
         message:
           result.reason instanceof Error
             ? result.reason.message
-            : "Unable to delete image.",
+            : "Unable to queue image cleanup.",
       });
 
       return;
     }
 
-    if (result.value.deleted) {
-      summary.deleted += 1;
-    } else if (result.value.alreadyDeleted) {
-      summary.alreadyDeleted += 1;
-    }
+    summary.queued += 1;
   });
 
   return summary;

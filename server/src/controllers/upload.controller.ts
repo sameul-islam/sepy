@@ -1,8 +1,6 @@
 import type { Request, Response, NextFunction } from "express";
-import {
-  createImageUploadSignature,
-  deleteUnusedImageAsset,
-} from "../services/cloudinary.service.js";
+import { createImageUploadSignature } from "../services/cloudinary.service.js";
+import { enqueueCloudinaryCleanup } from "../services/cloudinary-cleanup-queue.service.js";
 
 import type {
   CreateUploadSignatureInput,
@@ -38,16 +36,15 @@ export const deleteImageAssetController = async (
       body: DeleteImageAssetInput;
     };
 
-    const result = await deleteUnusedImageAsset(body.purpose, body.publicId);
+    await enqueueCloudinaryCleanup({
+      purpose: body.purpose,
+      publicId: body.publicId,
+    });
 
-    sendSuccess(
-      res,
-      200,
-      result.deleted
-        ? "Image deleted successfully"
-        : "Image was already deleted",
-      result,
-    );
+    sendSuccess(res, 202, "Image cleanup task queued successfully", {
+      queued: true,
+      publicId: body.publicId,
+    });
   } catch (error) {
     next(error);
   }
