@@ -918,6 +918,40 @@ export const updateProduct = async (
         throw new AppError("Product not found", 404);
       }
 
+      // Queue old product images that are no longer retained.
+      if (input.images !== undefined) {
+        const retainedPublicIds = new Set(
+          input.images
+            .map((image) => image.publicId)
+            .filter(
+              (publicId): publicId is string => typeof publicId === "string",
+            ),
+        );
+
+        const removedPublicIds = [
+          ...new Set(
+            existingProduct.images
+              .map((image) => image.publicId)
+              .filter(
+                (publicId): publicId is string =>
+                  typeof publicId === "string" &&
+                  /^sepy\/products\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+                    publicId,
+                  ) &&
+                  !retainedPublicIds.has(publicId),
+              ),
+          ),
+        ];
+
+        await enqueueCloudinaryCleanupBatch(
+          removedPublicIds.map((publicId) => ({
+            purpose: "product" as const,
+            publicId,
+          })),
+          session,
+        );
+      }
+
       await syncProductSearchData(updatedProduct._id, { session });
     });
 
@@ -925,7 +959,7 @@ export const updateProduct = async (
       .populate({
         path: "category",
         select: "name slug isActive",
-      })
+      })  
       .lean();
 
     if (!product) {
