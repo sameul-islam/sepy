@@ -79,15 +79,45 @@ are claimed using database locks.
 
 ## Cloudinary Orphan Reconciliation
 
-Run manually when needed:
+The reconciliation process identifies old, unreferenced Cloudinary images
+and queues them for background cleanup.
+
+It never deletes Cloudinary assets directly.
+
+### Production Command
 
 npm run reconcile:cloudinary-orphans:prod
 
-This command scans Cloudinary assets and queues eligible orphan assets.
-It does not directly delete Cloudinary assets.
+### Automatic Schedule
 
-Schedule it separately using a daily job only after production
-monitoring and validation.
+Configure a daily scheduled job in the hosting provider.
+
+Recommended schedule:
+
+- Frequency: Daily
+- Time: 03:00 UTC
+- Bangladesh local time: 09:00 AM
+- Working directory: server
+- Command: npm run reconcile:cloudinary-orphans:prod
+
+The scheduled job must use the same environment variables
+and MongoDB database as the API and cleanup worker.
+
+### Safety Rules
+
+- Only assets older than 24 hours are eligible.
+- Only UUID-based assets inside the expected SEPY folders are considered.
+- Product and category database references are checked.
+- Eligible orphan assets are queued, never directly deleted.
+- The cleanup worker performs the actual deletion.
+- The scheduler must not overlap with another reconciliation run.
+- Monitor scheduled job logs and failures.
+
+### Manual Execution
+
+Run the reconciliation command manually whenever needed:
+
+npm run reconcile:cloudinary-orphans:prod
 
 ## Deployment Checklist
 
