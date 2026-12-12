@@ -270,6 +270,36 @@ export default function EditProductForm({
     setSlug(generateSlug(value));
   }
 
+  async function cleanupNewProductImageIfUnused(
+    image: ProductImage,
+    remainingImages: ProductImage[],
+  ) {
+    const publicId =
+      image.publicId || getCloudinaryPublicIdFromUrl(image.url, "product");
+
+    if (!publicId || !uploadedImagePublicIds.current.has(publicId)) {
+      return;
+    }
+
+    const isStillUsed = remainingImages.some((item) => {
+      const itemPublicId =
+        item.publicId || getCloudinaryPublicIdFromUrl(item.url, "product");
+
+      return itemPublicId === publicId;
+    });
+
+    if (isStillUsed) return;
+
+    const cleanup = await cleanupUnusedCloudinaryImages("product", [publicId]);
+
+    if (cleanup.failed.length > 0) {
+      console.warn("Unable to clean up unused product image:", cleanup.failed);
+      return;
+    }
+
+    uploadedImagePublicIds.current.delete(publicId);
+  }
+
   // Image handlers
   async function handleImageUpload(index: number, file?: File) {
     if (!file || imageUploadController.current) return;
@@ -288,6 +318,8 @@ export default function EditProductForm({
       },
     }));
 
+    const previousImage = images[index];
+
     try {
       const uploadedImage = await uploadProductImage(file, {
         signal: controller.signal,
@@ -304,6 +336,13 @@ export default function EditProductForm({
       });
 
       uploadedImagePublicIds.current.add(uploadedImage.publicId);
+
+      if (previousImage) {
+        void cleanupNewProductImageIfUnused(
+          previousImage,
+          images.filter((_, imageIndex) => imageIndex !== index),
+        );
+      }
 
       setImages((current) =>
         current.map((image, imageIndex) =>
@@ -356,26 +395,30 @@ export default function EditProductForm({
     field: keyof ProductImage,
     value: string,
   ) {
-    setImages((current) =>
-      current.map((image, imageIndex) => {
-        if (imageIndex !== index) return image;
+    const previousImage = images[index];
 
-        if (field === "url") {
-          return {
-            url: value,
-            alt: image.alt,
-            color: image.color,
-          };
-        }
+    const nextImages = images.map((image, imageIndex) => {
+      if (imageIndex !== index) return image;
 
+      if (field === "url") {
         return {
-          ...image,
-          [field]: value,
+          url: value,
+          alt: image.alt,
+          color: image.color,
         };
-      }),
-    );
+      }
 
-    if (field === "url") {
+      return {
+        ...image,
+        [field]: value,
+      };
+    });
+
+    setImages(nextImages);
+
+    if (field === "url" && previousImage) {
+      void cleanupNewProductImageIfUnused(previousImage, nextImages);
+
       setImageUploadStates((current) => ({
         ...current,
         [index]: {
@@ -407,9 +450,14 @@ export default function EditProductForm({
   function removeImage(index: number) {
     if (isImageUploading) return;
 
-    setImages((current) =>
-      current.filter((_, imageIndex) => imageIndex !== index),
-    );
+    const removedImage = images[index];
+    const nextImages = images.filter((_, imageIndex) => imageIndex !== index);
+
+    setImages(nextImages);
+
+    if (removedImage) {
+      void cleanupNewProductImageIfUnused(removedImage, nextImages);
+    }
 
     setImageUploadStates((current) =>
       Object.fromEntries(
