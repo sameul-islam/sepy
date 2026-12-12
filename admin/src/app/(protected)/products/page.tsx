@@ -302,14 +302,7 @@ export default function ProductsPage() {
         message: string;
         data?: {
           deleted: boolean;
-          imageCleanup?: {
-            deleted: number;
-            alreadyDeleted: number;
-            failed: Array<{
-              publicId: string;
-              message: string;
-            }>;
-          };
+          cleanupQueued: number;
         };
       };
 
@@ -317,15 +310,13 @@ export default function ProductsPage() {
         throw new Error(result.message || "Unable to delete product.");
       }
 
-      const failedImages = result.data.imageCleanup?.failed ?? [];
+      const cleanupQueued = result.data.cleanupQueued ?? 0;
 
-      if (failedImages.length > 0) {
-        setDeleteNotice(
-          `Product deleted successfully, but ${failedImages.length} image(s) could not be removed from Cloudinary. Cleanup is still required.`,
-        );
-      } else {
-        setDeleteNotice("Product deleted successfully.");
-      }
+      setDeleteNotice(
+        cleanupQueued > 0
+          ? `Product deleted successfully. ${cleanupQueued} image cleanup task(s) queued for background processing.`
+          : "Product deleted successfully.",
+      );
 
       setRefreshKey((current) => current + 1);
     } catch (error) {

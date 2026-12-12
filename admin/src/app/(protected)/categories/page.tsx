@@ -556,14 +556,7 @@ export default function CategoriesPage() {
         message: string;
         data?: {
           deleted?: boolean;
-          imageCleanup?: {
-            deleted: number;
-            alreadyDeleted: number;
-            failed: Array<{
-              publicId: string;
-              message: string;
-            }>;
-          };
+          cleanupQueued?: number;
         };
       };
 
@@ -571,17 +564,13 @@ export default function CategoriesPage() {
         throw new Error(result.message || "Unable to delete category.");
       }
 
-      const failedImages = result.data.imageCleanup?.failed ?? [];
+      const cleanupQueued = result.data.cleanupQueued ?? 0;
 
-      if (failedImages.length > 0) {
-        setNotice(
-          `Category deleted, but ${failedImages.length} image(s) could not be removed from Cloudinary. Cleanup will need attention.`,
-        );
-
-        console.warn("Category image cleanup failures:", failedImages);
-      } else {
-        setNotice("Category deleted successfully.");
-      }
+      setNotice(
+        cleanupQueued > 0
+          ? `Category deleted successfully. ${cleanupQueued} image cleanup task(s) queued for background processing.`
+          : "Category deleted successfully.",
+      );
 
       setLoading(true);
       setRefreshKey((current) => current + 1);
