@@ -1238,7 +1238,7 @@ export default function NewProductPage() {
         loadingCategories={loadingCategories}
         isDraftLoaded={isDraftLoaded}
         submissionError={submissionError}
-        onCancel={() => void handleCancel}
+        onCancel={() => void handleCancel()}
       />
     </form>
   );
