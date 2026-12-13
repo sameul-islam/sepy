@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import type {
   Category,
@@ -35,9 +35,17 @@ import ProductImagesSection from "@/components/products/create/product-images-se
 import ProductMerchandisingSection from "@/components/products/create/product-merchandising-section";
 import VariantMatrixSection from "@/components/products/create/variant-matrix-section";
 
+import {
+  cleanupUnusedCloudinaryImages,
+  getCloudinaryPublicIdFromUrl,
+} from "@/lib/cloudinary-asset";
+
 interface EditProductFormProps {
   product: AdminProduct;
   categories: Category[];
+  onRegisterCancelHandler: (handler: () => Promise<boolean>) => void;
+  onCancel: () => void;
+  isCancelling: boolean;
 }
 
 interface ApiResponse {
@@ -112,6 +120,9 @@ async function requestJson(
 export default function EditProductForm({
   product,
   categories,
+  onRegisterCancelHandler,
+  onCancel,
+  isCancelling,
 }: EditProductFormProps) {
   const [initialForm] = useState(() => mapProductToEditableForm(product));
 
@@ -134,6 +145,7 @@ export default function EditProductForm({
   const [isImageUploading, setIsImageUploading] = useState(false);
 
   const imageUploadController = useRef<AbortController | null>(null);
+  const uploadedImagePublicIds = useRef<Set<string>>(new Set());
 
   // Variant options
   const [colors, setColors] = useState(initialForm.colors);
@@ -170,6 +182,10 @@ export default function EditProductForm({
   const [submissionSuccess, setSubmissionSuccess] = useState("");
 
   const submissionLock = useRef(false);
+
+  const [cleanupError, setCleanupError] = useState("");
+  const [isCleaningUploadedImages, setIsCleaningUploadedImages] =
+    useState(false);
 
   // Variant calculations
   const combinations = useMemo(
@@ -264,6 +280,109 @@ export default function EditProductForm({
     setSlug(generateSlug(value));
   }
 
+  async function cleanupNewProductImageIfUnused(
+    image: ProductImage,
+    remainingImages: ProductImage[],
+  ) {
+    const publicId =
+      image.publicId || getCloudinaryPublicIdFromUrl(image.url, "product");
+
+    if (!publicId || !uploadedImagePublicIds.current.has(publicId)) {
+      return;
+    }
+
+    const isStillUsed = remainingImages.some((item) => {
+      const itemPublicId =
+        item.publicId || getCloudinaryPublicIdFromUrl(item.url, "product");
+
+      return itemPublicId === publicId;
+    });
+
+    if (isStillUsed) return;
+
+    let cleanup;
+
+    try {
+      cleanup = await cleanupUnusedCloudinaryImages("product", [publicId]);
+    } catch (error) {
+      console.warn("Unable to clean up unused product image:", error);
+      return;
+    }
+
+    if (cleanup.failed.length > 0) {
+      console.warn("Unable to clean up unused product image:", cleanup.failed);
+      return;
+    }
+
+    uploadedImagePublicIds.current.delete(publicId);
+  }
+
+  const cleanupUploadedImagesBeforeCancel = useCallback(async () => {
+    if (submissionLock.current || imageUploadController.current) {
+      setCleanupError(
+        "Please wait until the current save or image upload operation is complete.",
+      );
+      return false;
+    }
+
+    const publicIds = [...uploadedImagePublicIds.current];
+
+    if (publicIds.length === 0) {
+      setCleanupError("");
+      return true;
+    }
+
+    setIsCleaningUploadedImages(true);
+    setCleanupError("");
+
+    try {
+      const cleanup = await cleanupUnusedCloudinaryImages("product", publicIds);
+
+      const failedPublicIds = new Set(
+        cleanup.failed.map((item) => item.publicId),
+      );
+
+      // Remove successfully deleted or already-deleted IDs.
+      // Keep failed IDs so the user can retry.
+      for (const publicId of publicIds) {
+        if (!failedPublicIds.has(publicId)) {
+          uploadedImagePublicIds.current.delete(publicId);
+        }
+      }
+
+      if (cleanup.failed.length > 0) {
+        setCleanupError(
+          `${cleanup.failed.length} uploaded image(s) could not be cleaned up. Please retry before leaving this page.`,
+        );
+
+        console.warn(
+          "Product edit cancellation cleanup failures:",
+          cleanup.failed,
+        );
+
+        return false;
+      }
+
+      return true;
+    } catch (error) {
+      console.error("Unable to clean up uploaded product images:", error);
+
+      setCleanupError(
+        error instanceof Error
+          ? error.message
+          : "Unable to clean up uploaded images. Please try again.",
+      );
+
+      return false;
+    } finally {
+      setIsCleaningUploadedImages(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    onRegisterCancelHandler(cleanupUploadedImagesBeforeCancel);
+  }, [onRegisterCancelHandler, cleanupUploadedImagesBeforeCancel]);
+
   // Image handlers
   async function handleImageUpload(index: number, file?: File) {
     if (!file || imageUploadController.current) return;
@@ -282,6 +401,8 @@ export default function EditProductForm({
       },
     }));
 
+    const previousImage = images[index];
+
     try {
       const uploadedImage = await uploadProductImage(file, {
         signal: controller.signal,
@@ -296,6 +417,15 @@ export default function EditProductForm({
           }));
         },
       });
+
+      uploadedImagePublicIds.current.add(uploadedImage.publicId);
+
+      if (previousImage) {
+        void cleanupNewProductImageIfUnused(
+          previousImage,
+          images.filter((_, imageIndex) => imageIndex !== index),
+        );
+      }
 
       setImages((current) =>
         current.map((image, imageIndex) =>
@@ -348,26 +478,30 @@ export default function EditProductForm({
     field: keyof ProductImage,
     value: string,
   ) {
-    setImages((current) =>
-      current.map((image, imageIndex) => {
-        if (imageIndex !== index) return image;
+    const previousImage = images[index];
 
-        if (field === "url") {
-          return {
-            url: value,
-            alt: image.alt,
-            color: image.color,
-          };
-        }
+    const nextImages = images.map((image, imageIndex) => {
+      if (imageIndex !== index) return image;
 
+      if (field === "url") {
         return {
-          ...image,
-          [field]: value,
+          url: value,
+          alt: image.alt,
+          color: image.color,
         };
-      }),
-    );
+      }
 
-    if (field === "url") {
+      return {
+        ...image,
+        [field]: value,
+      };
+    });
+
+    setImages(nextImages);
+
+    if (field === "url" && previousImage) {
+      void cleanupNewProductImageIfUnused(previousImage, nextImages);
+
       setImageUploadStates((current) => ({
         ...current,
         [index]: {
@@ -399,9 +533,14 @@ export default function EditProductForm({
   function removeImage(index: number) {
     if (isImageUploading) return;
 
-    setImages((current) =>
-      current.filter((_, imageIndex) => imageIndex !== index),
-    );
+    const removedImage = images[index];
+    const nextImages = images.filter((_, imageIndex) => imageIndex !== index);
+
+    setImages(nextImages);
+
+    if (removedImage) {
+      void cleanupNewProductImageIfUnused(removedImage, nextImages);
+    }
 
     setImageUploadStates((current) =>
       Object.fromEntries(
@@ -914,6 +1053,50 @@ export default function EditProductForm({
         hasStartedMutating = true;
       }
 
+      // Collect all images currently retained by the saved product.
+      const retainedPublicIds = new Set(
+        images
+          .map(
+            (image) =>
+              image.publicId ||
+              getCloudinaryPublicIdFromUrl(image.url, "product"),
+          )
+          .filter((publicId): publicId is string => Boolean(publicId)),
+      );
+
+      // Collect previously saved images that are no longer retained.
+      const removedOriginalPublicIds = initialForm.images
+        .map(
+          (image) =>
+            image.publicId ||
+            getCloudinaryPublicIdFromUrl(image.url, "product"),
+        )
+        .filter((publicId): publicId is string => Boolean(publicId))
+        .filter((publicId) => !retainedPublicIds.has(publicId));
+
+      // Include newly uploaded images that were replaced or removed.
+      const removedNewPublicIds = [...uploadedImagePublicIds.current].filter(
+        (publicId) => !retainedPublicIds.has(publicId),
+      );
+
+      const cleanupPublicIds = [
+        ...new Set([...removedOriginalPublicIds, ...removedNewPublicIds]),
+      ];
+
+      if (cleanupPublicIds.length > 0) {
+        const cleanup = await cleanupUnusedCloudinaryImages(
+          "product",
+          cleanupPublicIds,
+        );
+
+        if (cleanup.failed.length > 0) {
+          console.warn(
+            "Some unused product images could not be cleaned up:",
+            cleanup.failed,
+          );
+        }
+      }
+
       setSubmissionSuccess(
         "Product updated successfully. Reloading the latest product data...",
       );
@@ -1027,6 +1210,15 @@ export default function EditProductForm({
         onUpdateVariant={updateVariant}
       />
 
+      {cleanupError && (
+        <div
+          role="alert"
+          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3"
+        >
+          <p className="text-sm leading-6 text-red-700">{cleanupError}</p>
+        </div>
+      )}
+
       {submissionError && (
         <div
           role="alert"
@@ -1048,17 +1240,43 @@ export default function EditProductForm({
       )}
 
       <div className="flex flex-col-reverse gap-3 border-t border-[#e5e5e0] pt-5 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-xs leading-5 text-[#85857e]">
-          Review all product information and variant details before saving.
-        </p>
+        <div className="space-y-1">
+          <p className="text-xs leading-5 text-[#85857e]">
+            Review all product information and variant details before saving.
+          </p>
 
-        <button
-          type="submit"
-          disabled={isSubmitting || isImageUploading}
-          className="inline-flex h-12 items-center justify-center rounded-xl bg-[#171717] px-7 text-sm font-semibold text-white transition-colors hover:bg-[#383833] disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          {isSubmitting ? "Saving Changes..." : "Save Product Changes"}
-        </button>
+          {isCleaningUploadedImages && (
+            <p className="text-xs text-[#77766f]">
+              Cleaning up uploaded images...
+            </p>
+          )}
+        </div>
+
+        <div className="flex flex-col-reverse gap-3 sm:flex-row">
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={
+              isSubmitting ||
+              isImageUploading ||
+              isCancelling ||
+              isCleaningUploadedImages
+            }
+            className="inline-flex h-12 items-center justify-center rounded-xl border border-[#e5e5e0] px-7 text-sm font-semibold text-[#45443e] transition-colors hover:bg-[#f7f7f5] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {isCancelling || isCleaningUploadedImages
+              ? "Cleaning..."
+              : "Cancel"}
+          </button>
+
+          <button
+            type="submit"
+            disabled={isSubmitting || isImageUploading || isCancelling}
+            className="inline-flex h-12 items-center justify-center rounded-xl bg-[#171717] px-7 text-sm font-semibold text-white transition-colors hover:bg-[#383833] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {isSubmitting ? "Saving Changes..." : "Save Product Changes"}
+          </button>
+        </div>
       </div>
     </form>
   );

@@ -8,10 +8,14 @@ import type {
   CategoryImagesUpdateInput,
   HomepageCategoriesQuery,
   HomepageCategoryConfigInput,
+  CreateCategoryInput,
   AdminCategoryListQuery,
+  AdminHomepageCategoriesQuery,
 } from "../schemas/category.schema.js";
-import type { CreateCategoryInput } from "../schemas/category.schema.js";
+
 import AppError from "../utils/AppError.js";
+
+import { enqueueCloudinaryCleanupBatch } from "./cloudinary-cleanup-queue.service.js";
 
 const CATEGORY_ORDER = [
   "tops",
@@ -89,6 +93,46 @@ export const getHomepageCategories = async (query: HomepageCategoriesQuery) => {
   });
 };
 
+export const getAdminHomepageCategoryConfig = async (
+  query: AdminHomepageCategoriesQuery,
+) => {
+  const { department } = query;
+
+  const config = await HomepageCategoryConfig.findById(HOMEPAGE_CONFIG_ID)
+    .select(department)
+    .lean();
+
+  const categoryIds = (config?.[department] ?? []).map(String);
+
+  if (categoryIds.length === 0) {
+    return {
+      department,
+      categoryIds: [],
+      categories: [],
+    };
+  }
+
+  // Admin must see configured categories even when inactive.
+  const categories = await Category.find({
+    _id: { $in: categoryIds },
+  })
+    .select("_id name slug images isActive")
+    .lean();
+
+  const categoryMap = new Map(
+    categories.map((category) => [String(category._id), category]),
+  );
+
+  return {
+    department,
+    categoryIds,
+    categories: categoryIds.flatMap((id) => {
+      const category = categoryMap.get(id);
+      return category ? [category] : [];
+    }),
+  };
+};
+
 export const updateHomepageCategories = async (
   input: HomepageCategoryConfigInput,
 ) => {
@@ -154,41 +198,90 @@ export const updateCategoryImages = async (
   categoryId: string,
   input: CategoryImagesUpdateInput,
 ) => {
-  const updates: Record<string, string> = {};
-  const removals: Record<string, ""> = {};
+  const session = await mongoose.startSession();
 
-  for (const [key, value] of Object.entries(input.images)) {
-    const path = `images.${key}`;
+  try {
+    await session.withTransaction(async () => {
+      const existingCategory = await Category.findById(categoryId)
+        .session(session)
+        .lean();
 
-    if (value === null) {
-      removals[path] = "";
-    } else if (value !== undefined) {
-      updates[path] = value;
+      if (!existingCategory) {
+        throw new AppError("Category not found", 404);
+      }
+
+      const updates: Record<string, string> = {};
+      const removals: Record<string, ""> = {};
+      const removedPublicIds: string[] = [];
+
+      for (const [key, value] of Object.entries(input.images)) {
+        const oldUrl =
+          existingCategory.images?.[
+            key as keyof typeof existingCategory.images
+          ];
+
+        const path = `images.${key}`;
+
+        if (value === null) {
+          removals[path] = "";
+
+          if (typeof oldUrl === "string" && oldUrl) {
+            const publicId = getCategoryImagePublicId(oldUrl);
+
+            if (publicId) removedPublicIds.push(publicId);
+          }
+        } else if (value !== undefined) {
+          updates[path] = value;
+
+          if (typeof oldUrl === "string" && oldUrl && oldUrl !== value) {
+            const publicId = getCategoryImagePublicId(oldUrl);
+
+            if (publicId) removedPublicIds.push(publicId);
+          }
+        }
+      }
+
+      const update: Record<string, unknown> = {};
+
+      if (Object.keys(updates).length > 0) {
+        update.$set = updates;
+      }
+
+      if (Object.keys(removals).length > 0) {
+        update.$unset = removals;
+      }
+
+      const category = await Category.findByIdAndUpdate(categoryId, update, {
+        new: true,
+        runValidators: true,
+        session,
+      });
+
+      if (!category) {
+        throw new AppError("Category not found", 404);
+      }
+
+      await enqueueCloudinaryCleanupBatch(
+        [...new Set(removedPublicIds)].map((publicId) => ({
+          purpose: "category" as const,
+          publicId,
+        })),
+        session,
+      );
+    });
+
+    const category = await Category.findById(categoryId)
+      .select("_id name slug images isActive")
+      .lean();
+
+    if (!category) {
+      throw new AppError("Category not found", 404);
     }
+
+    return category;
+  } finally {
+    await session.endSession();
   }
-
-  const update: Record<string, unknown> = {};
-
-  if (Object.keys(updates).length > 0) {
-    update.$set = updates;
-  }
-
-  if (Object.keys(removals).length > 0) {
-    update.$unset = removals;
-  }
-
-  const category = await Category.findByIdAndUpdate(categoryId, update, {
-    new: true,
-    runValidators: true,
-  })
-    .select("_id name slug images isActive")
-    .lean();
-
-  if (!category) {
-    throw new AppError("Category not found", 404);
-  }
-
-  return category;
 };
 
 export const getAdminCategories = async (query: AdminCategoryListQuery) => {
@@ -418,6 +511,36 @@ export const updateCategory = async (
         throw new AppError("Category not found", 404);
       }
 
+      // Queue replaced or removed category images.
+      if (input.images !== undefined) {
+        const removedPublicIds = [
+          ...new Set(
+            Object.entries(input.images).flatMap(([key, value]) => {
+              const oldUrl =
+                existingCategory.images?.[
+                  key as keyof typeof existingCategory.images
+                ];
+
+              if (typeof oldUrl !== "string" || !oldUrl || oldUrl === value) {
+                return [];
+              }
+
+              return [getCategoryImagePublicId(oldUrl)].filter(
+                (id): id is string => Boolean(id),
+              );
+            }),
+          ),
+        ];
+
+        await enqueueCloudinaryCleanupBatch(
+          removedPublicIds.map((publicId) => ({
+            purpose: "category" as const,
+            publicId,
+          })),
+          session,
+        );
+      }
+
       // 5. Synchronize product search metadata if the name changed.
       if (normalizedName !== undefined) {
         await Product.updateMany(
@@ -448,4 +571,123 @@ export const updateCategory = async (
   } finally {
     await session.endSession();
   }
+};
+
+const getCategoryImagePublicId = (imageUrl: string): string | null => {
+  try {
+    const url = new URL(imageUrl);
+
+    if (url.protocol !== "https:" || url.hostname !== "res.cloudinary.com") {
+      return null;
+    }
+
+    const segments = url.pathname.split("/").filter(Boolean);
+    const uploadIndex = segments.indexOf("upload");
+
+    if (uploadIndex === -1) {
+      return null;
+    }
+
+    const assetSegments = segments.slice(uploadIndex + 1);
+
+    while (
+      assetSegments.length > 0 &&
+      (/^v\d+$/.test(assetSegments[0]) || assetSegments[0].includes(","))
+    ) {
+      assetSegments.shift();
+    }
+
+    const publicId = assetSegments.join("/").replace(/\.[^/.]+$/, "");
+
+    const pattern =
+      /^sepy\/categories\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+    return pattern.test(publicId) ? publicId : null;
+  } catch {
+    return null;
+  }
+};
+
+export const deleteCategory = async (categoryId: string) => {
+  const session = await mongoose.startSession();
+
+  let imageUrls: string[] = [];
+
+  try {
+    await session.withTransaction(async () => {
+      const category = await Category.findById(categoryId)
+        .session(session)
+        .lean();
+
+      if (!category) {
+        throw new AppError("Category not found", 404);
+      }
+
+      const productReference = await Product.exists({
+        category: category._id,
+      }).session(session);
+
+      if (productReference) {
+        throw new AppError(
+          "This category cannot be deleted because products are using it.",
+          409,
+        );
+      }
+
+      const homepageReference = await HomepageCategoryConfig.exists({
+        $or: [{ women: category._id }, { men: category._id }],
+      }).session(session);
+
+      if (homepageReference) {
+        throw new AppError(
+          "Remove this category from homepage configuration before deleting it.",
+          409,
+        );
+      }
+
+      imageUrls = Object.values(category.images ?? {}).filter(
+        (url): url is string => typeof url === "string" && url.length > 0,
+      );
+
+      const deletion = await Category.deleteOne(
+        { _id: category._id },
+        { session },
+      );
+
+      if (deletion.deletedCount !== 1) {
+        throw new AppError("Category deletion failed", 500);
+      }
+
+      const publicIds = [
+        ...new Set(
+          imageUrls
+            .map(getCategoryImagePublicId)
+            .filter((id): id is string => Boolean(id)),
+        ),
+      ];
+
+      await enqueueCloudinaryCleanupBatch(
+        publicIds.map((publicId) => ({
+          purpose: "category" as const,
+          publicId,
+        })),
+        session,
+      );
+    });
+  } finally {
+    await session.endSession();
+  }
+
+  const publicIds = [
+    ...new Set(
+      imageUrls
+        .map(getCategoryImagePublicId)
+        .filter((id): id is string => Boolean(id)),
+    ),
+  ];
+
+  return {
+    deleted: true,
+    cleanupQueued: publicIds.length,
+  };
 };

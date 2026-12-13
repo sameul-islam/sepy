@@ -7,6 +7,8 @@ import {
   updateHomepageCategoriesController,
   getAdminCategoriesController,
   updateCategoryController,
+  getAdminHomepageCategoriesController,
+  deleteCategoryController,
 } from "../controllers/category.controller.js";
 import requireAdmin from "../middleware/requireAdmin.js";
 import validate from "../middleware/validate.js";
@@ -17,9 +19,18 @@ import {
   adminCategoryListQuerySchema,
   createCategorySchema,
   updateCategorySchema,
+  adminHomepageCategoriesQuerySchema,
+  deleteCategorySchema,
 } from "../schemas/category.schema.js";
 
 const router = Router();
+
+router.get(
+  "/homepage/admin",
+  requireAdmin,
+  validate(adminHomepageCategoriesQuerySchema),
+  getAdminHomepageCategoriesController,
+);
 
 router.get(
   "/homepage",
@@ -53,6 +64,13 @@ router.post(
   requireAdmin,
   validate(createCategorySchema),
   createCategoryController,
+);
+
+router.delete(
+  "/admin/:id",
+  requireAdmin,
+  validate(deleteCategorySchema),
+  deleteCategoryController,
 );
 
 router.patch(

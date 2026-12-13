@@ -1,11 +1,10 @@
-import Link from "next/link";
-
 interface FormActionsSectionProps {
   isSubmitting: boolean;
   isImageUploading: boolean;
   loadingCategories: boolean;
   isDraftLoaded: boolean;
   submissionError: string;
+  onCancel: () => void;
 }
 
 export default function FormActionsSection({
@@ -14,6 +13,7 @@ export default function FormActionsSection({
   loadingCategories,
   isDraftLoaded,
   submissionError,
+  onCancel,
 }: FormActionsSectionProps) {
   const isSubmitDisabled =
     isSubmitting || isImageUploading || loadingCategories || !isDraftLoaded;
@@ -54,12 +54,14 @@ export default function FormActionsSection({
         <p className="text-xs leading-5 text-[#85857e]">{helperText}</p>
 
         <div className="flex flex-col-reverse gap-2 sm:flex-row">
-          <Link
-            href="/products"
-            className="inline-flex h-11 items-center justify-center rounded-xl border border-[#deddd6] bg-white px-5 text-sm font-medium text-[#45443e] transition-colors hover:bg-[#f7f7f4]"
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={isSubmitting || isImageUploading}
+            className="inline-flex h-11 items-center justify-center rounded-xl border border-[#deddd6] bg-white px-5 text-sm font-medium text-[#45443e] transition-colors hover:bg-[#f7f7f4] disabled:cursor-not-allowed disabled:opacity-50"
           >
             Cancel
-          </Link>
+          </button>
 
           <button
             type="submit"
