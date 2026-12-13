@@ -16,7 +16,7 @@
     "dev:worker:cloudinary-cleanup": "tsx watch src/workers/cloudinary-cleanup.worker.ts",
     "worker:cloudinary-cleanup": "node dist/workers/cloudinary-cleanup.worker.js",
     "reconcile:cloudinary-orphans": "tsx src/scripts/reconcileCloudinaryOrphans.ts",
-    "reconcile:cloudinary-orphans:prod": "node dist/scripts/reconcileCloudinaryOrphans.js"
+    "reconcile:cloudinary-orphans:prod": "node dist/scripts/reconcileCloudinaryOrphans.js --apply"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

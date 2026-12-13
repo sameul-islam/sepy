@@ -14,17 +14,33 @@ import { enqueueCloudinaryCleanupBatch } from "../services/cloudinary-cleanup-qu
 
 const GRACE_PERIOD_MS = 24 * 60 * 60 * 1000;
 
+const APPLY_CHANGES = process.argv.includes("--apply");
+
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 const PURPOSES: UploadPurpose[] = ["product", "category"];
 
-async function reconcilePurpose(purpose: UploadPurpose): Promise<void> {
+async function reconcilePurpose(
+  purpose: UploadPurpose,
+  applyChanges: boolean,
+): Promise<void> {
   let nextCursor: string | undefined;
 
   let scanned = 0;
   let queued = 0;
+  let wouldQueue = 0;
   let skipped = 0;
+
+  const excluded = {
+    invalidPath: 0,
+    invalidUuid: 0,
+    invalidDate: 0,
+    withinGracePeriod: 0,
+    invalidUrl: 0,
+  };
+
+  let referencedByDatabase = 0;
 
   const cutoff = Date.now() - GRACE_PERIOD_MS;
 
@@ -33,23 +49,47 @@ async function reconcilePurpose(purpose: UploadPurpose): Promise<void> {
   do {
     const result = await listCloudinaryImageAssets(purpose, nextCursor);
 
-    const eligibleAssets = result.assets.filter((asset) => {
+    const eligibleAssets = [];
+
+    for (const asset of result.assets) {
       const parts = asset.publicId.split("/");
       const expectedFolder = purpose === "product" ? "products" : "categories";
 
       const createdAt = Date.parse(asset.createdAt);
 
-      return (
-        parts.length === 3 &&
-        parts[0] === "sepy" &&
-        parts[1] === expectedFolder &&
-        UUID_PATTERN.test(parts[2]) &&
-        Number.isFinite(createdAt) &&
-        createdAt <= cutoff &&
-        typeof asset.secureUrl === "string" &&
-        asset.secureUrl.startsWith("https://res.cloudinary.com/")
-      );
-    });
+      let reason: string | null = null;
+
+      if (
+        parts.length !== 3 ||
+        parts[0] !== "sepy" ||
+        parts[1] !== expectedFolder
+      ) {
+        excluded.invalidPath++;
+        reason = "INVALID_FOLDER_OR_PATH";
+      } else if (!UUID_PATTERN.test(parts[2])) {
+        excluded.invalidUuid++;
+        reason = "INVALID_UUID";
+      } else if (!Number.isFinite(createdAt)) {
+        excluded.invalidDate++;
+        reason = "INVALID_CREATED_AT";
+      } else if (createdAt > cutoff) {
+        excluded.withinGracePeriod++;
+        reason = "WITHIN_24_HOUR_GRACE_PERIOD";
+      } else if (
+        typeof asset.secureUrl !== "string" ||
+        !asset.secureUrl.startsWith("https://res.cloudinary.com/")
+      ) {
+        excluded.invalidUrl++;
+        reason = "INVALID_CLOUDINARY_URL";
+      }
+
+      if (reason) {
+        console.info(`[EXCLUDED] ${asset.publicId} | Reason: ${reason}`);
+        continue;
+      }
+
+      eligibleAssets.push(asset);
+    }
 
     scanned += result.assets.length;
 
@@ -110,32 +150,87 @@ async function reconcilePurpose(purpose: UploadPurpose): Promise<void> {
           !referencedUrls.has(asset.secureUrl),
       );
 
-      skipped += eligibleAssets.length - orphanAssets.length;
-
-      await enqueueCloudinaryCleanupBatch(
-        orphanAssets.map((asset) => ({
-          purpose,
-          publicId: asset.publicId,
-        })),
+      const orphanPublicIds = new Set(
+        orphanAssets.map((asset) => asset.publicId),
       );
 
-      queued += orphanAssets.length;
+      const referencedAssets = eligibleAssets.filter(
+        (asset) => !orphanPublicIds.has(asset.publicId),
+      );
+
+      referencedByDatabase += referencedAssets.length;
+
+      for (const asset of referencedAssets) {
+        console.info(
+          `[REFERENCED] ${asset.publicId} | Image is still referenced by the database.`,
+        );
+      }
+
+      for (const asset of orphanAssets) {
+        console.info(`[ORPHAN CANDIDATE] ${asset.publicId}`);
+      }
+
+      skipped += eligibleAssets.length - orphanAssets.length;
+
+      if (applyChanges) {
+        await enqueueCloudinaryCleanupBatch(
+          orphanAssets.map((asset) => ({
+            purpose,
+            publicId: asset.publicId,
+          })),
+        );
+
+        queued += orphanAssets.length;
+      } else {
+        wouldQueue += orphanAssets.length;
+
+        for (const asset of orphanAssets.slice(0, 50)) {
+          console.info(`[DRY RUN] Orphan candidate: ${asset.publicId}`);
+        }
+
+        if (orphanAssets.length > 50) {
+          console.info(
+            `[DRY RUN] ${orphanAssets.length - 50} additional candidates omitted from preview.`,
+          );
+        }
+      }
     }
 
     nextCursor = result.nextCursor;
   } while (nextCursor);
 
   console.info(
-    `Cloudinary ${purpose} scan completed. Scanned: ${scanned}, queued: ${queued}, referenced/skipped: ${skipped}`,
+    `Cloudinary ${purpose} scan completed. Scanned: ${scanned}, queued: ${queued}, wouldQueue: ${wouldQueue}, referenced/skipped: ${skipped}`,
   );
+  console.info("\n========== CLOUDINARY RECONCILIATION REPORT ==========");
+  console.info(`Purpose: ${purpose}`);
+  console.info(`Total scanned: ${scanned}`);
+  console.info(`Orphan candidates: ${wouldQueue}`);
+  console.info(`Referenced by database: ${referencedByDatabase}`);
+
+  console.info("\nExcluded assets:");
+  console.info(`Invalid folder/path: ${excluded.invalidPath}`);
+  console.info(`Invalid UUID: ${excluded.invalidUuid}`);
+  console.info(`Invalid createdAt: ${excluded.invalidDate}`);
+  console.info(`Within 24-hour grace period: ${excluded.withinGracePeriod}`);
+  console.info(`Invalid Cloudinary URL: ${excluded.invalidUrl}`);
+
+  console.info(`\nActually queued: ${queued}`);
+  console.info("======================================================\n");
 }
 
 async function main(): Promise<void> {
   await connectDatabase();
 
   try {
+    console.info(
+      APPLY_CHANGES
+        ? "Cloudinary orphan reconciliation: APPLY MODE"
+        : "Cloudinary orphan reconciliation: DRY RUN MODE",
+    );
+
     for (const purpose of PURPOSES) {
-      await reconcilePurpose(purpose);
+      await reconcilePurpose(purpose, APPLY_CHANGES);
     }
 
     console.info("Cloudinary orphan reconciliation completed.");

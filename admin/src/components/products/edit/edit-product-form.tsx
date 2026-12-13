@@ -300,7 +300,14 @@ export default function EditProductForm({
 
     if (isStillUsed) return;
 
-    const cleanup = await cleanupUnusedCloudinaryImages("product", [publicId]);
+    let cleanup;
+
+    try {
+      cleanup = await cleanupUnusedCloudinaryImages("product", [publicId]);
+    } catch (error) {
+      console.warn("Unable to clean up unused product image:", error);
+      return;
+    }
 
     if (cleanup.failed.length > 0) {
       console.warn("Unable to clean up unused product image:", cleanup.failed);
