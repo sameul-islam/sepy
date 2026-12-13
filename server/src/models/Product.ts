@@ -1,7 +1,5 @@
 import mongoose, { type InferSchemaType, type Model } from "mongoose";
 
-import { PRODUCT_ACTIVITIES } from "../constants/product-activities.js";
-
 const productImageSchema = new mongoose.Schema(
   {
     url: {
@@ -81,13 +79,20 @@ const productDetailsSchema = new mongoose.Schema(
     },
 
     activity: {
-      type: [String],
-      enum: [...PRODUCT_ACTIVITIES],
+      type: [
+        {
+          type: String,
+          trim: true,
+          maxlength: 100,
+        },
+      ],
       default: [],
       validate: {
         validator: (items: string[]) =>
-          items.length <= PRODUCT_ACTIVITIES.length,
-        message: `Activity must contain up to ${PRODUCT_ACTIVITIES.length} valid items`,
+          items.length <= 10 &&
+          new Set(items).size === items.length &&
+          items.every((item) => item.length > 0),
+        message: "Activity must contain up to 10 unique valid items",
       },
     },
   },

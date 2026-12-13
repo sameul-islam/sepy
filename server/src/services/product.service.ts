@@ -5,7 +5,6 @@ import {
   buildProductSearchStage,
   type ProductSearchTier,
 } from "./product-search.service.js";
-import type { ProductActivity } from "../constants/product-activities.js";
 
 import { assertValidProductColorGallery } from "../utils/product-color-gallery.js";
 
@@ -780,7 +779,7 @@ export type UpdateProductInput = {
     material?: string | null;
     fit?: string | null;
     careInstructions?: string[];
-    activity?: ProductActivity[];
+    activity?: string[];
   };
   seo?: {
     title?: string | null;

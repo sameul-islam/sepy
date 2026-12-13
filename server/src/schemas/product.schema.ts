@@ -1,7 +1,5 @@
 import { z } from "zod";
 
-import { PRODUCT_ACTIVITIES } from "../constants/product-activities.js";
-
 import { MAX_PRODUCT_VARIANTS } from "../constants/product-limits.js";
 
 const slugSchema = z
@@ -181,8 +179,8 @@ export const createProductSchema = z
               .max(12)
               .default([]),
             activity: z
-              .array(z.enum(PRODUCT_ACTIVITIES))
-              .max(PRODUCT_ACTIVITIES.length)
+              .array(z.string().trim().min(1).max(100))
+              .max(10)
               .default([]),
           })
           .strict()
@@ -257,7 +255,12 @@ const colorFilterSchema = z
   .max(60)
   .transform((value) => value.toLowerCase());
 
-const activityFilterSchema = z.enum(PRODUCT_ACTIVITIES);
+const activityFilterSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(100)
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Activity must be a valid slug");
 
 function createMultiValueQuerySchema<T extends z.ZodType<string, string>>(
   itemSchema: T,
@@ -314,7 +317,7 @@ export const productListQuerySchema = z
     // Multiple activities: Training,Running
     activity: createMultiValueQuerySchema(
       activityFilterSchema,
-      PRODUCT_ACTIVITIES.length,
+      10,
     ).optional(),
 
     minPrice: z.coerce
@@ -454,8 +457,8 @@ export const updateProductSchema = z
               .max(12)
               .optional(),
             activity: z
-              .array(z.enum(PRODUCT_ACTIVITIES))
-              .max(PRODUCT_ACTIVITIES.length)
+              .array(z.string().trim().min(1).max(100))
+              .max(10)
               .optional(),
           })
           .strict()
