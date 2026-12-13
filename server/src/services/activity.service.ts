@@ -181,7 +181,9 @@ export const createActivity = async (input: CreateActivityInput) => {
     throw new AppError("Activity name cannot generate a valid slug.", 400);
   }
 
-  await verifyActivityImageAsset(input.image as ActivityImageAssetInput);
+  if (input.image) {
+    await verifyActivityImageAsset(input.image as ActivityImageAssetInput);
+  }
 
   await ensureUniqueActivity(normalizedName, slug);
 
@@ -189,7 +191,7 @@ export const createActivity = async (input: CreateActivityInput) => {
     const activity = await Activity.create({
       name: normalizedName,
       slug,
-      image: input.image,
+      ...(input.image ? { image: input.image } : {}),
       isActive: input.isActive,
       sortOrder: input.sortOrder,
     });
@@ -236,19 +238,18 @@ export const updateActivity = async (
       if (input.name !== undefined) {
         normalizedName = normalizeActivityName(input.name);
 
-        const slug = generateActivitySlug(normalizedName);
-
-        if (!slug) {
-          throw new AppError(
-            "Activity name cannot generate a valid slug.",
-            400,
-          );
+        if (!normalizedName) {
+          throw new AppError("Activity name cannot be empty.", 400);
         }
 
-        await ensureUniqueActivity(normalizedName, slug, activityId, session);
+        await ensureUniqueActivity(
+          normalizedName,
+          existingActivity.slug,
+          activityId,
+          session,
+        );
 
         updates.name = normalizedName;
-        updates.slug = slug;
       }
 
       if (input.image !== undefined) {
@@ -280,15 +281,19 @@ export const updateActivity = async (
       }
 
       // Queue replaced images inside the same transaction.
+      const existingImage = existingActivity.image;
+
       if (
         input.image !== undefined &&
-        input.image.publicId !== existingActivity.image.publicId &&
-        ACTIVITY_IMAGE_PUBLIC_ID_PATTERN.test(existingActivity.image.publicId)
+        existingImage !== null &&
+        existingImage !== undefined &&
+        input.image.publicId !== existingImage.publicId &&
+        ACTIVITY_IMAGE_PUBLIC_ID_PATTERN.test(existingImage.publicId)
       ) {
         await enqueueCloudinaryCleanup(
           {
             purpose: "activity",
-            publicId: existingActivity.image.publicId,
+            publicId: existingImage.publicId,
           },
           session,
         );
@@ -335,13 +340,13 @@ export const deactivateActivity = async (activityId: string) => {
 };
 
 // Check whether products still reference an activity name.
-export const getActivityUsage = async (activityName: string) => {
+export const getActivityUsage = async (activitySlug: string) => {
   const productCount = await Product.countDocuments({
-    "details.activity": activityName,
+    "details.activity": activitySlug,
   });
 
   return {
-    activityName,
+    activitySlug,
     productCount,
     inUse: productCount > 0,
   };

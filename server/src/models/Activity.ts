@@ -55,11 +55,15 @@ const activitySchema = new mongoose.Schema(
       trim: true,
       lowercase: true,
       maxlength: 120,
+      immutable: true,
     },
 
+    // Activity images are optional.
+    // Homepage selection separately requires an image.
     image: {
       type: activityImageSchema,
-      required: true,
+      required: false,
+      default: undefined,
     },
 
     isActive: {
@@ -86,7 +90,11 @@ const activitySchema = new mongoose.Schema(
 );
 
 activitySchema.index({ slug: 1 }, { unique: true });
-activitySchema.index({ isActive: 1, sortOrder: 1 });
+
+activitySchema.index({
+  isActive: 1,
+  sortOrder: 1,
+});
 
 export type ActivityDocument = InferSchemaType<typeof activitySchema>;
 

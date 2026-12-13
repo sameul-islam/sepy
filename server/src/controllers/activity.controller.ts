@@ -133,7 +133,7 @@ export const getActivityUsageController = async (
       return;
     }
 
-    const usage = await getActivityUsage(activity.name);
+    const usage = await getActivityUsage(activity.slug);
 
     sendSuccess(res, 200, "Activity usage retrieved successfully", usage);
   } catch (error) {
