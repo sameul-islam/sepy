@@ -88,7 +88,7 @@ const claimNextTask = async () => {
       },
     },
     {
-      new: true,
+      returnDocument: "after",
       sort: {
         nextAttemptAt: 1,
         createdAt: 1,
@@ -151,7 +151,13 @@ const processTask = async (
           console.warn("Cloudinary cleanup lease lost:", task.publicId);
         }
       } catch (error) {
-        console.error("Cloudinary cleanup lease renewal failed:", error);
+        leaseLost = true;
+
+        console.error(
+          "Cloudinary cleanup lease renewal failed. Task ownership is considered lost:",
+          task.publicId,
+          error,
+        );
       } finally {
         heartbeatInProgress = false;
       }

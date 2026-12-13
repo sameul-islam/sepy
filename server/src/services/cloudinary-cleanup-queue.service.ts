@@ -111,6 +111,13 @@ export const enqueueCloudinaryCleanupBatch = async (
       },
     );
   } catch (error) {
+    // A duplicate-key error can abort an active transaction.
+    // Never run another query using an aboarted transaction session.
+
+    if (session) {
+      throw error;
+    }
+
     if (!isDuplicateKeyError(error)) {
       throw error;
     }
