@@ -5,10 +5,12 @@ import AppError from "../utils/AppError.js";
 
 import Product from "../models/Product.js";
 import Category from "../models/Category.js";
+import Activity from "../models/Activity.js";
 
 const UPLOAD_FOLDERS = {
   product: "sepy/products",
   category: "sepy/categories",
+  activity: "sepy/activities",
 } as const;
 
 export type UploadPurpose = keyof typeof UPLOAD_FOLDERS;
@@ -203,6 +205,15 @@ export const deleteUnusedImageAsset = async (
 
   if (categoryReference) {
     throw new AppError("This image is still being used by a category.", 409);
+  }
+
+  // Never delete an image that is referenced by an activity.
+  const activityReference = await Activity.exists({
+    $or: [{ "image.publicId": publicId }, { "image.url": asset.secure_url }],
+  });
+
+  if (activityReference) {
+    throw new AppError("This image is still being used by an activity.", 409);
   }
 
   let result;

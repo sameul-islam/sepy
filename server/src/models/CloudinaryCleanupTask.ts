@@ -4,7 +4,7 @@ const cloudinaryCleanupTaskSchema = new mongoose.Schema(
   {
     purpose: {
       type: String,
-      enum: ["product", "category"],
+      enum: ["product", "category", "activity"],
       required: true,
     },
 
