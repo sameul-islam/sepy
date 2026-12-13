@@ -141,6 +141,65 @@ export const verifyProductImageAssets = async (
   }
 };
 
+export interface ActivityImageAssetInput {
+  url: string;
+  publicId: string;
+  width: number;
+  height: number;
+}
+
+const ACTIVITY_IMAGE_PUBLIC_ID_PATTERN =
+  /^sepy\/activities\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+export const verifyActivityImageAsset = async (
+  image: ActivityImageAssetInput,
+): Promise<void> => {
+  const imageUrl = new URL(image.url);
+
+  if (
+    !ACTIVITY_IMAGE_PUBLIC_ID_PATTERN.test(image.publicId) ||
+    imageUrl.protocol !== "https:" ||
+    imageUrl.hostname !== "res.cloudinary.com"
+  ) {
+    throw new AppError("Invalid activity image asset reference.", 400);
+  }
+
+  let asset;
+
+  try {
+    asset = await cloudinary.api.resource(image.publicId, {
+      resource_type: "image",
+    });
+  } catch (error) {
+    const cloudinaryStatus =
+      typeof error === "object" && error !== null && "http_code" in error
+        ? error.http_code
+        : undefined;
+
+    throw new AppError(
+      "Unable to verify the activity image with Cloudinary.",
+      cloudinaryStatus === 404 ? 400 : 502,
+    );
+  }
+
+  if (
+    asset.resource_type !== "image" ||
+    asset.public_id !== image.publicId ||
+    asset.secure_url !== image.url ||
+    !Number.isSafeInteger(asset.width) ||
+    asset.width !== image.width ||
+    !Number.isSafeInteger(asset.height) ||
+    asset.height !== image.height ||
+    !Number.isSafeInteger(asset.bytes) ||
+    asset.bytes <= 0 ||
+    asset.bytes > MAX_PRODUCT_IMAGE_SIZE ||
+    typeof asset.format !== "string" ||
+    !ALLOWED_IMAGE_FORMATS.has(asset.format.toLowerCase())
+  ) {
+    throw new AppError("Activity image verification failed.", 400);
+  }
+};
+
 export const deleteUnusedImageAsset = async (
   purpose: UploadPurpose,
   publicId: string,

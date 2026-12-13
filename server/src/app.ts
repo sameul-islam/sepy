@@ -5,6 +5,7 @@ import errorHandler from "./middleware/errorHandler.js";
 import notFound from "./middleware/notFound.js";
 import healthRoutes from "./routes/health.routes.js";
 import categoryRoutes from "./routes/category.routes.js";
+import activityRoutes from "./routes/activity.routes.js";
 import productRoutes from "./routes/product.routes.js";
 import variantRoutes from "./routes/variant.routes.js";
 import authRoutes from "./routes/auth.routes.js";
@@ -36,6 +37,7 @@ app.use(cookieParser());
 
 app.use("/api/v1/health", healthRoutes);
 app.use("/api/v1/categories", categoryRoutes);
+app.use("/api/v1/activities", activityRoutes);
 app.use("/api/v1/products", productRoutes);
 app.use("/api/v1/variants", variantRoutes);
 app.use("/api/v1/auth", authRoutes);
