@@ -322,3 +322,73 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
     );
   }
 }
+
+export async function DELETE(request: NextRequest, context: RouteContext) {
+  const { id } = await context.params;
+
+  if (!isValidProductId(id)) {
+    return jsonResponse(
+      {
+        success: false,
+        message: "Invalid product ID",
+      },
+      400,
+    );
+  }
+
+  if (!isValidOrigin(request)) {
+    return jsonResponse(
+      {
+        success: false,
+        message: "Forbidden request origin",
+      },
+      403,
+    );
+  }
+
+  const accessToken = getAccessToken(request);
+
+  if (!accessToken) {
+    return jsonResponse(
+      {
+        success: false,
+        message: "Authentication required",
+      },
+      401,
+    );
+  }
+
+  const backendUrl = getBackendUrl();
+
+  if (!backendUrl) {
+    return jsonResponse(
+      {
+        success: false,
+        message: "Server configuration error",
+      },
+      500,
+    );
+  }
+
+  try {
+    const response = await fetch(`${backendUrl}/api/v1/products/${id}`, {
+      method: "DELETE",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        Accept: "application/json",
+      },
+      cache: "no-store",
+      signal: AbortSignal.timeout(60_000),
+    });
+
+    return await forwardResponse(response);
+  } catch {
+    return jsonResponse(
+      {
+        success: false,
+        message: "Product service is unavailable",
+      },
+      502,
+    );
+  }
+}

@@ -3,7 +3,15 @@ import { randomUUID } from "node:crypto";
 import { env } from "../config/env.js";
 import AppError from "../utils/AppError.js";
 
-const UPLOAD_FOLDER = "sepy/products";
+import Product from "../models/Product.js";
+import Category from "../models/Category.js";
+
+const UPLOAD_FOLDERS = {
+  product: "sepy/products",
+  category: "sepy/categories",
+} as const;
+
+export type UploadPurpose = keyof typeof UPLOAD_FOLDERS;
 
 const cloudinaryConfig = {
   cloud_name: env.CLOUDINARY_CLOUD_NAME,
@@ -23,33 +31,35 @@ export interface CloudinaryUploadSignature {
   overwrite: false;
 }
 
-export const createProductImageUploadSignature =
-  (): CloudinaryUploadSignature => {
-    const timestamp = Math.floor(Date.now() / 1000);
-    const publicId = randomUUID();
+export const createImageUploadSignature = (
+  purpose: UploadPurpose,
+): CloudinaryUploadSignature => {
+  const timestamp = Math.floor(Date.now() / 1000);
+  const publicId = randomUUID();
+  const folder = UPLOAD_FOLDERS[purpose];
 
-    const paramsToSign = {
-      folder: UPLOAD_FOLDER,
-      overwrite: false,
-      public_id: publicId,
-      timestamp,
-    };
-
-    const signature = cloudinary.utils.api_sign_request(
-      paramsToSign,
-      env.CLOUDINARY_API_SECRET,
-    );
-
-    return {
-      cloudName: env.CLOUDINARY_CLOUD_NAME,
-      apiKey: env.CLOUDINARY_API_KEY,
-      timestamp,
-      folder: UPLOAD_FOLDER,
-      publicId,
-      signature,
-      overwrite: false,
-    };
+  const paramsToSign = {
+    folder,
+    overwrite: false,
+    public_id: publicId,
+    timestamp,
   };
+
+  const signature = cloudinary.utils.api_sign_request(
+    paramsToSign,
+    env.CLOUDINARY_API_SECRET,
+  );
+
+  return {
+    cloudName: env.CLOUDINARY_CLOUD_NAME,
+    apiKey: env.CLOUDINARY_API_KEY,
+    timestamp,
+    folder,
+    publicId,
+    signature,
+    overwrite: false,
+  };
+};
 
 const MAX_PRODUCT_IMAGE_SIZE = 10 * 1024 * 1024;
 
@@ -127,4 +137,128 @@ export const verifyProductImageAssets = async (
       throw new AppError("Product image verification failed.", 400);
     }
   }
+};
+
+export const deleteUnusedImageAsset = async (
+  purpose: UploadPurpose,
+  publicId: string,
+) => {
+  const expectedPrefix = `${UPLOAD_FOLDERS[purpose]}/`;
+
+  if (!publicId.startsWith(expectedPrefix)) {
+    throw new AppError("Invalid image asset reference.", 400);
+  }
+
+  let asset;
+
+  try {
+    asset = await cloudinary.api.resource(publicId, {
+      resource_type: "image",
+    });
+  } catch (error) {
+    const status =
+      typeof error === "object" && error !== null && "http_code" in error
+        ? error.http_code
+        : undefined;
+
+    if (status === 404) {
+      return {
+        deleted: false,
+        alreadyDeleted: true,
+      };
+    }
+
+    throw new AppError(
+      "Unable to verify the image asset with Cloudinary.",
+      502,
+    );
+  }
+
+  if (
+    asset.resource_type !== "image" ||
+    asset.public_id !== publicId ||
+    typeof asset.secure_url !== "string" ||
+    !asset.secure_url.startsWith("https://res.cloudinary.com/")
+  ) {
+    throw new AppError("Invalid Cloudinary image asset.", 400);
+  }
+
+  // Never delete an image that is referenced by any product.
+  const productReference = await Product.exists({
+    $or: [{ "images.publicId": publicId }, { "images.url": asset.secure_url }],
+  });
+
+  if (productReference) {
+    throw new AppError("This image is still being used by a product.", 409);
+  }
+
+  // Category images currently store URLs rather than public IDs.
+  const categoryReference = await Category.exists({
+    $or: [
+      { "images.women": asset.secure_url },
+      { "images.men": asset.secure_url },
+      { "images.default": asset.secure_url },
+    ],
+  });
+
+  if (categoryReference) {
+    throw new AppError("This image is still being used by a category.", 409);
+  }
+
+  let result;
+
+  try {
+    result = await cloudinary.uploader.destroy(publicId, {
+      resource_type: "image",
+      invalidate: true,
+    });
+  } catch {
+    throw new AppError("Unable to delete the Cloudinary image.", 502);
+  }
+
+  if (result.result !== "ok" && result.result !== "not found") {
+    throw new AppError("Cloudinary could not delete the image.", 502);
+  }
+
+  return {
+    deleted: result.result === "ok",
+    alreadyDeleted: result.result === "not found",
+  };
+};
+
+export interface CloudinaryListedImageAsset {
+  publicId: string;
+  secureUrl: string;
+  createdAt: string;
+}
+
+export const listCloudinaryImageAssets = async (
+  purpose: UploadPurpose,
+  nextCursor?: string,
+): Promise<{
+  assets: CloudinaryListedImageAsset[];
+  nextCursor?: string;
+}> => {
+  const response = await cloudinary.api.resources({
+    resource_type: "image",
+    type: "upload",
+    prefix: `${UPLOAD_FOLDERS[purpose]}/`,
+    max_results: 500,
+    ...(nextCursor ? { next_cursor: nextCursor } : {}),
+  });
+
+  return {
+    assets: response.resources.map(
+      (resource: {
+        public_id: string;
+        secure_url: string;
+        created_at: string;
+      }) => ({
+        publicId: resource.public_id,
+        secureUrl: resource.secure_url,
+        createdAt: resource.created_at,
+      }),
+    ),
+    ...(response.next_cursor ? { nextCursor: response.next_cursor } : {}),
+  };
 };

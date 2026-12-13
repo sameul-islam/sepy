@@ -21,6 +21,7 @@ import AppError from "../utils/AppError.js";
 import Variant from "../models/Variant.js";
 
 import { verifyProductImageAssets } from "./cloudinary.service.js";
+import { enqueueCloudinaryCleanupBatch } from "./cloudinary-cleanup-queue.service.js";
 
 export const getActiveProducts = async (query: ProductListQuery) => {
   const {
@@ -917,6 +918,40 @@ export const updateProduct = async (
         throw new AppError("Product not found", 404);
       }
 
+      // Queue old product images that are no longer retained.
+      if (input.images !== undefined) {
+        const retainedPublicIds = new Set(
+          input.images
+            .map((image) => image.publicId)
+            .filter(
+              (publicId): publicId is string => typeof publicId === "string",
+            ),
+        );
+
+        const removedPublicIds = [
+          ...new Set(
+            existingProduct.images
+              .map((image) => image.publicId)
+              .filter(
+                (publicId): publicId is string =>
+                  typeof publicId === "string" &&
+                  /^sepy\/products\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+                    publicId,
+                  ) &&
+                  !retainedPublicIds.has(publicId),
+              ),
+          ),
+        ];
+
+        await enqueueCloudinaryCleanupBatch(
+          removedPublicIds.map((publicId) => ({
+            purpose: "product" as const,
+            publicId,
+          })),
+          session,
+        );
+      }
+
       await syncProductSearchData(updatedProduct._id, { session });
     });
 
@@ -924,7 +959,7 @@ export const updateProduct = async (
       .populate({
         path: "category",
         select: "name slug isActive",
-      })
+      })  
       .lean();
 
     if (!product) {
@@ -1196,5 +1231,66 @@ export const getAdminProductById = async (productId: string) => {
   return {
     ...product,
     variants,
+  };
+};
+
+export const deleteProduct = async (productId: string) => {
+  const session = await Product.startSession();
+
+  let imagePublicIds: string[] = [];
+
+  try {
+    await session.withTransaction(async () => {
+      const product = await Product.findById(productId)
+        .select("images")
+        .session(session)
+        .lean();
+
+      if (!product) {
+        throw new AppError("Product not found", 404);
+      }
+
+      // Keep only valid SEPY product image public IDs.
+      imagePublicIds = [
+        ...new Set(
+          product.images
+            .map((image) => image.publicId)
+            .filter(
+              (publicId): publicId is string =>
+                typeof publicId === "string" &&
+                /^sepy\/products\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+                  publicId,
+                ),
+            ),
+        ),
+      ];
+
+      // Delete all variants belonging to this product.
+      await Variant.deleteMany({ product: product._id }, { session });
+
+      // Delete the product itself.
+      const result = await Product.deleteOne({ _id: product._id }, { session });
+
+      if (result.deletedCount !== 1) {
+        throw new AppError("Product could not be deleted", 409);
+      }
+
+      // Persist cleanup tasks in the same transaction.
+      await enqueueCloudinaryCleanupBatch(
+        imagePublicIds.map((publicId) => ({
+          purpose: "product" as const,
+          publicId,
+        })),
+        session,
+      );
+    });
+  } finally {
+    await session.endSession();
+  }
+
+  return {
+    deleted: true,
+    deletedVariants: true,
+    cleanupQueued: imagePublicIds.length,
   };
 };

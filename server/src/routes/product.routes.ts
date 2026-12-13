@@ -10,6 +10,7 @@ import { getProductBySlug } from "../controllers/product-details.controller.js";
 import { createProductController } from "../controllers/create-product.controller.js";
 import { updateProductController } from "../controllers/update-product.controller.js";
 import { getAdminProductByIdController } from "../controllers/admin-product-details.controller.js";
+import { deleteProductController } from "../controllers/delete-product.controller.js";
 import {
   productSlugParamsSchema,
   productIdParamsSchema,
@@ -93,6 +94,22 @@ router.get(
   getAdminProductByIdController,
 );
 router.get("/:slug", validate(getProductBySlugSchema), getProductBySlug);
+
+router.delete(
+  "/:id",
+  requireAdmin,
+  validate(
+    z
+      .object({
+        body: z.object({}).strict().default({}),
+        params: productIdParamsSchema,
+        query: z.object({}).strict(),
+      })
+      .strict(),
+  ),
+  deleteProductController,
+);
+
 router.patch(
   "/:id",
   requireAdmin,

@@ -3,7 +3,12 @@ import { NextRequest, NextResponse } from "next/server";
 export const runtime = "nodejs";
 
 const ACCESS_COOKIE = "sepy_admin_access";
-const UPLOAD_FOLDER = "sepy/products";
+const UPLOAD_FOLDERS = {
+  product: "sepy/products",
+  category: "sepy/categories",
+} as const;
+
+type UploadPurpose = keyof typeof UPLOAD_FOLDERS;
 
 function jsonResponse(body: unknown, status: number) {
   return NextResponse.json(body, {
@@ -43,6 +48,38 @@ function isValidAccessToken(token: string | undefined): token is string {
 }
 
 export async function POST(request: NextRequest) {
+  // 0. Validate the upload purpose.
+  let purpose: UploadPurpose = "product";
+
+  try {
+    const body: unknown = await request.json();
+
+    if (
+      !isRecord(body) ||
+      Object.keys(body).some((key) => key !== "purpose") ||
+      (body.purpose !== undefined &&
+        body.purpose !== "product" &&
+        body.purpose !== "category")
+    ) {
+      return jsonResponse(
+        {
+          success: false,
+          message: "Invalid upload purpose",
+        },
+        400,
+      );
+    }
+
+    purpose = body.purpose === "category" ? "category" : "product";
+  } catch {
+    return jsonResponse(
+      {
+        success: false,
+        message: "Invalid upload request",
+      },
+      400,
+    );
+  }
   // 1. Validate the request origin.
   if (!isValidOrigin(request)) {
     return jsonResponse(
@@ -113,7 +150,7 @@ export async function POST(request: NextRequest) {
           "Content-Type": "application/json",
           Origin: adminOrigin,
         },
-        body: JSON.stringify({}),
+        body: JSON.stringify({ purpose }),
         cache: "no-store",
         signal: upstreamSignal,
       },
@@ -203,7 +240,7 @@ export async function POST(request: NextRequest) {
     !data.apiKey.trim() ||
     !Number.isSafeInteger(data.timestamp) ||
     typeof data.folder !== "string" ||
-    data.folder !== UPLOAD_FOLDER ||
+    data.folder !== UPLOAD_FOLDERS[purpose] ||
     typeof data.publicId !== "string" ||
     !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
       data.publicId,
