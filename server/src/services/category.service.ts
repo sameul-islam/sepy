@@ -521,12 +521,7 @@ export const updateCategory = async (
                   key as keyof typeof existingCategory.images
                 ];
 
-              if (
-                typeof oldUrl !== "string" ||
-                !oldUrl ||
-                oldUrl === value ||
-                (value !== null && value !== undefined)
-              ) {
+              if (typeof oldUrl !== "string" || !oldUrl || oldUrl === value) {
                 return [];
               }
 
