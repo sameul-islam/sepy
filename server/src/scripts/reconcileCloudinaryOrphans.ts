@@ -199,9 +199,6 @@ async function reconcilePurpose(
     nextCursor = result.nextCursor;
   } while (nextCursor);
 
-  console.info(
-    `Cloudinary ${purpose} scan completed. Scanned: ${scanned}, queued: ${queued}, wouldQueue: ${wouldQueue}, referenced/skipped: ${skipped}`,
-  );
   console.info("\n========== CLOUDINARY RECONCILIATION REPORT ==========");
   console.info(`Purpose: ${purpose}`);
   console.info(`Total scanned: ${scanned}`);
