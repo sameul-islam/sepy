@@ -211,6 +211,48 @@ export async function POST(request: NextRequest, context: RouteContext) {
   return jsonResponse(data, backendResponse.status);
 }
 
+export async function DELETE(request: NextRequest, context: RouteContext) {
+  const validated = await validateRequest(request, context);
+
+  if ("error" in validated) return validated.error;
+
+  let backendResponse: Response;
+
+  try {
+    backendResponse = await fetch(
+      `${validated.backendUrl}/api/v1/activities/admin/${validated.id}`,
+      {
+        method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${validated.accessToken}`,
+          Accept: "application/json",
+        },
+        cache: "no-store",
+        signal: AbortSignal.timeout(10_000),
+      },
+    );
+  } catch {
+    return jsonResponse(
+      { success: false, message: "Activity service unavailable" },
+      502,
+    );
+  }
+
+  const data = await parseBackendResponse(backendResponse);
+
+  if (!backendResponse.ok) {
+    return jsonResponse(
+      {
+        success: false,
+        message: getErrorMessage(data, "Unable to delete activity"),
+      },
+      getBackendStatus(backendResponse.status),
+    );
+  }
+
+  return jsonResponse(data, backendResponse.status);
+}
+
 export async function GET(request: NextRequest, context: RouteContext) {
   const validated = await validateRequest(request, context);
 

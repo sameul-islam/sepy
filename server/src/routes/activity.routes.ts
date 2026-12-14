@@ -6,6 +6,7 @@ import {
   createActivityController,
   updateActivityController,
   deactivateActivityController,
+  deleteActivityController,
   getActivityUsageController,
   getHomepageActivitiesController,
   getAdminHomepageActivitiesController,
@@ -68,6 +69,13 @@ router.get(
   requireAdmin,
   validate(activityIdSchema),
   getActivityUsageController,
+);
+
+router.delete(
+  "/admin/:id",
+  requireAdmin,
+  validate(activityIdSchema),
+  deleteActivityController,
 );
 
 router.patch(

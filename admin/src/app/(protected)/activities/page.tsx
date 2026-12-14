@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import {
   LuActivity,
@@ -13,6 +13,7 @@ import {
   LuX,
   LuArrowUpDown,
   LuPower,
+  LuTrash2,
 } from "react-icons/lu";
 
 import CustomSelect from "@/components/ui/custom-select";
@@ -127,8 +128,15 @@ export default function ActivitiesPage() {
 
   const [uploadedPublicIds, setUploadedPublicIds] = useState<string[]>([]);
 
+  const pendingCleanupPublicIdsRef = useRef<Set<string>>(new Set());
+  const cleanupLockRef = useRef(false);
+
+  const [isCleaningImages, setIsCleaningImages] = useState(false);
+
   const [notice, setNotice] = useState("");
   const [noticeError, setNoticeError] = useState("");
+
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const queryString = new URLSearchParams({
     page: String(page),
@@ -238,6 +246,60 @@ export default function ActivitiesPage() {
     }
   }
 
+  async function retryPendingActivityImageCleanup(): Promise<boolean> {
+    if (cleanupLockRef.current) return false;
+
+    const publicIds = [...pendingCleanupPublicIdsRef.current];
+
+    if (publicIds.length === 0) {
+      setNoticeError("");
+      return true;
+    }
+
+    cleanupLockRef.current = true;
+    setIsCleaningImages(true);
+    setNoticeError("");
+
+    try {
+      const results = await Promise.allSettled(
+        publicIds.map((publicId) => queueImageCleanup(publicId)),
+      );
+
+      const failedIds = new Set<string>();
+
+      results.forEach((result, index) => {
+        const publicId = publicIds[index];
+
+        if (result.status === "rejected") {
+          failedIds.add(publicId);
+        } else {
+          pendingCleanupPublicIdsRef.current.delete(publicId);
+        }
+      });
+
+      if (failedIds.size > 0) {
+        setNoticeError(
+          `${failedIds.size} image cleanup request(s) are still pending. Please retry.`,
+        );
+
+        return false;
+      }
+
+      return true;
+    } catch (error) {
+      setNoticeError(
+        error instanceof Error
+          ? error.message
+          : "Unable to clean up activity images. Please retry.",
+      );
+
+      return false;
+    } finally {
+      cleanupLockRef.current = false;
+      setIsCleaningImages(false);
+    }
+  }
+
   async function cleanupUnusedUploads(keepPublicId?: string) {
     const unusedIds = uploadedPublicIds.filter(
       (publicId) => publicId !== keepPublicId,
@@ -245,23 +307,21 @@ export default function ActivitiesPage() {
 
     if (unusedIds.length === 0) return;
 
-    const results = await Promise.allSettled(
-      unusedIds.map((publicId) => queueImageCleanup(publicId)),
+    unusedIds.forEach((publicId) => {
+      pendingCleanupPublicIdsRef.current.add(publicId);
+    });
+
+    await retryPendingActivityImageCleanup();
+
+    const successfullyQueuedIds = unusedIds.filter(
+      (publicId) => !pendingCleanupPublicIdsRef.current.has(publicId),
     );
 
-    const failedCount = results.filter(
-      (result) => result.status === "rejected",
-    ).length;
-
-    if (failedCount > 0) {
-      setNoticeError(
-        `${failedCount} unused image cleanup request(s) could not be queued. Please check the cleanup queue before retrying.`,
+    if (successfullyQueuedIds.length > 0) {
+      setUploadedPublicIds((current) =>
+        current.filter((id) => !successfullyQueuedIds.includes(id)),
       );
     }
-
-    setUploadedPublicIds((current) =>
-      current.filter((id) => !unusedIds.includes(id)),
-    );
   }
 
   async function openCreateModal() {
@@ -439,6 +499,52 @@ export default function ActivitiesPage() {
     }
   }
 
+  async function handleDeleteActivity(activity: Activity) {
+    const confirmed = window.confirm(
+      `Permanently delete "${activity.name}"?\n\nThis action cannot be undone.\n\nThe activity must not be assigned to any product or selected on the Homepage. Its image will be queued for Cloudinary cleanup.`,
+    );
+
+    if (!confirmed) return;
+
+    setDeletingId(activity._id);
+    setNotice("");
+    setNoticeError("");
+
+    try {
+      const response = await fetch(`/api/activities/${activity._id}`, {
+        method: "DELETE",
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: {
+          Accept: "application/json",
+        },
+      });
+
+      if (response.status === 401) {
+        handleUnauthorized();
+        return;
+      }
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Unable to delete activity.");
+      }
+
+      setNotice(
+        `"${activity.name}" has been permanently deleted. Its image cleanup has been queued.`,
+      );
+
+      setRefreshKey((current) => current + 1);
+    } catch (err) {
+      setNoticeError(
+        err instanceof Error ? err.message : "Unable to delete activity.",
+      );
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
   async function handleDeactivate(activity: Activity) {
     const confirmed = window.confirm(
       `Deactivate "${activity.name}"?\n\nThis activity will no longer appear on the public Homepage. Existing product assignments will be preserved.`,
@@ -558,9 +664,18 @@ export default function ActivitiesPage() {
       {noticeError && (
         <div
           role="alert"
-          className="border border-red-200 bg-red-50 px-4 py-3 text-xs font-semibold text-red-700"
+          className="flex flex-col gap-3 border border-red-200 bg-red-50 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
         >
-          {noticeError}
+          <p className="text-xs font-semibold text-red-700">{noticeError}</p>
+
+          <button
+            type="button"
+            onClick={() => void retryPendingActivityImageCleanup()}
+            disabled={isCleaningImages}
+            className="shrink-0 text-xs font-bold text-red-700 underline disabled:opacity-50"
+          >
+            {isCleaningImages ? "Retrying..." : "Retry cleanup"}
+          </button>
         </div>
       )}
 
@@ -719,7 +834,7 @@ export default function ActivitiesPage() {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between gap-4 sm:w-52 sm:shrink-0">
+                <div className="flex items-center justify-between gap-4 sm:shrink-0">
                   <span
                     className={`inline-flex items-center px-2.5 py-1 text-[9px] font-bold uppercase tracking-wider ${
                       activity.isActive
@@ -751,6 +866,20 @@ export default function ActivitiesPage() {
                         <LuPower size={15} />
                       </button>
                     )}
+                    <button
+                      type="button"
+                      onClick={() => void handleDeleteActivity(activity)}
+                      disabled={deletingId !== null}
+                      aria-label={`Delete ${activity.name}`}
+                      title="Permanently delete activity"
+                      className="inline-flex size-9 items-center justify-center rounded-lg border border-red-200 text-red-600 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      {deletingId === activity._id ? (
+                        <span className="size-4 animate-spin rounded-full border-2 border-red-200 border-t-red-600" />
+                      ) : (
+                        <LuTrash2 size={15} />
+                      )}
+                    </button>
                   </div>
                 </div>
               </article>

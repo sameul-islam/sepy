@@ -6,6 +6,7 @@ import {
   createActivity,
   updateActivity,
   deactivateActivity,
+  deleteActivity,
   getActivityUsage,
   getHomepageActivities,
   getAdminHomepageActivityConfig,
@@ -177,6 +178,24 @@ export const updateHomepageActivitiesController = async (
     const config = await updateHomepageActivities(body);
 
     sendSuccess(res, 200, "Homepage activities updated successfully", config);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const deleteActivityController = async (
+  _req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const { params } = res.locals.validatedData as {
+      params: { id: string };
+    };
+
+    const result = await deleteActivity(params.id);
+
+    sendSuccess(res, 200, "Activity deleted successfully", result);
   } catch (error) {
     next(error);
   }

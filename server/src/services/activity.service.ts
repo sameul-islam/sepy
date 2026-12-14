@@ -21,7 +21,10 @@ import {
   type ActivityImageAssetInput,
 } from "./cloudinary.service.js";
 
-import { enqueueCloudinaryCleanup } from "./cloudinary-cleanup-queue.service.js";
+import {
+  enqueueCloudinaryCleanup,
+  enqueueCloudinaryCleanupBatch,
+} from "./cloudinary-cleanup-queue.service.js";
 
 const ACTIVITY_IMAGE_PUBLIC_ID_PATTERN =
   /^sepy\/activities\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -361,6 +364,84 @@ export const deactivateActivity = async (activityId: string) => {
   }
 
   return activity;
+};
+
+// Admin: permanently delete an unused activity.
+export const deleteActivity = async (activityId: string) => {
+  const session = await mongoose.startSession();
+
+  let cleanupPublicIds: string[] = [];
+
+  try {
+    await session.withTransaction(async () => {
+      const activity = await Activity.findById(activityId)
+        .session(session)
+        .lean();
+
+      if (!activity) {
+        throw new AppError("Activity not found.", 404);
+      }
+
+      // Protect existing product assignments.
+      const productReference = await Product.exists({
+        "details.activity": activity.slug,
+      }).session(session);
+
+      if (productReference) {
+        throw new AppError(
+          "This activity cannot be deleted because products are using it.",
+          409,
+        );
+      }
+
+      // Protect homepage configuration.
+      const homepageReference = await HomepageActivityConfig.exists({
+        _id: HOMEPAGE_ACTIVITY_CONFIG_ID,
+        activities: activity._id,
+      }).session(session);
+
+      if (homepageReference) {
+        throw new AppError(
+          "Remove this activity from homepage configuration before deleting it.",
+          409,
+        );
+      }
+
+      // Collect only valid Activity Cloudinary assets.
+      if (
+        activity.image?.publicId &&
+        ACTIVITY_IMAGE_PUBLIC_ID_PATTERN.test(activity.image.publicId)
+      ) {
+        cleanupPublicIds = [activity.image.publicId];
+      }
+
+      // Delete the Activity inside the transaction.
+      const deletion = await Activity.deleteOne(
+        { _id: activity._id },
+        { session },
+      );
+
+      if (deletion.deletedCount !== 1) {
+        throw new AppError("Activity deletion failed.", 500);
+      }
+
+      // Queue image cleanup in the same transaction.
+      await enqueueCloudinaryCleanupBatch(
+        cleanupPublicIds.map((publicId) => ({
+          purpose: "activity" as const,
+          publicId,
+        })),
+        session,
+      );
+    });
+  } finally {
+    await session.endSession();
+  }
+
+  return {
+    deleted: true,
+    cleanupQueued: cleanupPublicIds.length,
+  };
 };
 
 // Check whether products still reference an activity name.
