@@ -1,60 +1,21 @@
-
 import "dotenv/config";
 
 import mongoose, { type ClientSession, type Types } from "mongoose";
 
 import connectDatabase from "../config/database.js";
-import type { ProductActivity } from "../constants/product-activities.js";
+import Activity from "../models/Activity.js";
 import Product from "../models/Product.js";
 
-type ActivityMapping = {
-  name: string;
-  activity: readonly ProductActivity[];
+const LEGACY_ACTIVITY_MAP: Record<string, string> = {
+  Training: "training",
+  Running: "running",
+  "Yoga & Studio": "yoga-studio",
+  "Everyday Movement": "everyday-movement",
 };
 
-const PRODUCT_ACTIVITY_MAP = [
-  { name: "SEPY Essential Performance Cap", activity: ["Everyday Movement"] },
-  { name: "SEPY Studio Essential Crewneck", activity: ["Everyday Movement"] },
-  { name: "SEPY Essential Unisex T-Shirt", activity: ["Everyday Movement"] },
-  { name: "SEPY Skyline Casual Shirt", activity: [] },
-  { name: "SEPY Heritage Rugby Polo", activity: [] },
-  { name: "SEPY Flex Training Shorts", activity: ["Training"] },
-  { name: "SEPY Motion Essential Sweatpants", activity: ["Everyday Movement"] },
-  { name: "SEPY Core Performance T-Shirt", activity: ["Training"] },
-  { name: "SEPY Essential Pullover Hoodie", activity: ["Everyday Movement"] },
-  { name: "SEPY Motion Training Shorts", activity: ["Training"] },
-  { name: "SEPY Core Knit Sweater", activity: ["Everyday Movement"] },
-  { name: "SEPY Heritage Varsity Jacket", activity: ["Everyday Movement"] },
-  { name: "SEPY Flow Performance Joggers", activity: ["Training"] },
-  {
-    name: "SEPY Mini Sculpt Sports Bra",
-    activity: ["Training", "Running", "Yoga & Studio"],
-  },
-  {
-    name: "SEPY Sculpt Performance Tank",
-    activity: ["Training", "Yoga & Studio"],
-  },
-] as const satisfies readonly ActivityMapping[];
+const REQUIRED_ACTIVITY_SLUGS = Object.values(LEGACY_ACTIVITY_MAP);
 
-const EXPECTED_CURRENT_ACTIVITY: Record<string, readonly string[]> = {
-  "SEPY Essential Performance Cap": ["Activewear", "Everyday wear"],
-  "SEPY Studio Essential Crewneck": ["Activewear", "Everyday wear"],
-  "SEPY Essential Unisex T-Shirt": ["Activewear", "Everyday wear"],
-  "SEPY Skyline Casual Shirt": ["Everyday wear", "Activewear"],
-  "SEPY Heritage Rugby Polo": ["Activewear", "Everyday wear"],
-  "SEPY Flex Training Shorts": ["Training", "Activewear", "Everyday wear"],
-  "SEPY Motion Essential Sweatpants": ["Activewear", "Everyday wear"],
-  "SEPY Core Performance T-Shirt": ["Everyday wear", "Activewear"],
-  "SEPY Essential Pullover Hoodie": ["Activewear", "Everyday wear"],
-  "SEPY Motion Training Shorts": ["Activewear", "Training"],
-  "SEPY Core Knit Sweater": ["Activewear", "Everyday wear"],
-  "SEPY Heritage Varsity Jacket": ["Activewear", "Everyday wear"],
-  "SEPY Flow Performance Joggers": ["Activewear", "Everyday wear"],
-  "SEPY Mini Sculpt Sports Bra": ["Activewear"],
-  "SEPY Sculpt Performance Tank": ["Activewear", "Everyday wear"],
-};
-
-type MigrationProduct = {
+type ProductRecord = {
   _id: Types.ObjectId;
   name: string;
   details?: {
@@ -62,162 +23,184 @@ type MigrationProduct = {
   };
 };
 
-function normalizeActivities(activities: readonly string[]): string[] {
-  return [...activities].sort();
-}
+type MigrationEntry = {
+  id: string;
+  name: string;
+  current: string[];
+  proposed: string[];
+};
 
-function activitiesMatch(
-  first: readonly string[],
-  second: readonly string[],
-): boolean {
-  return (
-    JSON.stringify(normalizeActivities(first)) ===
-    JSON.stringify(normalizeActivities(second))
-  );
-}
+type MigrationPlan = {
+  entries: MigrationEntry[];
+  changedCount: number;
+  unchangedCount: number;
+};
 
 async function buildMigrationPlan(
   session?: ClientSession,
-): Promise<MigrationProduct[]> {
-  let query = Product.find({
-    name: {
-      $in: PRODUCT_ACTIVITY_MAP.map((item) => item.name),
-    },
-  })
+): Promise<MigrationPlan> {
+  let productQuery = Product.find({})
     .select("_id name details.activity")
+    .sort({ _id: 1 })
+    .lean();
+
+  let activityQuery = Activity.find({
+    slug: { $in: REQUIRED_ACTIVITY_SLUGS },
+  })
+    .select("name slug isActive")
+    .sort({ slug: 1 })
     .lean();
 
   if (session) {
-    query = query.session(session);
+    productQuery = productQuery.session(session);
+    activityQuery = activityQuery.session(session);
   }
 
-  const products = (await query) as MigrationProduct[];
+  const products = (await productQuery) as ProductRecord[];
 
-  if (products.length !== PRODUCT_ACTIVITY_MAP.length) {
+  const activities = (await activityQuery) as {
+    name: string;
+    slug: string;
+    isActive: boolean;
+  }[];
+
+  const activityMap = new Map(
+    activities.map((activity) => [activity.slug, activity]),
+  );
+
+  const missingSlugs = REQUIRED_ACTIVITY_SLUGS.filter(
+    (slug) => !activityMap.has(slug),
+  );
+
+  if (missingSlugs.length > 0) {
     throw new Error(
-      `Expected ${PRODUCT_ACTIVITY_MAP.length} products, but found ${products.length}. Migration stopped.`,
+      `Required Activities are missing: ${missingSlugs.join(", ")}`,
     );
   }
 
-  const productByName = new Map(
-    products.map((product) => [product.name, product]),
+  const inactiveActivities = activities.filter(
+    (activity) => !activity.isActive,
   );
 
-  if (productByName.size !== PRODUCT_ACTIVITY_MAP.length) {
+  if (inactiveActivities.length > 0) {
     throw new Error(
-      "Duplicate product names were found. Migration stopped.",
+      `Required Activities are inactive: ${inactiveActivities
+        .map((activity) => activity.slug)
+        .join(", ")}`,
     );
   }
 
-  for (const mapping of PRODUCT_ACTIVITY_MAP) {
-    if (!productByName.has(mapping.name)) {
-      throw new Error(`Product not found: ${mapping.name}`);
-    }
-  }
-
-  return products;
-}
-
-function verifyExpectedCurrentActivities(
-  products: MigrationProduct[],
-): void {
-  const productByName = new Map(
-    products.map((product) => [product.name, product]),
-  );
-
-  for (const [name, expectedActivities] of Object.entries(
-    EXPECTED_CURRENT_ACTIVITY,
-  )) {
-    const product = productByName.get(name);
-
-    if (!product) {
-      throw new Error(`Product not found during snapshot verification: ${name}`);
-    }
-
-    const currentActivities = product.details?.activity ?? [];
-
-    if (!activitiesMatch(currentActivities, expectedActivities)) {
-      throw new Error(
-        [
-          `Activity snapshot mismatch for "${name}".`,
-          `Expected: ${expectedActivities.join(", ") || "None"}`,
-          `Current: ${currentActivities.join(", ") || "None"}`,
-          "Migration stopped to prevent overwriting unexpected changes.",
-        ].join("\n"),
-      );
-    }
-  }
-}
-
-function printMigrationPlan(products: MigrationProduct[]): void {
-  const productByName = new Map(
-    products.map((product) => [product.name, product]),
-  );
+  const entries: MigrationEntry[] = [];
 
   let changedCount = 0;
   let unchangedCount = 0;
 
-  console.log(
-    "\n========== PRODUCT ACTIVITY MIGRATION ==========\n",
-  );
+  for (const product of products) {
+    const current = product.details?.activity ?? [];
 
-  for (const mapping of PRODUCT_ACTIVITY_MAP) {
-    const product = productByName.get(mapping.name);
+    const proposed = current.map((value) => {
+      const mapped = LEGACY_ACTIVITY_MAP[value];
 
-    if (!product) {
-      throw new Error(`Product not found: ${mapping.name}`);
+      if (mapped) {
+        return mapped;
+      }
+
+      if (activityMap.has(value)) {
+        return value;
+      }
+
+      throw new Error(
+        `Unmapped Activity "${value}" found in product "${product.name}".`,
+      );
+    });
+
+    if (new Set(proposed).size !== proposed.length) {
+      throw new Error(
+        `Duplicate Activity values found in product "${product.name}".`,
+      );
     }
 
-    const current = product.details?.activity ?? [];
-    const proposed = [...mapping.activity];
-
-    const changed = !activitiesMatch(current, proposed);
+    const changed = JSON.stringify(current) !== JSON.stringify(proposed);
 
     if (changed) {
-      changedCount += 1;
+      changedCount++;
     } else {
-      unchangedCount += 1;
+      unchangedCount++;
     }
 
-    console.log(`${changed ? "[UPDATE]" : "[UNCHANGED]"} ${product.name}`);
-    console.log(`  Current:   ${current.join(", ") || "None"}`);
-    console.log(`  Proposed:  ${proposed.join(", ") || "None"}\n`);
+    entries.push({
+      id: product._id.toString(),
+      name: product.name,
+      current,
+      proposed,
+    });
   }
 
-  console.log("Summary:");
-  console.log(`  Total products: ${PRODUCT_ACTIVITY_MAP.length}`);
-  console.log(`  Products to update: ${changedCount}`);
-  console.log(`  Already matching: ${unchangedCount}`);
+  return {
+    entries,
+    changedCount,
+    unchangedCount,
+  };
+}
+
+function printMigrationPlan(plan: MigrationPlan): void {
+  console.log("\n========== PRODUCT ACTIVITY MIGRATION ==========\n");
+
+  for (const entry of plan.entries) {
+    const changed =
+      JSON.stringify(entry.current) !== JSON.stringify(entry.proposed);
+
+    console.log(`${changed ? "[UPDATE]" : "[UNCHANGED]"} ${entry.name}`);
+    console.log(`  Current:  ${entry.current.join(", ") || "None"}`);
+    console.log(`  Proposed: ${entry.proposed.join(", ") || "None"}`);
+    console.log("---------------------------------------------");
+  }
+
+  console.log("\nSUMMARY:");
+  console.log(`Total products: ${plan.entries.length}`);
+  console.log(`Products requiring updates: ${plan.changedCount}`);
+  console.log(`Products already matching: ${plan.unchangedCount}`);
+
   console.log("\nNo database changes have been made yet.");
   console.log("================================================\n");
 }
 
+function createSnapshot(plan: MigrationPlan): string {
+  return JSON.stringify(
+    plan.entries.map((entry) => ({
+      id: entry.id,
+      current: entry.current,
+    })),
+  );
+}
+
 async function applyMigration(
   session: ClientSession,
+  reviewedSnapshot: string,
 ): Promise<number> {
-  const freshProducts = await buildMigrationPlan(session);
+  const freshPlan = await buildMigrationPlan(session);
 
-  // Stop if the database no longer matches the reviewed dry-run snapshot.
-  verifyExpectedCurrentActivities(freshProducts);
-
-  const productByName = new Map(
-    freshProducts.map((product) => [product.name, product]),
-  );
+  // Prevent migration if data changed after the reviewed preview.
+  if (createSnapshot(freshPlan) !== reviewedSnapshot) {
+    throw new Error(
+      "Database changed after preview. Migration stopped. Run the preview again.",
+    );
+  }
 
   let updatedCount = 0;
 
-  for (const mapping of PRODUCT_ACTIVITY_MAP) {
-    const product = productByName.get(mapping.name);
-
-    if (!product) {
-      throw new Error(`Product not found during update: ${mapping.name}`);
+  for (const entry of freshPlan.entries) {
+    if (JSON.stringify(entry.current) === JSON.stringify(entry.proposed)) {
+      continue;
     }
 
     const result = await Product.updateOne(
-      { _id: product._id, name: mapping.name },
+      {
+        _id: new mongoose.Types.ObjectId(entry.id),
+      },
       {
         $set: {
-          "details.activity": [...mapping.activity],
+          "details.activity": entry.proposed,
         },
       },
       {
@@ -226,38 +209,22 @@ async function applyMigration(
       },
     );
 
-    if (result.matchedCount !== 1) {
+    if (result.matchedCount !== 1 || result.modifiedCount !== 1) {
       throw new Error(
-        `Could not safely update "${mapping.name}". Transaction will be rolled back.`,
+        `Could not safely update "${entry.name}". Transaction will be rolled back.`,
       );
     }
 
-    if (result.modifiedCount === 1) {
-      updatedCount += 1;
-    }
+    updatedCount++;
   }
 
-  // Verify every product inside the same transaction.
-  const verifiedProducts = await buildMigrationPlan(session);
-  const verifiedByName = new Map(
-    verifiedProducts.map((product) => [product.name, product]),
-  );
+  // Verify every Product again inside the transaction.
+  const verifiedPlan = await buildMigrationPlan(session);
 
-  for (const mapping of PRODUCT_ACTIVITY_MAP) {
-    const product = verifiedByName.get(mapping.name);
-
-    if (!product) {
+  for (const entry of verifiedPlan.entries) {
+    if (JSON.stringify(entry.current) !== JSON.stringify(entry.proposed)) {
       throw new Error(
-        `Verification failed: product not found: ${mapping.name}`,
-      );
-    }
-
-    const actual = product.details?.activity ?? [];
-    const expected = [...mapping.activity];
-
-    if (!activitiesMatch(actual, expected)) {
-      throw new Error(
-        `Activity verification failed for "${mapping.name}". Transaction will be rolled back.`,
+        `Verification failed for "${entry.name}". Transaction will be rolled back.`,
       );
     }
   }
@@ -271,16 +238,17 @@ async function main(): Promise<void> {
   await connectDatabase();
 
   try {
-    const products = await buildMigrationPlan();
+    const plan = await buildMigrationPlan();
 
-    printMigrationPlan(products);
+    printMigrationPlan(plan);
 
     if (!shouldApply) {
-      console.log(
-        'Dry-run only. Use "npx tsx src/scripts/migrateProductActivities.ts --apply" to execute the migration.',
-      );
+      console.log("DRY RUN SUCCESSFUL.");
+      console.log("No database changes were made.");
       return;
     }
+
+    const reviewedSnapshot = createSnapshot(plan);
 
     const session = await mongoose.startSession();
 
@@ -288,7 +256,7 @@ async function main(): Promise<void> {
 
     try {
       await session.withTransaction(async () => {
-        updatedCount = await applyMigration(session);
+        updatedCount = await applyMigration(session, reviewedSnapshot);
       });
     } finally {
       await session.endSession();
@@ -296,7 +264,7 @@ async function main(): Promise<void> {
 
     console.log("\n========== MIGRATION COMPLETED ==========");
     console.log(`Products updated: ${updatedCount}`);
-    console.log(`Products verified: ${PRODUCT_ACTIVITY_MAP.length}`);
+    console.log(`Products verified: ${plan.entries.length}`);
     console.log("All Activity values verified successfully.");
     console.log("==========================================\n");
   } finally {
