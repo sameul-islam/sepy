@@ -9,6 +9,7 @@
     "build": "tsc",
     "start": "node dist/server.js",
     "seed:categories": "tsx src/scripts/seedCategories.ts",
+    "seed:activities": "tsx src/scripts/seedActivities.ts",
     "seed:admin": "tsx src/scripts/seedAdmin.ts",
     "migrate:product-audience": "tsx src/scripts/migrateProductAudience.ts",
     "migrate:categories": "tsx src/scripts/migrateCategories.ts",

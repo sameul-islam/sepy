@@ -6,6 +6,7 @@ const ACCESS_COOKIE = "sepy_admin_access";
 const UPLOAD_FOLDERS = {
   product: "sepy/products",
   category: "sepy/categories",
+  activity: "sepy/activities",
 } as const;
 
 type UploadPurpose = keyof typeof UPLOAD_FOLDERS;
@@ -59,7 +60,8 @@ export async function POST(request: NextRequest) {
       Object.keys(body).some((key) => key !== "purpose") ||
       (body.purpose !== undefined &&
         body.purpose !== "product" &&
-        body.purpose !== "category")
+        body.purpose !== "category" &&
+        body.purpose !== "activity")
     ) {
       return jsonResponse(
         {
@@ -70,7 +72,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    purpose = body.purpose === "category" ? "category" : "product";
+    purpose =
+      body.purpose === "category"
+        ? "category"
+        : body.purpose === "activity"
+          ? "activity"
+          : "product";
   } catch {
     return jsonResponse(
       {

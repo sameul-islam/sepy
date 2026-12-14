@@ -7,6 +7,7 @@ const ACCESS_COOKIE = "sepy_admin_access";
 const UPLOAD_FOLDERS = {
   product: "sepy/products",
   category: "sepy/categories",
+  activity: "sepy/activities",
 } as const;
 
 function jsonResponse(body: unknown, status: number) {
@@ -81,10 +82,12 @@ export async function POST(request: NextRequest) {
   const publicId = body.publicId;
 
   if (
-    (purpose !== "product" && purpose !== "category") ||
+    (purpose !== "product" &&
+      purpose !== "category" &&
+      purpose !== "activity") ||
     typeof publicId !== "string" ||
     !publicId.startsWith(`${UPLOAD_FOLDERS[purpose]}/`) ||
-    !/^sepy\/(?:products|categories)\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+    !/^sepy\/(?:products|categories|activities)\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
       publicId,
     )
   ) {

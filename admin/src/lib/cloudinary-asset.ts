@@ -1,4 +1,4 @@
-export type CloudinaryImagePurpose = "product" | "category";
+export type CloudinaryImagePurpose = "product" | "category" | "activity";
 
 export interface CloudinaryCleanupResult {
   queued: number;
@@ -42,7 +42,12 @@ export function getCloudinaryPublicIdFromUrl(
 
     const assetPath = pathSegments.join("/");
 
-    const expectedFolder = purpose === "product" ? "products" : "categories";
+    const expectedFolder =
+      purpose === "product"
+        ? "products"
+        : purpose === "category"
+          ? "categories"
+          : "activities";
 
     const pattern = new RegExp(
       `^sepy/${expectedFolder}/(${UUID_PATTERN})(?:\\.[a-z0-9]+)?$`,
@@ -64,7 +69,11 @@ export async function deleteUnusedCloudinaryImage(
   publicId: string,
 ): Promise<{ queued: true }> {
   const expectedPrefix =
-    purpose === "product" ? "sepy/products/" : "sepy/categories/";
+    purpose === "product"
+      ? "sepy/products/"
+      : purpose === "category"
+        ? "sepy/categories/"
+        : "sepy/activities/";
 
   if (
     !publicId.startsWith(expectedPrefix) ||
