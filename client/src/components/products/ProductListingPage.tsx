@@ -17,6 +17,7 @@ type SearchParams = {
   q?: string | string[];
   category?: string | string[];
   department?: string | string[];
+  activity?: string | string[];
   size?: string | string[];
   color?: string | string[];
   minPrice?: string | string[];
@@ -93,6 +94,7 @@ function buildListingUrl(options: {
   search?: string;
   category?: string[];
   department?: string;
+  activity?: string[];
   size?: string[];
   color?: string[];
   minPrice?: number;
@@ -107,6 +109,9 @@ function buildListingUrl(options: {
     params.set("category", options.category.join(","));
   }
   if (options.department) params.set("department", options.department);
+  if (options.activity?.length) {
+    params.set("activity", options.activity.join(","));
+  }
   if (options.size?.length) params.set("size", options.size.join(","));
   if (options.color?.length) params.set("color", options.color.join(","));
   if (options.minPrice !== undefined) {
@@ -195,6 +200,7 @@ export default async function ProductListingPage({
 
   const requestedPage = getPageNumber(getSingleValue(params.page));
   const categorySlugs = getMultiValue(params.category);
+  const activitySlugs = getMultiValue(params.activity);
   const sizes = getMultiValue(params.size).map((value) => value.toUpperCase());
   const colors = getMultiValue(params.color).map((value) =>
     value.toLowerCase(),
@@ -224,6 +230,7 @@ export default async function ProductListingPage({
         limit: 12,
         ...(mode === "search" ? { search: searchTerm } : {}),
         ...(categorySlugs.length ? { category: categorySlugs } : {}),
+        ...(activitySlugs.length ? { activity: activitySlugs } : {}),
         ...(department ? { department } : {}),
         ...(sizes.length ? { size: sizes } : {}),
         ...(colors.length ? { color: colors } : {}),
@@ -261,6 +268,7 @@ export default async function ProductListingPage({
         search: mode === "search" ? searchTerm : undefined,
         category: categorySlugs,
         department,
+        activity: activitySlugs,
         size: sizes,
         color: colors,
         minPrice,
@@ -280,6 +288,7 @@ export default async function ProductListingPage({
       search: mode === "search" ? searchTerm : undefined,
       category: categorySlugs,
       department,
+      activity: activitySlugs,
       size: sizes,
       color: colors,
       minPrice,

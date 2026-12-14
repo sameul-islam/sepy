@@ -16,6 +16,21 @@ export type HomepageCategory = {
   image: string;
 };
 
+export type ActivityImage = {
+  url: string;
+  alt: string;
+  publicId: string;
+  width: number;
+  height: number;
+};
+
+export type HomepageActivity = {
+  _id: string;
+  name: string;
+  slug: string;
+  image: ActivityImage;
+};
+
 export type ProductImage = {
   url: string;
   alt: string;
@@ -106,7 +121,6 @@ export type ProductListData = {
 export type FeaturedProductsData = {
   products: Product[];
 };
-
 
 export type ProductSearchSuggestion = {
   _id: string;

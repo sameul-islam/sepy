@@ -1,4 +1,3 @@
-
 import type { Metadata } from "next";
 
 import ProductListingPage from "@/components/products/ProductListingPage";
@@ -14,6 +13,7 @@ type ProductsPageProps = {
     page?: string | string[];
     category?: string | string[];
     department?: string | string[];
+    activity?: string | string[];
     size?: string | string[];
     color?: string | string[];
     minPrice?: string | string[];
@@ -24,10 +24,5 @@ type ProductsPageProps = {
 };
 
 export default function ProductsPage({ searchParams }: ProductsPageProps) {
-  return (
-    <ProductListingPage
-      mode="catalog"
-      searchParams={searchParams}
-    />
-  );
+  return <ProductListingPage mode="catalog" searchParams={searchParams} />;
 }

@@ -2,6 +2,7 @@ import type {
   ApiResponse,
   Category,
   FeaturedProductsData,
+  HomepageActivity,
   HomepageCategory,
   ProductDetail,
   ProductListData,
@@ -71,12 +72,17 @@ export async function getHomepageCategories(
   );
 }
 
+export async function getHomepageActivities(): Promise<HomepageActivity[]> {
+  return fetchApi<HomepageActivity[]>("/activities/homepage");
+}
+
 export async function getProducts(params: {
   page: number;
   limit?: number;
   search?: string;
   category?: string[];
   department?: "women" | "men";
+  activity?: string[];
   size?: string[];
   color?: string[];
   minPrice?: number;
@@ -100,6 +106,10 @@ export async function getProducts(params: {
 
   if (params.department) {
     searchParams.set("department", params.department);
+  }
+
+  if (params.activity?.length) {
+    searchParams.set("activity", params.activity.join(","));
   }
 
   if (params.size?.length) {
