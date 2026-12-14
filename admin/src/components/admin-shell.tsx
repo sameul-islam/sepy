@@ -14,6 +14,7 @@ import {
   LuLogOut,
   LuLock,
   LuHouse,
+  LuActivity,
 } from "react-icons/lu";
 import { MdArrowRight } from "react-icons/md";
 import { RiCloseLargeLine } from "react-icons/ri";
@@ -30,15 +31,20 @@ const activeNavigation = [
     icon: LuPackage,
   },
   {
-  label: "Categories",
-  href: "/categories",
-  icon: LuPanelsTopLeft,
-},
-{
-  label: "Homepage Categories",
-  href: "/homepage-categories",
-  icon: LuHouse,
-},
+    label: "Categories",
+    href: "/categories",
+    icon: LuPanelsTopLeft,
+  },
+  {
+    label: "Homepage Categories",
+    href: "/homepage-categories",
+    icon: LuHouse,
+  },
+  {
+    label: "Activities",
+    href: "/activities",
+    icon: LuActivity,
+  },
 ];
 
 const upcomingNavigation = [
@@ -281,9 +287,9 @@ export default function AdminShell({ children }: AdminShellProps) {
         <aside
           aria-label="Mobile navigation drawer"
           aria-hidden={!mobileMenuOpen}
-          className={`fixed inset-y-0 left-0 z-50 flex w-[min(82vw,300px)] flex-col border-r border-[#e5e5e0] bg-white transition-transform duration-500 rounded-3xl lg:hidden ${
+          className={`fixed inset-y-0 left-0 z-50 flex w-[min(82vw,300px)] flex-col border-r border-[#e5e5e0] bg-white transition-transform duration-500 rounded-r-md lg:hidden ${
             mobileMenuOpen
-              ? "translate-x-0 left-2 top-2 bottom-2"
+              ? "translate-x-0"
               : "-translate-x-full"
           }`}
         >
