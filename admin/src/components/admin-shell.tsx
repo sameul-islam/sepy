@@ -45,6 +45,11 @@ const activeNavigation = [
     href: "/activities",
     icon: LuActivity,
   },
+  {
+    label: "Homepage Activities",
+    href: "/homepage-activities",
+    icon: LuHouse,
+  },
 ];
 
 const upcomingNavigation = [
@@ -288,9 +293,7 @@ export default function AdminShell({ children }: AdminShellProps) {
           aria-label="Mobile navigation drawer"
           aria-hidden={!mobileMenuOpen}
           className={`fixed inset-y-0 left-0 z-50 flex w-[min(82vw,300px)] flex-col border-r border-[#e5e5e0] bg-white transition-transform duration-500 rounded-r-md lg:hidden ${
-            mobileMenuOpen
-              ? "translate-x-0"
-              : "-translate-x-full"
+            mobileMenuOpen ? "translate-x-0" : "-translate-x-full"
           }`}
         >
           <NavigationContent
