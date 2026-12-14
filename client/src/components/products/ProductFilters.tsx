@@ -15,7 +15,11 @@ import ProductFiltersToolbar from "./ProductFiltersToolbar";
 import ProductFilterControls from "./filters/ProductFilterControls";
 import ProductGridSkeleton from "./ProductGridSkeleton";
 
-import type { Category, ProductFilterOptions } from "@/lib/api-types";
+import type {
+  ActivityOption,
+  Category,
+  ProductFilterOptions,
+} from "@/lib/api-types";
 
 import {
   ProductGridViewContext,
@@ -35,6 +39,8 @@ import type { ProductFilterDraft } from "./filters/types";
 type ProductFiltersProps = {
   children: ReactNode;
   categories: Category[];
+  activities: ActivityOption[];
+  activity?: string[];
   filterOptions: ProductFilterOptions;
   currentQuery: string;
   totalProducts: number;
@@ -52,6 +58,7 @@ type ProductFiltersProps = {
 const EMPTY_FILTER: ProductFilterDraft = {
   department: "",
   category: [],
+  activity: [],
   size: [],
   color: [],
   minPrice: "",
@@ -62,11 +69,13 @@ const EMPTY_FILTER: ProductFilterDraft = {
 export default function ProductFilters({
   children,
   categories,
+  activities,
   filterOptions,
   currentQuery,
   totalProducts,
   department,
   category,
+  activity,
   size,
   color,
   minPrice,
@@ -90,13 +99,14 @@ export default function ProductFilters({
       createFilterDraft({
         department,
         category,
+        activity,
         size,
         color,
         minPrice,
         maxPrice,
         inStock,
       }),
-    [department, category, size, color, minPrice, maxPrice, inStock],
+    [department, category, activity, size, color, minPrice, maxPrice, inStock],
   );
 
   const [draft, setDraft] = useState<ProductFilterDraft>(() => appliedDraft);
@@ -185,6 +195,7 @@ export default function ProductFilters({
     const values: Record<string, string> = {
       department: nextDraft.department,
       category: nextDraft.category.join(","),
+      activity: nextDraft.activity.join(","),
       size: nextDraft.size.join(","),
       color: nextDraft.color.join(","),
     };
@@ -407,6 +418,7 @@ export default function ProductFilters({
       >
         <ProductFilterControls
           categories={categories}
+          activities={activities}
           filterOptions={filterOptions}
           draft={draft}
           priceError={priceError}

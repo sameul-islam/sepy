@@ -3,6 +3,7 @@ import type { ProductFilterDraft } from "./types";
 type AppliedFilterValues = {
   department?: string;
   category?: string[];
+  activity?: string[];
   size?: string[];
   color?: string[];
   minPrice?: number;
@@ -16,6 +17,7 @@ export function createFilterDraft(
   return {
     department: values.department ?? "",
     category: values.category ?? [],
+    activity: values.activity ?? [],
     size: values.size ?? [],
     color: values.color ?? [],
     minPrice:
@@ -32,6 +34,7 @@ export function countActiveFilters(
   return [
     draft.department,
     draft.category.length,
+    draft.activity.length,
     draft.size.length,
     draft.color.length,
     draft.minPrice || draft.maxPrice,

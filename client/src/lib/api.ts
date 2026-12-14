@@ -1,4 +1,5 @@
 import type {
+  ActivityOption,
   ApiResponse,
   Category,
   FeaturedProductsData,
@@ -60,6 +61,10 @@ async function fetchApi<T>(path: string, signal?: AbortSignal): Promise<T> {
 
 export async function getCategories(): Promise<Category[]> {
   return fetchApi<Category[]>("/categories");
+}
+
+export async function getActivities(): Promise<ActivityOption[]> {
+  return fetchApi<ActivityOption[]>("/activities");
 }
 
 export async function getHomepageCategories(

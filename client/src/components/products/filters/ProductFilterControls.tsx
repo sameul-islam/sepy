@@ -2,7 +2,11 @@
 
 import { useState } from "react";
 
-import type { Category, ProductFilterOptions } from "@/lib/api-types";
+import type {
+  ActivityOption,
+  Category,
+  ProductFilterOptions,
+} from "@/lib/api-types";
 
 import AvailabilityFilter from "./AvailabilityFilter";
 import ColorFilter from "./ColorFilter";
@@ -15,6 +19,7 @@ import type { ProductFilterDraft } from "./types";
 
 type ProductFilterControlsProps = {
   categories: Category[];
+  activities: ActivityOption[];
   filterOptions: ProductFilterOptions;
   draft: ProductFilterDraft;
   priceError: string;
@@ -46,6 +51,7 @@ const SEARCH_SORT_OPTIONS = [
 
 export default function ProductFilterControls({
   categories,
+  activities,
   filterOptions,
   draft,
   priceError,
@@ -57,6 +63,7 @@ export default function ProductFilterControls({
   onSortChange,
 }: ProductFilterControlsProps) {
   const [isGenderOpen, setIsGenderOpen] = useState(false);
+  const [isActivityOpen, setIsActivityOpen] = useState(false);
   const [isSizeOpen, setIsSizeOpen] = useState(false);
   const [isColorOpen, setIsColorOpen] = useState(false);
   const [isPriceOpen, setIsPriceOpen] = useState(false);
@@ -176,6 +183,47 @@ export default function ProductFilterControls({
         ) : (
           <p className="text-xs leading-5 text-[#85857e]">
             No categories available.
+          </p>
+        )}
+      </FilterAccordion>
+
+      {/* Activity */}
+      <FilterAccordion
+        title="Activity"
+        isOpen={isActivityOpen}
+        onToggle={() => setIsActivityOpen((previous) => !previous)}
+        selectedCount={draft.activity.length}
+        onClear={() => onDraftChange({ activity: [] })}
+      >
+        {activities.length > 0 ? (
+          <div className="space-y-3">
+            {activities.map((item) => {
+              const checked = draft.activity.includes(item.slug);
+
+              return (
+                <label
+                  key={item._id}
+                  className="flex cursor-pointer items-center gap-3 text-sm font-semibold text-[#2c2c29]"
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() =>
+                      onDraftChange({
+                        activity: toggleFilterValue(draft.activity, item.slug),
+                      })
+                    }
+                    className="size-4 accent-[#171717]"
+                  />
+
+                  <span>{item.name}</span>
+                </label>
+              );
+            })}
+          </div>
+        ) : (
+          <p className="text-xs leading-5 text-[#85857e]">
+            No activities available.
           </p>
         )}
       </FilterAccordion>

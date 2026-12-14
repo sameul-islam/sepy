@@ -31,6 +31,12 @@ export type HomepageActivity = {
   image: ActivityImage;
 };
 
+export type ActivityOption = {
+  _id: string;
+  name: string;
+  slug: string;
+};
+
 export type ProductImage = {
   url: string;
   alt: string;

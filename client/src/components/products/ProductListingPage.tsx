@@ -7,8 +7,12 @@ import {
 
 import ProductFilters from "@/components/products/ProductFilters";
 import ProductGrid from "@/components/products/ProductGrid";
-import { getCategories, getProducts } from "@/lib/api";
-import type { Category, ProductListData } from "@/lib/api-types";
+import { getActivities, getCategories, getProducts } from "@/lib/api";
+import type {
+  ActivityOption,
+  Category,
+  ProductListData,
+} from "@/lib/api-types";
 
 type ListingMode = "catalog" | "search";
 
@@ -220,11 +224,13 @@ export default async function ProductListingPage({
   const currentQuery = getCurrentQuery(params);
 
   let categories: Category[];
+  let activities: ActivityOption[];
   let listing: ProductListData;
 
   try {
-    [categories, listing] = await Promise.all([
+    [categories, activities, listing] = await Promise.all([
       getCategories(),
+      getActivities().catch(() => []),
       getProducts({
         page: requestedPage,
         limit: 12,
@@ -367,6 +373,8 @@ export default async function ProductListingPage({
       ) : (
         <ProductFilters
           categories={categories}
+          activities={activities}
+          activity={activitySlugs}
           filterOptions={filters}
           currentQuery={currentQuery}
           totalProducts={pagination.total}
