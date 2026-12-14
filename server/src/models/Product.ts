@@ -83,7 +83,8 @@ const productDetailsSchema = new mongoose.Schema(
         {
           type: String,
           trim: true,
-          maxlength: 100,
+          lowercase: true,
+          maxlength: 120,
         },
       ],
       default: [],
@@ -91,8 +92,8 @@ const productDetailsSchema = new mongoose.Schema(
         validator: (items: string[]) =>
           items.length <= 10 &&
           new Set(items).size === items.length &&
-          items.every((item) => item.length > 0),
-        message: "Activity must contain up to 10 unique valid items",
+          items.every((item) => /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(item)),
+        message: "Activity must contain up to 10 unique valid slugs",
       },
     },
   },

@@ -271,10 +271,6 @@ export const updateActivity = async (
         updates.name = normalizedName;
       }
 
-      if (input.image !== undefined) {
-        updates.image = input.image;
-      }
-
       if (input.isActive !== undefined) {
         updates.isActive = input.isActive;
       }
@@ -368,13 +364,19 @@ export const deactivateActivity = async (activityId: string) => {
 };
 
 // Check whether products still reference an activity name.
-export const getActivityUsage = async (activitySlug: string) => {
+export const getActivityUsage = async (activityId: string) => {
+  const activity = await Activity.findById(activityId).select("slug").lean();
+
+  if (!activity) {
+    throw new AppError("Activity not found.", 404);
+  }
+
   const productCount = await Product.countDocuments({
-    "details.activity": activitySlug,
+    "details.activity": activity.slug,
   });
 
   return {
-    activitySlug,
+    activitySlug: activity.slug,
     productCount,
     inUse: productCount > 0,
   };

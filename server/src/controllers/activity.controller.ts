@@ -118,26 +118,7 @@ export const getActivityUsageController = async (
       params: { id: string };
     };
 
-    // Fetch the activity first so the usage check uses its current name.
-    const activities = await getAdminActivities({
-      page: 1,
-      limit: 100,
-      sort: "sort-order",
-    });
-
-    const activity = activities.activities.find(
-      (item) => String(item._id) === params.id,
-    );
-
-    if (!activity) {
-      res.status(404).json({
-        success: false,
-        message: "Activity not found",
-      });
-      return;
-    }
-
-    const usage = await getActivityUsage(activity.slug);
+    const usage = await getActivityUsage(params.id);
 
     sendSuccess(res, 200, "Activity usage retrieved successfully", usage);
   } catch (error) {

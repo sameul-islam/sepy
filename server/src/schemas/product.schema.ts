@@ -12,6 +12,13 @@ const slugSchema = z
     "Slug must contain lowercase letters, numbers, and single hyphens",
   );
 
+const activitySlugSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(120)
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, "Activity must be a valid slug");
+
 const productOptionsSchema = z
   .object({
     colors: z
@@ -179,8 +186,11 @@ export const createProductSchema = z
               .max(12)
               .default([]),
             activity: z
-              .array(z.string().trim().min(1).max(100))
+              .array(activitySlugSchema)
               .max(10)
+              .refine((items) => new Set(items).size === items.length, {
+                message: "Product activities must be unique",
+              })
               .default([]),
           })
           .strict()
@@ -315,10 +325,7 @@ export const productListQuerySchema = z
     color: createMultiValueQuerySchema(colorFilterSchema, 30).optional(),
 
     // Multiple activities: Training,Running
-    activity: createMultiValueQuerySchema(
-      activityFilterSchema,
-      10,
-    ).optional(),
+    activity: createMultiValueQuerySchema(activityFilterSchema, 10).optional(),
 
     minPrice: z.coerce
       .number()
@@ -457,8 +464,11 @@ export const updateProductSchema = z
               .max(12)
               .optional(),
             activity: z
-              .array(z.string().trim().min(1).max(100))
+              .array(activitySlugSchema)
               .max(10)
+              .refine((items) => new Set(items).size === items.length, {
+                message: "Product activities must be unique",
+              })
               .optional(),
           })
           .strict()

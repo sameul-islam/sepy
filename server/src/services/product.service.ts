@@ -22,6 +22,8 @@ import Variant from "../models/Variant.js";
 import { verifyProductImageAssets } from "./cloudinary.service.js";
 import { enqueueCloudinaryCleanupBatch } from "./cloudinary-cleanup-queue.service.js";
 
+import Activity from "../models/Activity.js";
+
 export const getActiveProducts = async (query: ProductListQuery) => {
   const {
     page,
@@ -656,6 +658,54 @@ export const getActiveProductBySlug = async (slug: string) => {
   };
 };
 
+const validateProductActivities = async (
+  activitySlugs: string[],
+  existingActivitySlugs: string[],
+  session: mongoose.ClientSession,
+): Promise<void> => {
+  if (activitySlugs.length > 10) {
+    throw new AppError("A product can have a maximum of 10 activities.", 400);
+  }
+
+  if (new Set(activitySlugs).size !== activitySlugs.length) {
+    throw new AppError("Product activities must be unique.", 400);
+  }
+
+  if (activitySlugs.length === 0) {
+    return;
+  }
+
+  const activities = await Activity.find({
+    slug: { $in: activitySlugs },
+  })
+    .select("slug isActive")
+    .session(session)
+    .lean();
+
+  const activityMap = new Map(
+    activities.map((activity) => [activity.slug, activity]),
+  );
+
+  const existingSlugs = new Set(existingActivitySlugs);
+
+  for (const slug of activitySlugs) {
+    const activity = activityMap.get(slug);
+
+    if (!activity) {
+      throw new AppError(`Activity "${slug}" does not exist.`, 400);
+    }
+
+    // Previously assigned inactive activities may remain.
+    // Newly assigned activities must be active.
+    if (!existingSlugs.has(slug) && !activity.isActive) {
+      throw new AppError(
+        `Activity "${slug}" is inactive and cannot be newly assigned.`,
+        400,
+      );
+    }
+  }
+};
+
 export const createProduct = async (input: CreateProductInput) => {
   await verifyProductImageAssets(input.images);
   const session = await Product.startSession();
@@ -685,6 +735,12 @@ export const createProduct = async (input: CreateProductInput) => {
           })),
         );
       }
+
+      await validateProductActivities(
+        input.details?.activity ?? [],
+        [],
+        session,
+      );
 
       const [product] = await Product.create(
         [
@@ -828,12 +884,20 @@ export const updateProduct = async (
   try {
     await session.withTransaction(async () => {
       const existingProduct = await Product.findById(productId)
-        .select("category images status")
+        .select("category images status details.activity")
         .session(session)
         .lean();
 
       if (!existingProduct) {
         throw new AppError("Product not found", 404);
+      }
+
+      if (input.details?.activity !== undefined) {
+        await validateProductActivities(
+          input.details.activity,
+          existingProduct.details?.activity ?? [],
+          session,
+        );
       }
 
       const effectiveImages = input.images ?? existingProduct.images;
@@ -958,7 +1022,7 @@ export const updateProduct = async (
       .populate({
         path: "category",
         select: "name slug isActive",
-      })  
+      })
       .lean();
 
     if (!product) {
