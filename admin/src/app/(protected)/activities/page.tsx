@@ -15,6 +15,8 @@ import {
   LuPower,
 } from "react-icons/lu";
 
+import CustomSelect from "@/components/ui/custom-select";
+
 import ActivityImageUploader, {
   type ActivityImage,
 } from "@/components/activities/activity-image-uploader";
@@ -73,6 +75,12 @@ const initialPagination: Pagination = {
   hasNextPage: false,
   hasPreviousPage: false,
 };
+
+const statusOptions = [
+  { value: "", label: "All activities" },
+  { value: "true", label: "Active" },
+  { value: "false", label: "Inactive" },
+];
 
 const sortOptions = [
   { value: "sort-order", label: "Display order" },
@@ -588,39 +596,19 @@ export default function ActivitiesPage() {
         </form>
 
         <div className="grid gap-3 sm:grid-cols-2">
-          <label className="space-y-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[#85857e]">
-              Activity status
-            </span>
+          <CustomSelect
+            label="Activity status"
+            value={status}
+            options={statusOptions}
+            onChange={handleStatusChange}
+          />
 
-            <select
-              value={status}
-              onChange={(event) => handleStatusChange(event.target.value)}
-              className="h-11 w-full rounded-lg border border-[#e5e5e0] bg-white px-3 text-xs font-semibold outline-none focus:border-[#77776f]"
-            >
-              <option value="">All activities</option>
-              <option value="true">Active</option>
-              <option value="false">Inactive</option>
-            </select>
-          </label>
-
-          <label className="space-y-2">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-[#85857e]">
-              Sort activities
-            </span>
-
-            <select
-              value={sort}
-              onChange={(event) => handleSortChange(event.target.value)}
-              className="h-11 w-full rounded-lg border border-[#e5e5e0] bg-white px-3 text-xs font-semibold outline-none focus:border-[#77776f]"
-            >
-              {sortOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <CustomSelect
+            label="Sort activities"
+            value={sort}
+            options={sortOptions}
+            onChange={handleSortChange}
+          />
         </div>
       </div>
 
