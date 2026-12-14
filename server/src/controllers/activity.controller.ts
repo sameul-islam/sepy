@@ -7,12 +7,16 @@ import {
   updateActivity,
   deactivateActivity,
   getActivityUsage,
+  getHomepageActivities,
+  getAdminHomepageActivityConfig,
+  updateHomepageActivities,
 } from "../services/activity.service.js";
 
 import type {
   CreateActivityInput,
   UpdateActivityInput,
   AdminActivityListQuery,
+  HomepageActivityConfigInput,
 } from "../schemas/activity.schema.js";
 
 import { sendSuccess } from "../utils/apiResponse.js";
@@ -136,6 +140,62 @@ export const getActivityUsageController = async (
     const usage = await getActivityUsage(activity.slug);
 
     sendSuccess(res, 200, "Activity usage retrieved successfully", usage);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getHomepageActivitiesController = async (
+  _req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const activities = await getHomepageActivities();
+
+    sendSuccess(
+      res,
+      200,
+      "Homepage activities retrieved successfully",
+      activities,
+    );
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getAdminHomepageActivitiesController = async (
+  _req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const config = await getAdminHomepageActivityConfig();
+
+    sendSuccess(
+      res,
+      200,
+      "Admin homepage activity configuration retrieved successfully",
+      config,
+    );
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const updateHomepageActivitiesController = async (
+  _req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const { body } = res.locals.validatedData as {
+      body: HomepageActivityConfigInput;
+    };
+
+    const config = await updateHomepageActivities(body);
+
+    sendSuccess(res, 200, "Homepage activities updated successfully", config);
   } catch (error) {
     next(error);
   }

@@ -30,7 +30,7 @@ export const createActivitySchema = z
       .object({
         name: z.string().trim().min(1).max(100),
 
-        image: activityImageSchema,
+        image: activityImageSchema.optional(),
 
         isActive: z.boolean().default(true),
 
@@ -57,7 +57,7 @@ export const updateActivitySchema = z
       .object({
         name: z.string().trim().min(1).max(100).optional(),
 
-        image: activityImageSchema.optional(),
+        image: activityImageSchema.nullable().optional(),
 
         isActive: z.boolean().optional(),
 
@@ -151,3 +151,35 @@ export const adminActivityListSchema = z
 export type AdminActivityListQuery = z.infer<
   typeof adminActivityListSchema
 >["query"];
+
+export const homepageActivityConfigSchema = z
+  .object({
+    body: z
+      .object({
+        activityIds: z
+          .array(objectIdSchema)
+          .max(4, "A maximum of four homepage activities is allowed")
+          .refine((ids) => new Set(ids).size === ids.length, {
+            message: "Duplicate activity IDs are not allowed",
+          }),
+      })
+      .strict(),
+
+    params: z.object({}).strict(),
+    query: z.object({}).strict(),
+  })
+  .strict();
+
+export type HomepageActivityConfigInput = z.infer<
+  typeof homepageActivityConfigSchema
+>["body"];
+
+export const homepageActivitiesQuerySchema = z
+  .object({
+    body: z.object({}).strict().default({}),
+    params: z.object({}).strict(),
+    query: z.object({}).strict(),
+  })
+  .strict();
+
+export const adminHomepageActivitiesQuerySchema = homepageActivitiesQuerySchema;

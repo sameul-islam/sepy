@@ -3,10 +3,15 @@ import mongoose from "mongoose";
 import Activity from "../models/Activity.js";
 import Product from "../models/Product.js";
 
+import HomepageActivityConfig, {
+  MAX_HOMEPAGE_ACTIVITIES,
+} from "../models/HomepageActivityConfig.js";
+
 import type {
   CreateActivityInput,
   UpdateActivityInput,
   AdminActivityListQuery,
+  HomepageActivityConfigInput,
 } from "../schemas/activity.schema.js";
 
 import AppError from "../utils/AppError.js";
@@ -231,6 +236,20 @@ export const updateActivity = async (
         throw new AppError("Activity not found.", 404);
       }
 
+      if (input.image === null) {
+        const isHomepageActivity = await HomepageActivityConfig.exists({
+          _id: HOMEPAGE_ACTIVITY_CONFIG_ID,
+          activities: activityId,
+        }).session(session);
+
+        if (isHomepageActivity) {
+          throw new AppError(
+            "Remove this activity from the homepage before removing its image.",
+            409,
+          );
+        }
+      }
+
       const updates: Record<string, unknown> = {};
 
       let normalizedName: string | undefined;
@@ -264,10 +283,19 @@ export const updateActivity = async (
         updates.sortOrder = input.sortOrder;
       }
 
+      const unsets: Record<string, ""> = {};
+
+      if (input.image === null) {
+        unsets.image = "";
+      } else if (input.image !== undefined) {
+        updates.image = input.image;
+      }
+
       const updatedActivity = await Activity.findByIdAndUpdate(
         activityId,
         {
-          $set: updates,
+          ...(Object.keys(updates).length > 0 ? { $set: updates } : {}),
+          ...(Object.keys(unsets).length > 0 ? { $unset: unsets } : {}),
         },
         {
           new: true,
@@ -285,9 +313,9 @@ export const updateActivity = async (
 
       if (
         input.image !== undefined &&
-        existingImage !== null &&
-        existingImage !== undefined &&
-        input.image.publicId !== existingImage.publicId &&
+        existingImage &&
+        (input.image === null ||
+          input.image.publicId !== existingImage.publicId) &&
         ACTIVITY_IMAGE_PUBLIC_ID_PATTERN.test(existingImage.publicId)
       ) {
         await enqueueCloudinaryCleanup(
@@ -349,5 +377,168 @@ export const getActivityUsage = async (activitySlug: string) => {
     activitySlug,
     productCount,
     inUse: productCount > 0,
+  };
+};
+
+const HOMEPAGE_ACTIVITY_CONFIG_ID = "homepage-activity-config";
+
+// Public: selected, active activities with images only.
+export const getHomepageActivities = async () => {
+  const config = await HomepageActivityConfig.findById(
+    HOMEPAGE_ACTIVITY_CONFIG_ID,
+  )
+    .select("activities")
+    .lean();
+
+  const activityIds = config?.activities ?? [];
+
+  if (activityIds.length === 0) {
+    return [];
+  }
+
+  const activities = await Activity.find({
+    _id: { $in: activityIds },
+    isActive: true,
+    image: { $exists: true, $ne: null },
+  })
+    .select("_id name slug image")
+    .lean();
+
+  const activityMap = new Map(
+    activities.map((activity) => [String(activity._id), activity]),
+  );
+
+  return activityIds.flatMap((id) => {
+    const activity = activityMap.get(String(id));
+
+    return activity ? [activity] : [];
+  });
+};
+
+// Admin: retain configured activities even when inactive.
+export const getAdminHomepageActivityConfig = async () => {
+  const config = await HomepageActivityConfig.findById(
+    HOMEPAGE_ACTIVITY_CONFIG_ID,
+  )
+    .select("activities")
+    .lean();
+
+  const activityIds = (config?.activities ?? []).map(String);
+
+  if (activityIds.length === 0) {
+    return {
+      activityIds: [],
+      activities: [],
+      maxActivities: MAX_HOMEPAGE_ACTIVITIES,
+    };
+  }
+
+  const activities = await Activity.find({
+    _id: { $in: activityIds },
+  })
+    .select("_id name slug image isActive sortOrder")
+    .lean();
+
+  const activityMap = new Map(
+    activities.map((activity) => [String(activity._id), activity]),
+  );
+
+  return {
+    activityIds,
+    activities: activityIds.flatMap((id) => {
+      const activity = activityMap.get(id);
+
+      return activity ? [activity] : [];
+    }),
+    maxActivities: MAX_HOMEPAGE_ACTIVITIES,
+  };
+};
+
+// Admin: save ordered homepage activity selection.
+export const updateHomepageActivities = async (
+  input: HomepageActivityConfigInput,
+) => {
+  const { activityIds } = input;
+
+  if (
+    activityIds.length > MAX_HOMEPAGE_ACTIVITIES ||
+    new Set(activityIds).size !== activityIds.length
+  ) {
+    throw new AppError(
+      "Homepage can contain a maximum of four unique activities.",
+      400,
+    );
+  }
+
+  const existingConfig = await HomepageActivityConfig.findById(
+    HOMEPAGE_ACTIVITY_CONFIG_ID,
+  )
+    .select("activities")
+    .lean();
+
+  const existingIds = new Set((existingConfig?.activities ?? []).map(String));
+
+  if (activityIds.length > 0) {
+    const activities = await Activity.find({
+      _id: { $in: activityIds },
+    })
+      .select("_id image isActive")
+      .lean();
+
+    if (activities.length !== activityIds.length) {
+      throw new AppError("One or more selected activities do not exist.", 400);
+    }
+
+    const activityMap = new Map(
+      activities.map((activity) => [String(activity._id), activity]),
+    );
+
+    for (const id of activityIds) {
+      const activity = activityMap.get(id);
+
+      if (!activity) {
+        throw new AppError("Selected activity not found.", 400);
+      }
+
+      // Previously selected inactive activities may remain selected.
+      // Newly selected activities must be active.
+      if (!existingIds.has(id) && !activity.isActive) {
+        throw new AppError("Newly selected activities must be active.", 400);
+      }
+
+      if (!activity.image) {
+        throw new AppError("Every homepage activity must have an image.", 400);
+      }
+
+      // Verify the stored image against Cloudinary.
+      await verifyActivityImageAsset(activity.image as ActivityImageAssetInput);
+    }
+  }
+
+  const config = await HomepageActivityConfig.findOneAndUpdate(
+    { _id: HOMEPAGE_ACTIVITY_CONFIG_ID },
+    {
+      $set: {
+        activities: activityIds.map((id) => new mongoose.Types.ObjectId(id)),
+      },
+    },
+    {
+      new: true,
+      upsert: true,
+      runValidators: true,
+      setDefaultsOnInsert: true,
+    },
+  ).lean();
+
+  if (!config) {
+    throw new AppError(
+      "Homepage activity configuration could not be saved.",
+      500,
+    );
+  }
+
+  return {
+    activityIds: config.activities.map(String),
+    maxActivities: MAX_HOMEPAGE_ACTIVITIES,
   };
 };

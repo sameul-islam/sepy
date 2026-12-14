@@ -7,6 +7,9 @@ import {
   updateActivityController,
   deactivateActivityController,
   getActivityUsageController,
+  getHomepageActivitiesController,
+  getAdminHomepageActivitiesController,
+  updateHomepageActivitiesController,
 } from "../controllers/activity.controller.js";
 
 import requireAdmin from "../middleware/requireAdmin.js";
@@ -18,9 +21,32 @@ import {
   activityIdSchema,
   publicActivityListSchema,
   adminActivityListSchema,
+  homepageActivityConfigSchema,
+  homepageActivitiesQuerySchema,
+  adminHomepageActivitiesQuerySchema,
 } from "../schemas/activity.schema.js";
 
 const router = Router();
+
+router.get(
+  "/homepage/admin",
+  requireAdmin,
+  validate(adminHomepageActivitiesQuerySchema),
+  getAdminHomepageActivitiesController,
+);
+
+router.get(
+  "/homepage",
+  validate(homepageActivitiesQuerySchema),
+  getHomepageActivitiesController,
+);
+
+router.put(
+  "/homepage",
+  requireAdmin,
+  validate(homepageActivityConfigSchema),
+  updateHomepageActivitiesController,
+);
 
 // Admin routes must be registered before the public root route.
 router.get(
