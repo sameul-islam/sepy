@@ -4,6 +4,7 @@ import connectDatabase from "../config/database.js";
 
 import Product from "../models/Product.js";
 import Category from "../models/Category.js";
+import Activity from "../models/Activity.js";
 
 import {
   listCloudinaryImageAssets,
@@ -19,7 +20,7 @@ const APPLY_CHANGES = process.argv.includes("--apply");
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-const PURPOSES: UploadPurpose[] = ["product", "category"];
+const PURPOSES: UploadPurpose[] = ["product", "category", "activity"];
 
 async function reconcilePurpose(
   purpose: UploadPurpose,
@@ -53,7 +54,12 @@ async function reconcilePurpose(
 
     for (const asset of result.assets) {
       const parts = asset.publicId.split("/");
-      const expectedFolder = purpose === "product" ? "products" : "categories";
+      const expectedFolder =
+        purpose === "product"
+          ? "products"
+          : purpose === "category"
+            ? "categories"
+            : "activities";
 
       const createdAt = Date.parse(asset.createdAt);
 
@@ -98,7 +104,7 @@ async function reconcilePurpose(
 
       const imageUrls = eligibleAssets.map((asset) => asset.secureUrl);
 
-      const [products, categories] = await Promise.all([
+      const [products, categories, activities] = await Promise.all([
         Product.find({
           $or: [
             { "images.publicId": { $in: publicIds } },
@@ -116,6 +122,15 @@ async function reconcilePurpose(
           ],
         })
           .select("images.women images.men images.default")
+          .lean(),
+
+        Activity.find({
+          $or: [
+            { "image.publicId": { $in: publicIds } },
+            { "image.url": { $in: imageUrls } },
+          ],
+        })
+          .select("image.publicId image.url")
           .lean(),
       ]);
 
@@ -142,6 +157,18 @@ async function reconcilePurpose(
         if (images.women) referencedUrls.add(images.women);
         if (images.men) referencedUrls.add(images.men);
         if (images.default) referencedUrls.add(images.default);
+      }
+
+      for (const activity of activities) {
+        if (!activity.image) continue;
+
+        if (activity.image.publicId) {
+          referencedPublicIds.add(activity.image.publicId);
+        }
+
+        if (activity.image.url) {
+          referencedUrls.add(activity.image.url);
+        }
       }
 
       const orphanAssets = eligibleAssets.filter(
