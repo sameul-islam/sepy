@@ -15,6 +15,13 @@ import {
   customerLogin,
 } from "../controllers/customer-auth.controller.js";
 
+import {
+  refreshCustomerSession,
+  logoutCustomer,
+} from "../controllers/customer-session.controller.js";
+
+import { getCustomerProfile } from "../controllers/customer-profile.controller.js";
+
 import validate from "../middleware/validate.js";
 
 import { adminLoginSchema } from "../schemas/auth.schema.js";
@@ -33,6 +40,7 @@ import requireAdminOrigin from "../middleware/requireAdminOrigin.js";
 import requireAdmin from "../middleware/requireAdmin.js";
 
 import requireCustomerOrigin from "../middleware/requireCustomerOrigin.js";
+import requireCustomer from "../middleware/requireCustomer.js";
 
 const router = Router();
 
@@ -52,6 +60,8 @@ router.post("/admin/refresh", requireAdminOrigin, refreshAdminSession);
 router.post("/admin/logout", requireAdminOrigin, logoutAdmin);
 
 // Customer authentication
+router.get("/customer/me", requireCustomer, getCustomerProfile);
+
 router.post(
   "/customer/register",
   requireCustomerOrigin,
@@ -83,5 +93,14 @@ router.post(
   validate(customerResendVerificationSchema),
   customerResendVerification,
 );
+
+router.post(
+  "/customer/refresh",
+  requireCustomerOrigin,
+  customerAuthRateLimiter,
+  refreshCustomerSession,
+);
+
+router.post("/customer/logout", requireCustomerOrigin, logoutCustomer);
 
 export default router;
