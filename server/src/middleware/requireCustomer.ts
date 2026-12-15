@@ -46,12 +46,32 @@ const requireCustomer = async (
       throw new AppError("Invalid or expired access token", 401);
     }
 
-    const customer = await Customer.findOne({
-      _id: payload.sub,
-      status: "active",
-    }).select("_id");
+    const customer = await Customer.findById(payload.sub).select("_id status");
 
-    if (!customer) {
+    if (!customer || customer.status !== "active") {
+      // A suspended customer's active sessions must not survive
+      // account reactivation.
+      if (customer?.status === "suspended") {
+        const now = new Date();
+
+        await CustomerSession.updateMany(
+          {
+            customerId: customer._id,
+            revokedAt: null,
+            expiresAt: { $gt: now },
+          },
+          {
+            $set: {
+              revokedAt: now,
+              previousRefreshTokenHash: null,
+              encryptedSuccessorRefreshToken: null,
+              refreshTokenRotatedAt: null,
+              refreshRetryUntil: null,
+            },
+          },
+        );
+      }
+
       throw new AppError("Access denied", 403);
     }
 

@@ -31,6 +31,28 @@ const CUSTOMER_REFRESH_RECOVERY_WINDOW_MS = 30_000;
 const isValidRefreshToken = (token: string): boolean =>
   /^[A-Za-z0-9_-]{86}$/.test(token);
 
+const revokeCustomerSessions = async (
+  customerId: Types.ObjectId,
+  now: Date,
+): Promise<void> => {
+  await CustomerSession.updateMany(
+    {
+      customerId,
+      revokedAt: null,
+      expiresAt: { $gt: now },
+    },
+    {
+      $set: {
+        revokedAt: now,
+        previousRefreshTokenHash: null,
+        encryptedSuccessorRefreshToken: null,
+        refreshTokenRotatedAt: null,
+        refreshRetryUntil: null,
+      },
+    },
+  );
+};
+
 const sendRefreshSuccess = (
   res: Response,
   customer: {
@@ -155,17 +177,30 @@ export const refreshCustomerSession = async (
     }).select("+encryptedSuccessorRefreshToken");
 
     if (!recoverySession || !recoverySession.encryptedSuccessorRefreshToken) {
+      // Detect reuse of a previously rotated refresh token.
+      // A previous token outside the recovery window is no longer valid.
+      await CustomerSession.updateOne(
+        {
+          previousRefreshTokenHash: currentTokenHash,
+          revokedAt: null,
+          expiresAt: { $gt: now },
+          refreshRetryUntil: { $lte: now },
+        },
+        {
+          $set: {
+            revokedAt: now,
+            previousRefreshTokenHash: null,
+            encryptedSuccessorRefreshToken: null,
+            refreshTokenRotatedAt: null,
+            refreshRetryUntil: null,
+          },
+        },
+      );
+
       throw new AppError("Invalid or expired session", 401);
     }
 
-    const customer = await Customer.findOne({
-      _id: recoverySession.customerId,
-      status: "active",
-    }).select("_id name email");
 
-    if (!customer) {
-      throw new AppError("Invalid or expired session", 401);
-    }
 
     let recoveredRefreshToken: string;
 
