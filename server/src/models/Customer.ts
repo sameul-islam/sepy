@@ -35,6 +35,11 @@ const customerSchema = new mongoose.Schema(
       default: null,
     },
 
+    verificationEmailLastSentAt: {
+      type: Date,
+      default: null,
+    },
+
     lastLoginAt: {
       type: Date,
       default: null,

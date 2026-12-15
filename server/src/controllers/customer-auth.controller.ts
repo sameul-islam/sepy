@@ -1,0 +1,83 @@
+import type { Request, Response, NextFunction } from "express";
+
+import { registerCustomer } from "../services/customer-auth.service.js";
+import { verifyCustomerEmail } from "../services/customer-email-verification.service.js";
+
+import { resendCustomerVerificationEmail } from "../services/customer-resend-verification.service.js";
+
+import type {
+  CustomerRegisterInput,
+  CustomerVerifyEmailInput,
+  CustomerResendVerificationInput,
+} from "../schemas/customer-auth.schema.js";
+
+import AppError from "../utils/AppError.js";
+import { sendSuccess } from "../utils/apiResponse.js";
+
+export const customerRegister = async (
+  _req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const { name, email, password } = res.locals.validatedData
+      .body as CustomerRegisterInput;
+
+    await registerCustomer({
+      name,
+      email,
+      password,
+    });
+
+    sendSuccess(
+      res,
+      202,
+      "If registration can be completed, a verification email will be sent.",
+      {},
+    );
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const customerVerifyEmail = async (
+  _req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const { token } = res.locals.validatedData.body as CustomerVerifyEmailInput;
+
+    const verified = await verifyCustomerEmail(token);
+
+    if (!verified) {
+      throw new AppError("Invalid or expired verification link", 400);
+    }
+
+    sendSuccess(res, 200, "Your email has been verified successfully.", {});
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const customerResendVerification = async (
+  _req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const { email } = res.locals.validatedData
+      .body as CustomerResendVerificationInput;
+
+    await resendCustomerVerificationEmail(email);
+
+    sendSuccess(
+      res,
+      202,
+      "If your account requires verification, an email will be sent.",
+      {},
+    );
+  } catch (error) {
+    next(error);
+  }
+};
