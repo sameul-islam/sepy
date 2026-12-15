@@ -32,6 +32,8 @@ import customerAuthRateLimiter from "../middleware/customerAuthRateLimiter.js";
 import requireAdminOrigin from "../middleware/requireAdminOrigin.js";
 import requireAdmin from "../middleware/requireAdmin.js";
 
+import requireCustomerOrigin from "../middleware/requireCustomerOrigin.js";
+
 const router = Router();
 
 // Admin authentication
@@ -52,6 +54,7 @@ router.post("/admin/logout", requireAdminOrigin, logoutAdmin);
 // Customer authentication
 router.post(
   "/customer/register",
+  requireCustomerOrigin,
   customerAuthRateLimiter,
   validate(customerRegisterSchema),
   customerRegister,
@@ -59,6 +62,7 @@ router.post(
 
 router.post(
   "/customer/login",
+  requireCustomerOrigin,
   customerAuthRateLimiter,
   validate(customerLoginSchema),
   customerLogin,
@@ -66,6 +70,7 @@ router.post(
 
 router.post(
   "/customer/verify-email",
+  requireCustomerOrigin,
   customerAuthRateLimiter,
   validate(customerVerifyEmailSchema),
   customerVerifyEmail,
@@ -73,6 +78,7 @@ router.post(
 
 router.post(
   "/customer/resend-verification",
+  requireCustomerOrigin,
   customerAuthRateLimiter,
   validate(customerResendVerificationSchema),
   customerResendVerification,
