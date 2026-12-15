@@ -35,6 +35,20 @@ const envSchema = z
 
     CLIENT_URL: z.string().url("CLIENT_URL must be a valid URL"),
     ADMIN_URL: z.string().url("ADMIN_URL must be a valid URL"),
+    SMTP_HOST: z.string().trim().min(1).optional(),
+
+    SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
+
+    SMTP_SECURE: z
+      .enum(["true", "false"])
+      .default("false")
+      .transform((value) => value === "true"),
+
+    SMTP_USER: z.string().trim().min(1).optional(),
+
+    SMTP_PASS: z.string().min(1).optional(),
+
+    SMTP_FROM: z.string().trim().email().optional(),
     ADMIN_REFRESH_ENCRYPTION_KEY: z
       .string()
       .regex(
@@ -59,6 +73,29 @@ const envSchema = z
   })
 
   .superRefine((data, ctx) => {
+    const smtpCredentials = [
+      data.SMTP_HOST,
+      data.SMTP_USER,
+      data.SMTP_PASS,
+      data.SMTP_FROM,
+    ];
+
+    const hasAnySmtpSetting = smtpCredentials.some(
+      (value) => value !== undefined,
+    );
+
+    if (
+      hasAnySmtpSetting &&
+      smtpCredentials.some((value) => value === undefined)
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["SMTP_HOST"],
+        message:
+          "SMTP_HOST, SMTP_USER, SMTP_PASS and SMTP_FROM must be configured together",
+      });
+    }
+
     if (data.NODE_ENV !== "production") {
       return;
     }
