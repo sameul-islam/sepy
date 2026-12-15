@@ -12,6 +12,7 @@ import {
   customerRegister,
   customerVerifyEmail,
   customerResendVerification,
+  customerLogin,
 } from "../controllers/customer-auth.controller.js";
 
 import validate from "../middleware/validate.js";
@@ -22,6 +23,7 @@ import {
   customerRegisterSchema,
   customerVerifyEmailSchema,
   customerResendVerificationSchema,
+  customerLoginSchema,
 } from "../schemas/customer-auth.schema.js";
 
 import authRateLimiter from "../middleware/authRateLimiter.js";
@@ -53,6 +55,13 @@ router.post(
   customerAuthRateLimiter,
   validate(customerRegisterSchema),
   customerRegister,
+);
+
+router.post(
+  "/customer/login",
+  customerAuthRateLimiter,
+  validate(customerLoginSchema),
+  customerLogin,
 );
 
 router.post(

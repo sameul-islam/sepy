@@ -9,10 +9,15 @@ import type {
   CustomerRegisterInput,
   CustomerVerifyEmailInput,
   CustomerResendVerificationInput,
+  CustomerLoginInput,
 } from "../schemas/customer-auth.schema.js";
 
 import AppError from "../utils/AppError.js";
 import { sendSuccess } from "../utils/apiResponse.js";
+
+import { loginCustomer } from "../services/customer-login.service.js";
+
+import { setCustomerRefreshCookie } from "../utils/customerSession.js";
 
 export const customerRegister = async (
   _req: Request,
@@ -77,6 +82,33 @@ export const customerResendVerification = async (
       "If your account requires verification, an email will be sent.",
       {},
     );
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const customerLogin = async (
+  _req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const { email, password } = res.locals.validatedData
+      .body as CustomerLoginInput;
+
+    const result = await loginCustomer({
+      email,
+      password,
+    });
+
+    setCustomerRefreshCookie(res, result.refreshToken);
+
+    sendSuccess(res, 200, "Login successful", {
+      accessToken: result.accessToken,
+      tokenType: result.tokenType,
+      expiresIn: result.expiresIn,
+      customer: result.customer,
+    });
   } catch (error) {
     next(error);
   }

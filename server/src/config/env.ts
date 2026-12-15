@@ -23,6 +23,10 @@ const envSchema = z
       .string()
       .min(32, "JWT_ACCESS_SECRET must be at least 32 characters"),
 
+    CUSTOMER_JWT_ACCESS_SECRET: z
+      .string()
+      .min(32, "CUSTOMER_JWT_ACCESS_SECRET must be at least 32 characters"),
+
     ADMIN_EMAIL: z
       .string()
       .trim()
@@ -54,6 +58,14 @@ const envSchema = z
       .regex(
         /^[a-fA-F0-9]{64}$/,
         "ADMIN_REFRESH_ENCRYPTION_KEY must be exactly 64 hexadecimal characters",
+      )
+      .transform((value) => value.toLowerCase()),
+
+    CUSTOMER_REFRESH_ENCRYPTION_KEY: z
+      .string()
+      .regex(
+        /^[a-fA-F0-9]{64}$/,
+        "CUSTOMER_REFRESH_ENCRYPTION_KEY must be exactly 64 hexadecimal characters",
       )
       .transform((value) => value.toLowerCase()),
 
@@ -93,6 +105,24 @@ const envSchema = z
         path: ["SMTP_HOST"],
         message:
           "SMTP_HOST, SMTP_USER, SMTP_PASS and SMTP_FROM must be configured together",
+      });
+    }
+
+    if (
+      data.ADMIN_REFRESH_ENCRYPTION_KEY === data.CUSTOMER_REFRESH_ENCRYPTION_KEY
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["CUSTOMER_REFRESH_ENCRYPTION_KEY"],
+        message: "Customer and Admin refresh encryption keys must be different",
+      });
+    }
+
+    if (data.JWT_ACCESS_SECRET === data.CUSTOMER_JWT_ACCESS_SECRET) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["CUSTOMER_JWT_ACCESS_SECRET"],
+        message: "Customer and Admin JWT access secrets must be different",
       });
     }
 
