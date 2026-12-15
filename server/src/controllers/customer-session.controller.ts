@@ -108,12 +108,15 @@ export const refreshCustomerSession = async (
     });
 
     if (session) {
-      const customer = await Customer.findOne({
-        _id: session.customerId,
-        status: "active",
-      }).select("_id name email");
+      const customer = await Customer.findById(session.customerId).select(
+        "_id status name email",
+      );
 
-      if (!customer) {
+      if (!customer || customer.status !== "active") {
+        if (customer?.status === "suspended") {
+          await revokeCustomerSessions(customer._id, now);
+        }
+
         throw new AppError("Invalid or expired session", 401);
       }
 
@@ -200,7 +203,17 @@ export const refreshCustomerSession = async (
       throw new AppError("Invalid or expired session", 401);
     }
 
+    const customer = await Customer.findById(recoverySession.customerId).select(
+      "_id status name email",
+    );
 
+    if (!customer || customer.status !== "active") {
+      if (customer?.status === "suspended") {
+        await revokeCustomerSessions(customer._id, now);
+      }
+
+      throw new AppError("Invalid or expired session", 401);
+    }
 
     let recoveredRefreshToken: string;
 
