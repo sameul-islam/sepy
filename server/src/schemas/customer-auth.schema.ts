@@ -78,3 +78,32 @@ export const customerResendVerificationSchema = z
 export type CustomerResendVerificationInput = z.infer<
   typeof customerResendVerificationSchema
 >["body"];
+
+export const customerLoginSchema = z
+  .object({
+    body: z
+      .object({
+        email: z
+          .string()
+          .trim()
+          .email("Please provide a valid email address")
+          .max(254, "Email must not exceed 254 characters")
+          .transform((value) => value.toLowerCase()),
+
+        password: z
+          .string()
+          .min(1, "Password is required")
+          .max(72, "Password must not exceed 72 characters")
+          .refine(
+            (value) => Buffer.byteLength(value, "utf8") <= 72,
+            "Password must not exceed 72 bytes",
+          ),
+      })
+      .strict(),
+
+    params: z.object({}).strict(),
+    query: z.object({}).strict(),
+  })
+  .strict();
+
+export type CustomerLoginInput = z.infer<typeof customerLoginSchema>["body"];
