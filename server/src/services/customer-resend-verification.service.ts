@@ -53,7 +53,16 @@ export const resendCustomerVerificationEmail = async (
       email: customer.email,
       token,
     });
-  } catch {
+  } catch (error) {
+    console.error("[Customer Email] SMTP Error:", {
+      name: error instanceof Error ? error.name : "Unknown",
+      message: error instanceof Error ? error.message : String(error),
+      code:
+        typeof error === "object" && error !== null && "code" in error
+          ? error.code
+          : undefined,
+    });
+
     throw new AppError(
       "Unable to send the verification email. Please try again later.",
       503,
