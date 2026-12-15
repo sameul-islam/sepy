@@ -148,6 +148,19 @@ const envSchema = z
       });
     }
 
+    if (
+      placeholderSecrets.includes(
+        data.CUSTOMER_JWT_ACCESS_SECRET.trim().toLowerCase(),
+      )
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["CUSTOMER_JWT_ACCESS_SECRET"],
+        message:
+          "CUSTOMER_JWT_ACCESS_SECRET must not use a placeholder secret in production",
+      });
+    }
+
     const appUrls = [
       { key: "CLIENT_URL", value: data.CLIENT_URL },
       { key: "ADMIN_URL", value: data.ADMIN_URL },

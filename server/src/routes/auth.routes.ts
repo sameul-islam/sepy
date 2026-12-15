@@ -34,7 +34,13 @@ import {
 } from "../schemas/customer-auth.schema.js";
 
 import authRateLimiter from "../middleware/authRateLimiter.js";
-import customerAuthRateLimiter from "../middleware/customerAuthRateLimiter.js";
+import {
+  customerRegistrationRateLimiter,
+  customerLoginRateLimiter,
+  customerVerificationRateLimiter,
+  customerResendVerificationRateLimiter,
+  customerRefreshRateLimiter,
+} from "../middleware/customerAuthRateLimiter.js";
 
 import requireAdminOrigin from "../middleware/requireAdminOrigin.js";
 import requireAdmin from "../middleware/requireAdmin.js";
@@ -65,7 +71,7 @@ router.get("/customer/me", requireCustomer, getCustomerProfile);
 router.post(
   "/customer/register",
   requireCustomerOrigin,
-  customerAuthRateLimiter,
+  customerRegistrationRateLimiter,
   validate(customerRegisterSchema),
   customerRegister,
 );
@@ -73,7 +79,7 @@ router.post(
 router.post(
   "/customer/login",
   requireCustomerOrigin,
-  customerAuthRateLimiter,
+  customerLoginRateLimiter,
   validate(customerLoginSchema),
   customerLogin,
 );
@@ -81,7 +87,7 @@ router.post(
 router.post(
   "/customer/verify-email",
   requireCustomerOrigin,
-  customerAuthRateLimiter,
+  customerVerificationRateLimiter,
   validate(customerVerifyEmailSchema),
   customerVerifyEmail,
 );
@@ -89,7 +95,7 @@ router.post(
 router.post(
   "/customer/resend-verification",
   requireCustomerOrigin,
-  customerAuthRateLimiter,
+  customerResendVerificationRateLimiter,
   validate(customerResendVerificationSchema),
   customerResendVerification,
 );
@@ -97,7 +103,7 @@ router.post(
 router.post(
   "/customer/refresh",
   requireCustomerOrigin,
-  customerAuthRateLimiter,
+  customerRefreshRateLimiter,
   refreshCustomerSession,
 );
 

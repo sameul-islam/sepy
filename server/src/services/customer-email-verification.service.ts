@@ -4,6 +4,8 @@ import mongoose from "mongoose";
 import Customer from "../models/Customer.js";
 import CustomerEmailVerification from "../models/CustomerEmailVerification.js";
 
+import AppError from "../utils/AppError.js";
+
 const TOKEN_EXPIRY_MS = 30 * 60 * 1000;
 
 const hashToken = (token: string): string => {
@@ -101,9 +103,7 @@ export const verifyCustomerEmail = async (token: string): Promise<boolean> => {
       );
 
       if (!customer) {
-        throw new Error(
-          "Customer account could not be activated during verification",
-        );
+        throw new AppError("Invalid or expired verification link", 400);
       }
 
       verified = true;

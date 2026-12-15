@@ -1,14 +1,61 @@
 import { rateLimit } from "express-rate-limit";
 
-const customerAuthRateLimiter = rateLimit({
+// Customer registration: 5 requests per hour.
+export const customerRegistrationRateLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 5,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Too many registration attempts. Please try again later.",
+  },
+});
+
+// Customer login: 5 requests per 15 minutes.
+export const customerLoginRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 5,
   standardHeaders: "draft-8",
   legacyHeaders: false,
   message: {
     success: false,
-    message: "Too many authentication requests. Please try again later.",
+    message: "Too many login attempts. Please try again later.",
   },
 });
 
-export default customerAuthRateLimiter;
+// Email verification: 10 requests per 15 minutes.
+export const customerVerificationRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Too many verification attempts. Please try again later.",
+  },
+});
+
+// Resend verification email: 3 requests per hour.
+export const customerResendVerificationRateLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 3,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Too many verification email requests. Please try again later.",
+  },
+});
+
+// Refresh session: 30 requests per 15 minutes.
+export const customerRefreshRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 30,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Too many session refresh requests. Please try again later.",
+  },
+});
