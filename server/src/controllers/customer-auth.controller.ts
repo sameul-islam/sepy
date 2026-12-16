@@ -53,13 +53,20 @@ export const customerVerifyEmail = async (
   try {
     const { token } = res.locals.validatedData.body as CustomerVerifyEmailInput;
 
-    const verified = await verifyCustomerEmail(token);
+    const result = await verifyCustomerEmail(token);
 
-    if (!verified) {
+    if (!result) {
       throw new AppError("Invalid or expired verification link", 400);
     }
 
-    sendSuccess(res, 200, "Your email has been verified successfully.", {});
+    setCustomerRefreshCookie(res, result.refreshToken);
+
+    sendSuccess(res, 200, "Your email has been verified successfully.", {
+      accessToken: result.accessToken,
+      tokenType: result.tokenType,
+      expiresIn: result.expiresIn,
+      customer: result.customer,
+    });
   } catch (error) {
     next(error);
   }

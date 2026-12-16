@@ -6,6 +6,11 @@ import CustomerEmailVerification from "../models/CustomerEmailVerification.js";
 
 import AppError from "../utils/AppError.js";
 
+import {
+  createCustomerSessionAuth,
+  type CustomerSessionAuthResult,
+} from "./customer-session-auth.service.js";
+
 const TOKEN_EXPIRY_MS = 30 * 60 * 1000;
 
 const hashToken = (token: string): string => {
@@ -47,9 +52,11 @@ export const createCustomerEmailVerificationToken = async (
   };
 };
 
-export const verifyCustomerEmail = async (token: string): Promise<boolean> => {
+export const verifyCustomerEmail = async (
+  token: string,
+): Promise<CustomerSessionAuthResult | null> => {
   if (!token || token.length !== 43) {
-    return false;
+    return null;
   }
 
   const tokenHash = hashToken(token);
@@ -58,10 +65,10 @@ export const verifyCustomerEmail = async (token: string): Promise<boolean> => {
   const session = await mongoose.startSession();
 
   try {
-    let verified = false;
+    let authResult: CustomerSessionAuthResult | null = null;
 
     await session.withTransaction(async () => {
-      verified = false;
+      authResult = null;
 
       const verification = await CustomerEmailVerification.findOneAndUpdate(
         {
@@ -94,22 +101,26 @@ export const verifyCustomerEmail = async (token: string): Promise<boolean> => {
           $set: {
             status: "active",
             emailVerifiedAt: now,
+            lastLoginAt: now,
           },
         },
         {
           new: true,
           session,
         },
-      );
+      ).select("_id name email");
 
       if (!customer) {
         throw new AppError("Invalid or expired verification link", 400);
       }
 
-      verified = true;
+      authResult = await createCustomerSessionAuth({
+        customer,
+        mongoSession: session,
+      });
     });
 
-    return verified;
+    return authResult;
   } finally {
     await session.endSession();
   }
