@@ -3,6 +3,7 @@ import { Cormorant_Garamond, Manrope } from "next/font/google";
 import "./globals.css";
 import Header from "@/components/site/navbar/Header";
 import Footer from "@/components/site/Footer";
+import { CustomerAuthProvider } from "@/context/customer-auth-context";
 
 const displayFont = Cormorant_Garamond({
   variable: "--font-sepy-display",
@@ -31,9 +32,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${displayFont.variable} ${sansFont.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <Header />
-        {children}
-        <Footer/>
+        <CustomerAuthProvider>
+          <Header />
+          {children}
+          <Footer />
+        </CustomerAuthProvider>
       </body>
     </html>
   );
