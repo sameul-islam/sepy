@@ -2,10 +2,32 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import Image from "next/image";
-import { LuEye, LuEyeOff, LuArrowRight } from "react-icons/lu";
+import { LuEye, LuEyeOff } from "react-icons/lu";
 
 import { registerCustomer } from "@/lib/customer-auth";
+
+function GoogleIcon() {
+  return (
+    <svg viewBox="0 0 48 48" className="h-4.5 w-4.5" aria-hidden="true">
+      <path
+        fill="#EA4335"
+        d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z"
+      />
+      <path
+        fill="#4285F4"
+        d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.93c-.58 2.96-2.26 5.48-4.76 7.18l7.73 6C44.4 38.02 46.98 31.93 46.98 24.55Z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.12.76-4.59l-7.98-6.19A23.9 23.9 0 0 0 0 24c0 3.87.93 7.53 2.56 10.78l7.97-6.19Z"
+      />
+      <path
+        fill="#34A853"
+        d="M24 48c6.48 0 11.93-2.13 15.9-5.8l-7.73-6c-2.14 1.44-4.88 2.3-8.17 2.3-6.26 0-11.57-4.22-13.46-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z"
+      />
+    </svg>
+  );
+}
 
 export default function RegisterPage() {
   const [name, setName] = useState("");
@@ -56,7 +78,6 @@ export default function RegisterPage() {
 
       setSuccessMessage(response.message);
       setIsSubmitted(true);
-
       setPassword("");
     } catch (error) {
       setError(
@@ -70,54 +91,20 @@ export default function RegisterPage() {
   }
 
   return (
-    <main className="flex flex-1 items-center justify-center bg-white px-5 pb-20 pt-32 sm:px-8 sm:pt-36 lg:pb-28 lg:pt-40">
-      <section className="w-full max-w-115">
-        {/* Brand */}
-        <div className="mb-10 flex flex-col items-center">
-          <Link href="/" aria-label="SEPY homepage">
-            <Image
-              src="/images/brand/sepy-symbol.png"
-              alt="SEPY"
-              width={240}
-              height={60}
-              priority
-              className="h-auto w-24"
-            />
-          </Link>
-
-          <div className="mt-5 h-px w-12 bg-[#deded8]" />
-
-          <p className="mt-4 text-[10px] font-semibold uppercase tracking-[0.25em] text-[#85857e]">
-            SEPY CUSTOMER ACCOUNT
-          </p>
-        </div>
-
+    <main className="flex flex-1 items-center justify-center bg-white px-5 py-24 sm:px-8 sm:py-28">
+      <section className="w-full max-w-100">
         {!isSubmitted ? (
           <>
-            {/* Heading */}
             <div className="mb-9 text-center">
-              <h1 className="font-display text-[46px] font-medium leading-[1.05] tracking-[-0.035em] text-[#171717] sm:text-[54px]">
-                Create your account
+              <h1 className="text-2xl md:text-3xl font-bold tracking-[-0.04em] text-[#171717]">
+                Create account
               </h1>
-
-              <p className="mx-auto mt-4 max-w-85 text-[13px] leading-7 text-[#85857e]">
-                Join SEPY and enjoy a more personal shopping experience.
-              </p>
             </div>
 
-            {/* Registration Form */}
-            <form onSubmit={handleSubmit} className="space-y-6">
-              {/* Name */}
+            <form onSubmit={handleSubmit} className="sepy-auth-form space-y-7">
               <div>
-                <label
-                  htmlFor="name"
-                  className="mb-2 block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#5f5f5a]"
-                >
-                  Full name
-                </label>
-
                 <input
-                  id="name"
+                  id="register-name"
                   name="name"
                   type="text"
                   autoComplete="name"
@@ -127,21 +114,13 @@ export default function RegisterPage() {
                   onChange={(event) => setName(event.target.value)}
                   placeholder="Enter your full name"
                   disabled={isLoading}
-                  className="h-13 w-full border border-[#e5e5e0] bg-white px-4 text-[13px] text-[#171717] outline-none transition-colors placeholder:text-[#a1a19a] hover:border-[#cfcfc8] focus:border-[#171717] disabled:cursor-not-allowed disabled:bg-[#f7f7f5]"
+                  className="h-10 w-full border-0 border-b border-[#dcdcd6] bg-transparent px-2 text-xs text-[#171717] font-semibold outline-none transition-colors placeholder:text-[#b0b0aa] hover:border-[#a5a59e] focus:border-[#171717] disabled:opacity-50"
                 />
               </div>
 
-              {/* Email */}
               <div>
-                <label
-                  htmlFor="email"
-                  className="mb-2 block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#5f5f5a]"
-                >
-                  Email address
-                </label>
-
                 <input
-                  id="email"
+                  id="register-email"
                   name="email"
                   type="email"
                   inputMode="email"
@@ -152,24 +131,16 @@ export default function RegisterPage() {
                   maxLength={254}
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
-                  placeholder="Enter your email address"
+                  placeholder="Enter your email"
                   disabled={isLoading}
-                  className="h-13 w-full border border-[#e5e5e0] bg-white px-4 text-[13px] text-[#171717] outline-none transition-colors placeholder:text-[#a1a19a] hover:border-[#cfcfc8] focus:border-[#171717] disabled:cursor-not-allowed disabled:bg-[#f7f7f5]"
+                  className="h-10 w-full border-0 border-b border-[#dcdcd6] bg-transparent px-2 text-xs text-[#171717] font-semibold outline-none transition-colors placeholder:text-[#b0b0aa] hover:border-[#a5a59e] focus:border-[#171717] disabled:opacity-50"
                 />
               </div>
 
-              {/* Password */}
               <div>
-                <label
-                  htmlFor="password"
-                  className="mb-2 block text-[11px] font-semibold uppercase tracking-[0.12em] text-[#5f5f5a]"
-                >
-                  Password
-                </label>
-
                 <div className="relative">
                   <input
-                    id="password"
+                    id="register-password"
                     name="password"
                     type={showPassword ? "text" : "password"}
                     autoComplete="new-password"
@@ -178,9 +149,8 @@ export default function RegisterPage() {
                     onChange={(event) => setPassword(event.target.value)}
                     placeholder="Create a password"
                     disabled={isLoading}
-                    className="h-13 w-full border border-[#e5e5e0] bg-white px-4 pr-12 text-[13px] text-[#171717] outline-none transition-colors placeholder:text-[#a1a19a] hover:border-[#cfcfc8] focus:border-[#171717] disabled:cursor-not-allowed disabled:bg-[#f7f7f5]"
+                    className="h-10 w-full border-0 border-b border-[#dcdcd6] bg-transparent px-2 pr-10 text-xs text-[#171717] font-semibold outline-none transition-colors placeholder:text-[#b0b0aa] hover:border-[#a5a59e] focus:border-[#171717] disabled:opacity-50"
                   />
-
                   <button
                     type="button"
                     onClick={() => setShowPassword((previous) => !previous)}
@@ -189,67 +159,52 @@ export default function RegisterPage() {
                       showPassword ? "Hide password" : "Show password"
                     }
                     aria-pressed={showPassword}
-                    className="absolute inset-y-0 right-0 flex w-12 items-center justify-center text-[#85857e] transition-colors hover:text-[#171717] disabled:cursor-not-allowed"
+                    className="absolute inset-y-0 right-0 flex w-9 items-center justify-center text-[#85857e] hover:text-[#171717]"
                   >
                     {showPassword ? (
-                      <LuEyeOff size={17} strokeWidth={1.6} />
+                      <LuEyeOff size={17} />
                     ) : (
-                      <LuEye size={17} strokeWidth={1.6} />
+                      <LuEye size={17} />
                     )}
                   </button>
                 </div>
-
-                <p className="mt-2 text-[11px] leading-5 text-[#999991]">
+                <p className="mt-2 text-[10px] text-[#7e7e79] font-semibold">
                   Use at least 8 characters.
                 </p>
               </div>
 
-              {/* Error */}
               {error && (
                 <div
                   role="alert"
                   aria-live="polite"
-                  className="border border-[#e5c5c0] bg-[#fff9f8] px-4 py-3 text-[12px] leading-5 text-[#a52a2a]"
+                  className="border border-[#e5c5c0] bg-[#fff9f8] px-4 py-2 text-xs font-semibold leading-5 text-[#a52a2a]"
                 >
                   {error}
                 </div>
               )}
 
-              {/* Submit */}
               <button
                 type="submit"
                 disabled={
                   isLoading || !name.trim() || !email.trim() || !password
                 }
-                className="group flex h-13 w-full items-center justify-between bg-[#171717] px-5 text-white transition-colors duration-300 hover:bg-[#353535] disabled:cursor-not-allowed disabled:bg-[#85857e]"
+                className="flex h-10 w-full items-center justify-center bg-[#171717] px-5 text-[11px] font-semibold uppercase tracking-[0.12em] text-white transition-colors hover:bg-[#353535] disabled:cursor-not-allowed"
               >
-                <span className="text-[11px] font-semibold uppercase tracking-[0.17em]">
-                  {isLoading ? "Creating your account..." : "Create account"}
-                </span>
-
-                {isLoading ? (
-                  <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/30 border-t-white" />
-                ) : (
-                  <LuArrowRight
-                    size={18}
-                    strokeWidth={1.5}
-                    className="transition-transform duration-300 group-hover:translate-x-1"
-                  />
-                )}
+                {isLoading ? "Creating account..." : "Create account"}
               </button>
 
-              <p className="text-center text-[11px] leading-6 text-[#999991]">
+              <p className="text-center text-[11px] leading-6 text-[#5a5a55] font-semibold">
                 By creating an account, you agree to our{" "}
                 <Link
                   href="/terms"
-                  className="text-[#171717] underline underline-offset-4"
+                  className="text-black text-[12px] underline underline-offset-4 font-bold"
                 >
                   Terms
                 </Link>{" "}
                 and{" "}
                 <Link
                   href="/privacy"
-                  className="text-[#171717] underline underline-offset-4"
+                  className="text-black text-[12px] underline underline-offset-4 font-bold"
                 >
                   Privacy Policy
                 </Link>
@@ -257,13 +212,29 @@ export default function RegisterPage() {
               </p>
             </form>
 
-            {/* Login Link */}
-            <div className="mt-9 border-t border-[#e5e5e0] pt-7 text-center">
-              <p className="text-[13px] text-[#85857e]">
+            <div className="my-7 flex items-center gap-4">
+              <div className="h-px flex-1 bg-[#e8e8e4]" />
+              <span className="text-[10px] text-[#999991] font-semibold">OR</span>
+              <div className="h-px flex-1 bg-[#e8e8e4]" />
+            </div>
+
+            <button
+              type="button"
+              disabled
+              title="Google sign-in is coming soon"
+              aria-label="Continue with Google — coming soon"
+              className="flex h-11 w-full cursor-not-allowed items-center justify-center gap-3 border border-[#e5e5e0] bg-white text-[12px] font-semibold text-[#777770] opacity-75"
+            >
+              <GoogleIcon />
+              <span>Continue with Google</span>
+            </button>
+
+            <div className="mt-9 text-center">
+              <p className="text-[12px] text-[#85857e] font-semibold">
                 Already have an account?{" "}
                 <Link
                   href="/login"
-                  className="font-semibold text-[#171717] underline decoration-[#cfcfc8] underline-offset-4 transition-colors hover:decoration-[#171717]"
+                  className="font-semibold text-[#171717] underline underline-offset-4 hover:text-[#666660]"
                 >
                   Sign in
                 </Link>
@@ -271,13 +242,12 @@ export default function RegisterPage() {
             </div>
           </>
         ) : (
-          /* Registration Success */
-          <div className="py-5 text-center">
-            <div className="mx-auto mb-8 flex h-20 w-20 items-center justify-center rounded-full border border-[#e5e5e0] bg-[#f7f7f5]">
+          <div className="py-8 text-center">
+            <div className="mx-auto mb-7 flex h-14 w-14 items-center justify-center rounded-full border border-[#e5e5e0]">
               <svg
                 viewBox="0 0 24 24"
                 fill="none"
-                className="h-8 w-8"
+                className="h-6 w-6"
                 aria-hidden="true"
               >
                 <path
@@ -290,34 +260,27 @@ export default function RegisterPage() {
               </svg>
             </div>
 
-            <h1 className="font-display text-[46px] font-medium leading-[1.05] tracking-[-0.035em] text-[#171717] sm:text-[54px]">
+            <h1 className="text-[24px] font-semibold tracking-[-0.04em] text-[#171717]">
               Check your inbox
             </h1>
 
-            <p className="mx-auto mt-5 max-w-87.5 text-[13px] leading-7 text-[#6f6f69]">
+            <p className="mx-auto mt-5 max-w-85 text-[13px] leading-7 text-[#6f6f69] font-semibold">
               {successMessage}
             </p>
 
-            <p className="mx-auto mt-4 max-w-87.5 text-[12px] leading-6 text-[#85857e]">
+            <p className="mx-auto mt-3 max-w-85 text-[12px] leading-6 text-[#85857e] font-medium">
               Please check your email and follow the verification link to
               activate your account.
             </p>
 
             <Link
               href="/"
-              className="mt-9 inline-flex min-h-12 w-full max-w-[320px] items-center justify-center bg-[#171717] px-8 text-[11px] font-semibold uppercase tracking-[0.16em] text-white transition-colors duration-300 hover:bg-[#3a3a36]"
+              className="mt-8 inline-flex h-11 w-full items-center justify-center bg-[#171717] px-6 text-[11px] font-semibold uppercase tracking-[0.12em] text-white transition-colors hover:bg-[#353535]"
             >
-              Return to Homepage
+              Return to homepage
             </Link>
           </div>
         )}
-
-        {/* Bottom Signature */}
-        <div className="mx-auto mt-14 h-px w-12 bg-[#deded8]" />
-
-        <p className="mt-5 text-center text-[10px] uppercase tracking-[0.18em] text-[#a0a099]">
-          Style · Performance · You
-        </p>
       </section>
     </main>
   );

@@ -292,9 +292,6 @@ body {
   }
 }
 
-
-
-
 /* ================================
    SEPY — Shared Loading Skeleton
    ================================ */
@@ -332,8 +329,6 @@ body {
   }
 }
 
-
-
 /* Remove browser-native search decorations */
 input[type="search"]::-webkit-search-cancel-button,
 input[type="search"]::-webkit-search-decoration,
@@ -354,4 +349,15 @@ input[type="search"]:focus-visible {
 .price-filter-input:focus-visible {
   outline: none;
   outline-offset: 0;
+}
+
+/* ================================
+   SEPY — Customer Auth Form Focus
+   ================================ */
+
+.sepy-auth-form input:focus,
+.sepy-auth-form input:focus-visible {
+  outline: none;
+  outline-offset: 0;
+  box-shadow: none;
 }
