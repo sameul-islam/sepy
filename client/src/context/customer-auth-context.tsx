@@ -26,6 +26,7 @@ type CustomerAuthContextValue = {
   status: AuthStatus;
   isAuthenticated: boolean;
   login: (input: { email: string; password: string }) => Promise<void>;
+  completeAuthentication: (data: CustomerLoginData) => void;
   logout: () => Promise<void>;
 };
 
@@ -79,6 +80,12 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const completeAuthentication = useCallback((data: CustomerLoginData) => {
+    setAccessToken(data.accessToken);
+    setCustomer(data.customer);
+    setStatus("authenticated");
+  }, []);
+
   const logout = useCallback(async () => {
     try {
       await logoutCustomer();
@@ -95,6 +102,7 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
     status,
     isAuthenticated: status === "authenticated",
     login,
+    completeAuthentication,
     logout,
   };
 

@@ -1,17 +1,24 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
+
 import { verifyCustomerEmail } from "@/lib/customer-auth";
+import { useCustomerAuth } from "@/context/customer-auth-context";
 
 type VerificationStatus = "loading" | "success" | "error";
 
 export default function VerifyEmailPage() {
-  const [status, setStatus] = useState<VerificationStatus>("loading");
+  const router = useRouter();
 
+  const { completeAuthentication } = useCustomerAuth();
+
+  const [status, setStatus] = useState<VerificationStatus>("loading");
   const [message, setMessage] = useState("");
 
   const hasStarted = useRef(false);
+  const redirectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     if (hasStarted.current) return;
@@ -20,7 +27,6 @@ export default function VerifyEmailPage() {
 
     const verify = async () => {
       const params = new URLSearchParams(window.location.search);
-
       const token = params.get("token");
 
       // Remove the sensitive token from the browser URL.
@@ -35,8 +41,16 @@ export default function VerifyEmailPage() {
       try {
         const response = await verifyCustomerEmail(token);
 
+        // Automatically authenticate the verified customer.
+        completeAuthentication(response.data);
+
         setMessage(response.message);
         setStatus("success");
+
+        // Briefly show the success state before redirecting.
+        redirectTimer.current = setTimeout(() => {
+          router.replace("/account");
+        }, 700);
       } catch (error) {
         setStatus("error");
 
@@ -49,7 +63,13 @@ export default function VerifyEmailPage() {
     };
 
     void verify();
-  }, []);
+
+    return () => {
+      if (redirectTimer.current) {
+        clearTimeout(redirectTimer.current);
+      }
+    };
+  }, [completeAuthentication, router]);
 
   return (
     <main className="flex min-h-[75vh] items-center justify-center bg-white px-5 pb-20 pt-32 sm:px-8 lg:pb-28 lg:pt-40">
@@ -126,12 +146,9 @@ export default function VerifyEmailPage() {
         {status !== "loading" && (
           <div className="mt-10 flex flex-col items-center gap-4">
             {status === "success" ? (
-              <Link
-                href="/login"
-                className="inline-flex min-h-12 w-full max-w-[320px] items-center justify-center bg-[#171717] px-8 text-[11px] font-semibold uppercase tracking-[0.16em] text-white transition-colors duration-300 hover:bg-[#3a3a36] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#171717]"
-              >
-                Continue to Login
-              </Link>
+              <span className="inline-flex min-h-12 w-full max-w-[320px] items-center justify-center bg-[#171717] px-8 text-[11px] font-semibold uppercase tracking-[0.16em] text-white">
+                Taking you to your account...
+              </span>
             ) : (
               <Link
                 href="/register"

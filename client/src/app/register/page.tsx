@@ -272,13 +272,6 @@ export default function RegisterPage() {
               Please check your email and follow the verification link to
               activate your account.
             </p>
-
-            <Link
-              href="/"
-              className="mt-8 inline-flex h-11 w-full items-center justify-center bg-[#171717] px-6 text-[11px] font-semibold uppercase tracking-[0.12em] text-white transition-colors hover:bg-[#353535]"
-            >
-              Return to homepage
-            </Link>
           </div>
         )}
       </section>

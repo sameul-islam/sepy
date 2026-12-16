@@ -100,8 +100,8 @@ export async function registerCustomer(input: {
  */
 export async function verifyCustomerEmail(
   token: string,
-): Promise<ApiResponse<EmptyData>> {
-  return customerAuthRequest<EmptyData>("/auth/customer/verify-email", {
+): Promise<ApiResponse<CustomerLoginData>> {
+  return customerAuthRequest<CustomerLoginData>("/auth/customer/verify-email", {
     token,
   });
 }
