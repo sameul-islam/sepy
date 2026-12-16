@@ -102,13 +102,6 @@ export default async function ProductPage({ params }: ProductPageProps) {
     (activity) => activity.trim().length > 0,
   );
 
-  const hasProductInformation =
-    product.description.trim().length > 0 ||
-    highlights.length > 0 ||
-    Boolean(material) ||
-    Boolean(fit) ||
-    careInstructions.length > 0 ||
-    activities.length > 0;
 
   return (
     <main

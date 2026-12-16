@@ -358,7 +358,7 @@ export default function RegisterPage() {
               </button>
 
               <p className="text-center text-[11px] leading-6 text-[#85857e] font-semibold">
-                Didn't receive the email? Check your spam folder or request
+                Didn&apos;t receive the email? Check your spam folder or request
                 another verification email.
               </p>
             </div>

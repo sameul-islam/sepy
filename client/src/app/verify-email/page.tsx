@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 
-import { verifyCustomerEmail } from "@/lib/customer-auth";
+import { verifyCustomerEmail, CustomerAuthError } from "@/lib/customer-auth";
 import { useCustomerAuth } from "@/context/customer-auth-context";
 
 type VerificationStatus = "loading" | "ready" | "success" | "error";
@@ -19,6 +19,7 @@ export default function VerifyEmailPage() {
   const [verificationToken, setVerificationToken] = useState<string | null>(
     null,
   );
+  const [canRetry, setCanRetry] = useState(false);
 
   const hasStarted = useRef(false);
   const redirectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -53,10 +54,16 @@ export default function VerifyEmailPage() {
   }, []);
 
   const handleVerification = async () => {
-    if (!verificationToken || status !== "ready") return;
+    if (
+      !verificationToken ||
+      (status !== "ready" && !(status === "error" && canRetry))
+    ) {
+      return;
+    }
 
     setStatus("loading");
     setMessage("");
+    setCanRetry(false);
 
     try {
       const response = await verifyCustomerEmail(verificationToken);
@@ -72,6 +79,11 @@ export default function VerifyEmailPage() {
         router.replace("/account");
       }, 700);
     } catch (error) {
+      const retryable =
+        error instanceof CustomerAuthError &&
+        (error.status === 0 || error.status === 429 || error.status >= 500);
+
+      setCanRetry(retryable);
       setStatus("error");
 
       setMessage(
@@ -186,12 +198,20 @@ export default function VerifyEmailPage() {
               <span className="inline-flex min-h-12 w-full max-w-[320px] items-center justify-center bg-[#171717] px-8 text-[11px] font-semibold uppercase tracking-[0.16em] text-white">
                 Taking you to your account...
               </span>
+            ) : canRetry ? (
+              <button
+                type="button"
+                onClick={handleVerification}
+                className="inline-flex min-h-12 w-full max-w-[320px] items-center justify-center bg-[#171717] px-8 text-[11px] font-semibold uppercase tracking-[0.16em] text-white transition-colors duration-300 hover:bg-[#3a3a36] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#171717]"
+              >
+                Try Again
+              </button>
             ) : (
               <Link
                 href="/register"
                 className="inline-flex min-h-12 w-full max-w-[320px] items-center justify-center bg-[#171717] px-8 text-[11px] font-semibold uppercase tracking-[0.16em] text-white transition-colors duration-300 hover:bg-[#3a3a36] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#171717]"
               >
-                Create an Account
+                Continue to Registration
               </Link>
             )}
 

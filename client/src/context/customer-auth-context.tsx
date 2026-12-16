@@ -5,6 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
@@ -40,21 +41,30 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
 
   const [status, setStatus] = useState<AuthStatus>("loading");
 
+  // Prevent stale authentication requests from overwriting newer auth state.
+  const authRevision = useRef(0);
+
   // Restore the session after a page reload.
   useEffect(() => {
     let isMounted = true;
+
+    const currentRevision = authRevision.current;
 
     const restoreSession = async () => {
       try {
         const response = await refreshCustomerSession();
 
-        if (!isMounted) return;
+        if (!isMounted || authRevision.current !== currentRevision) {
+          return;
+        }
 
         setAccessToken(response.data.accessToken);
         setCustomer(response.data.customer);
         setStatus("authenticated");
       } catch {
-        if (!isMounted) return;
+        if (!isMounted || authRevision.current !== currentRevision) {
+          return;
+        }
 
         setAccessToken(null);
         setCustomer(null);
@@ -73,6 +83,8 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
     async (input: { email: string; password: string }) => {
       const response = await loginCustomer(input);
 
+      authRevision.current += 1;
+
       setAccessToken(response.data.accessToken);
       setCustomer(response.data.customer);
       setStatus("authenticated");
@@ -81,12 +93,17 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
   );
 
   const completeAuthentication = useCallback((data: CustomerLoginData) => {
+    authRevision.current += 1;
+
     setAccessToken(data.accessToken);
     setCustomer(data.customer);
     setStatus("authenticated");
   }, []);
 
   const logout = useCallback(async () => {
+    // Invalidate any pending session restoration immediately.
+    authRevision.current += 1;
+
     try {
       await logoutCustomer();
     } finally {
