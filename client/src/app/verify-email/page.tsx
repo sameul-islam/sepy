@@ -7,7 +7,7 @@ import Link from "next/link";
 import { verifyCustomerEmail } from "@/lib/customer-auth";
 import { useCustomerAuth } from "@/context/customer-auth-context";
 
-type VerificationStatus = "loading" | "success" | "error";
+type VerificationStatus = "loading" | "ready" | "success" | "error";
 
 export default function VerifyEmailPage() {
   const router = useRouter();
@@ -16,6 +16,9 @@ export default function VerifyEmailPage() {
 
   const [status, setStatus] = useState<VerificationStatus>("loading");
   const [message, setMessage] = useState("");
+  const [verificationToken, setVerificationToken] = useState<string | null>(
+    null,
+  );
 
   const hasStarted = useRef(false);
   const redirectTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -25,51 +28,59 @@ export default function VerifyEmailPage() {
 
     hasStarted.current = true;
 
-    const verify = async () => {
-      const params = new URLSearchParams(window.location.search);
-      const token = params.get("token");
+    const params = new URLSearchParams(window.location.search);
+    const token = params.get("token");
 
-      // Remove the sensitive token from the browser URL.
-      window.history.replaceState(null, "", "/verify-email");
+    // Remove the sensitive token from the browser URL.
+    window.history.replaceState(null, "", "/verify-email");
 
-      if (!token) {
-        setStatus("error");
-        setMessage("This verification link is invalid or incomplete.");
-        return;
-      }
+    if (!token) {
+      setStatus("error");
+      setMessage("This verification link is invalid or incomplete.");
+      return;
+    }
 
-      try {
-        const response = await verifyCustomerEmail(token);
-
-        // Automatically authenticate the verified customer.
-        completeAuthentication(response.data);
-
-        setMessage(response.message);
-        setStatus("success");
-
-        // Briefly show the success state before redirecting.
-        redirectTimer.current = setTimeout(() => {
-          router.replace("/account");
-        }, 700);
-      } catch (error) {
-        setStatus("error");
-
-        setMessage(
-          error instanceof Error
-            ? error.message
-            : "Unable to verify your email. Please try again.",
-        );
-      }
-    };
-
-    void verify();
+    // Keep the token for explicit customer confirmation.
+    // Do not call the verification API automatically.
+    setVerificationToken(token);
+    setStatus("ready");
 
     return () => {
       if (redirectTimer.current) {
         clearTimeout(redirectTimer.current);
       }
     };
-  }, [completeAuthentication, router]);
+  }, []);
+
+  const handleVerification = async () => {
+    if (!verificationToken || status !== "ready") return;
+
+    setStatus("loading");
+    setMessage("");
+
+    try {
+      const response = await verifyCustomerEmail(verificationToken);
+
+      // Automatically authenticate the verified customer.
+      completeAuthentication(response.data);
+
+      setMessage(response.message);
+      setStatus("success");
+
+      // Briefly show the success state before redirecting.
+      redirectTimer.current = setTimeout(() => {
+        router.replace("/account");
+      }, 700);
+    } catch (error) {
+      setStatus("error");
+
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : "Unable to verify your email. Please try again.",
+      );
+    }
+  };
 
   return (
     <main className="flex min-h-[75vh] items-center justify-center bg-white px-5 pb-20 pt-32 sm:px-8 lg:pb-28 lg:pt-40">
@@ -102,7 +113,7 @@ export default function VerifyEmailPage() {
                 strokeLinejoin="round"
               />
             </svg>
-          ) : (
+          ) : status === "error" ? (
             <svg
               viewBox="0 0 24 24"
               fill="none"
@@ -123,6 +134,20 @@ export default function VerifyEmailPage() {
                 strokeLinejoin="round"
               />
             </svg>
+          ) : (
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              className="h-8 w-8"
+              aria-hidden="true"
+            >
+              <path
+                d="M7 12H17M12 7V17"
+                stroke="#171717"
+                strokeWidth="1.5"
+                strokeLinecap="round"
+              />
+            </svg>
           )}
         </div>
 
@@ -130,22 +155,34 @@ export default function VerifyEmailPage() {
         <h1 className="font-display text-[42px] font-medium leading-[1.05] tracking-tight text-[#171717] sm:text-[54px]">
           {status === "loading"
             ? "Verifying your email"
-            : status === "success"
-              ? "Email verified"
-              : "Verification unsuccessful"}
+            : status === "ready"
+              ? "Confirm your email"
+              : status === "success"
+                ? "Email verified"
+                : "Verification unsuccessful"}
         </h1>
 
         {/* Description */}
         <p className="mx-auto mt-5 max-w-97.5 text-[13px] leading-7 text-[#6f6f69] sm:text-sm">
           {status === "loading"
             ? "Please wait while we securely verify your email address."
-            : message}
+            : status === "ready"
+              ? "Your email verification link is ready. Confirm below to verify your email address and activate your account."
+              : message}
         </p>
 
         {/* Actions */}
         {status !== "loading" && (
           <div className="mt-10 flex flex-col items-center gap-4">
-            {status === "success" ? (
+            {status === "ready" ? (
+              <button
+                type="button"
+                onClick={handleVerification}
+                className="inline-flex min-h-12 w-full max-w-[320px] items-center justify-center bg-[#171717] px-8 text-[11px] font-semibold uppercase tracking-[0.16em] text-white transition-colors duration-300 hover:bg-[#3a3a36] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#171717]"
+              >
+                Verify Email Address
+              </button>
+            ) : status === "success" ? (
               <span className="inline-flex min-h-12 w-full max-w-[320px] items-center justify-center bg-[#171717] px-8 text-[11px] font-semibold uppercase tracking-[0.16em] text-white">
                 Taking you to your account...
               </span>
