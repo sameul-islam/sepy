@@ -87,21 +87,6 @@ export default async function ProductPage({ params }: ProductPageProps) {
     unisex: "Unisex",
   }[product.audience];
 
-  const highlights = product.highlights.filter(
-    (highlight) => highlight.trim().length > 0,
-  );
-
-  const material = product.details?.material?.trim();
-  const fit = product.details?.fit?.trim();
-
-  const careInstructions = (product.details?.careInstructions ?? []).filter(
-    (instruction) => instruction.trim().length > 0,
-  );
-
-  const activities = (product.details?.activity ?? []).filter(
-    (activity) => activity.trim().length > 0,
-  );
-
 
   return (
     <main
