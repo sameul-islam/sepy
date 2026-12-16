@@ -69,7 +69,7 @@ export default function MenuButton({
         <span className="flex gap-x-1.5">
           <PiMagnifyingGlass
             aria-hidden="true"
-            className="h-4.75 w-4.75"
+            className="h-5 w-5"
             strokeWidth={1.35}
           />
 

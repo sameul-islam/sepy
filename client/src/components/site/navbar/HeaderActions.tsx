@@ -14,7 +14,7 @@ export default function HeaderActions() {
       >
         <IoBookmarkOutline
           aria-hidden="true"
-          className="h-4.75 w-4.75"
+          className="h-5 w-5"
           strokeWidth={1.35}
         />
       </Link>
@@ -24,11 +24,7 @@ export default function HeaderActions() {
         aria-label="Account"
         className="flex h-10 w-10 items-center justify-center transition-opacity duration-300 hover:opacity-60"
       >
-        <PiUser
-          aria-hidden="true"
-          className="h-4.75 w-4.75"
-          strokeWidth={1.35}
-        />
+        <PiUser aria-hidden="true" className="h-5 w-5" strokeWidth={1.35} />
       </Link>
 
       <Link
@@ -38,7 +34,7 @@ export default function HeaderActions() {
       >
         <AiOutlineShopping
           aria-hidden="true"
-          className="h-5 w-5"
+          className="h-5.75 w-5.75"
           strokeWidth={1.35}
         />
       </Link>
