@@ -1,10 +1,13 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { LuEye, LuEyeOff } from "react-icons/lu";
 
-import { registerCustomer } from "@/lib/customer-auth";
+import {
+  registerCustomer,
+  resendCustomerVerification,
+} from "@/lib/customer-auth";
 
 function GoogleIcon() {
   return (
@@ -40,6 +43,21 @@ export default function RegisterPage() {
 
   const [error, setError] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
+
+  const [resendCooldown, setResendCooldown] = useState(0);
+  const [isResending, setIsResending] = useState(false);
+  const [resendMessage, setResendMessage] = useState("");
+  const [resendError, setResendError] = useState("");
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return;
+
+    const timer = window.setInterval(() => {
+      setResendCooldown((current) => Math.max(current - 1, 0));
+    }, 1000);
+
+    return () => window.clearInterval(timer);
+  }, [resendCooldown]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -79,6 +97,7 @@ export default function RegisterPage() {
       setSuccessMessage(response.message);
       setIsSubmitted(true);
       setPassword("");
+      setResendCooldown(60);
     } catch (error) {
       setError(
         error instanceof Error
@@ -89,6 +108,35 @@ export default function RegisterPage() {
       setIsLoading(false);
     }
   }
+
+  async function handleResendVerification() {
+    if (isResending || resendCooldown > 0) return;
+
+    setIsResending(true);
+    setResendMessage("");
+    setResendError("");
+
+    try {
+      const response = await resendCustomerVerification(
+        email.trim().toLowerCase(),
+      );
+
+      setResendMessage(response.message);
+      setResendCooldown(60);
+    } catch (error) {
+      setResendError(
+        error instanceof Error
+          ? error.message
+          : "Unable to resend the verification email. Please try again.",
+      );
+    } finally {
+      setIsResending(false);
+    }
+  }
+
+  const resendCountdownText = `${Math.floor(resendCooldown / 60)
+    .toString()
+    .padStart(2, "0")}:${(resendCooldown % 60).toString().padStart(2, "0")}`;
 
   return (
     <main className="flex flex-1 items-center justify-center bg-white px-5 py-24 sm:px-8 sm:py-28">
@@ -214,7 +262,9 @@ export default function RegisterPage() {
 
             <div className="my-7 flex items-center gap-4">
               <div className="h-px flex-1 bg-[#e8e8e4]" />
-              <span className="text-[10px] text-[#999991] font-semibold">OR</span>
+              <span className="text-[10px] text-[#999991] font-semibold">
+                OR
+              </span>
               <div className="h-px flex-1 bg-[#e8e8e4]" />
             </div>
 
@@ -272,6 +322,46 @@ export default function RegisterPage() {
               Please check your email and follow the verification link to
               activate your account.
             </p>
+
+            <div className="mt-8 space-y-4">
+              {resendMessage && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="border border-[#d5e5d8] bg-[#f7fbf7] px-4 py-3 text-xs font-semibold leading-5 text-[#356b42]"
+                >
+                  {resendMessage}
+                </div>
+              )}
+
+              {resendError && (
+                <div
+                  role="alert"
+                  aria-live="polite"
+                  className="border border-[#e5c5c0] bg-[#fff9f8] px-4 py-3 text-xs font-semibold leading-5 text-[#a52a2a]"
+                >
+                  {resendError}
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={handleResendVerification}
+                disabled={isResending || resendCooldown > 0}
+                className="flex h-10 w-full items-center justify-center bg-[#171717] px-5 text-[11px] font-semibold uppercase tracking-[0.12em] text-white transition-colors hover:bg-[#353535] disabled:cursor-not-allowed disabled:opacity-70"
+              >
+                {isResending
+                  ? "Sending..."
+                  : resendCooldown > 0
+                    ? `Resend available in ${resendCountdownText}`
+                    : "Resend verification email"}
+              </button>
+
+              <p className="text-center text-[11px] leading-6 text-[#85857e] font-semibold">
+                Didn't receive the email? Check your spam folder or request
+                another verification email.
+              </p>
+            </div>
           </div>
         )}
       </section>
