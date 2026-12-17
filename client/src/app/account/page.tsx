@@ -35,7 +35,7 @@ export default function AccountPage() {
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState("");
 
-  const [isEditingName, setIsEditingName] = useState(false);
+  const [isNameModalOpen, setIsNameModalOpen] = useState(false);
   const [editedName, setEditedName] = useState("");
   const [isSavingName, setIsSavingName] = useState(false);
   const [nameError, setNameError] = useState("");
@@ -66,11 +66,13 @@ export default function AccountPage() {
     setEditedName(customer?.name ?? "");
     setNameError("");
     setNameSuccess("");
-    setIsEditingName(true);
+    setIsNameModalOpen(true);
   }
 
-  function handleCancelEdit() {
-    setIsEditingName(false);
+  function handleCloseNameModal() {
+    if (isSavingName) return;
+
+    setIsNameModalOpen(false);
     setEditedName(customer?.name ?? "");
     setNameError("");
   }
@@ -91,7 +93,7 @@ export default function AccountPage() {
     }
 
     if (trimmedName === customer.name) {
-      setIsEditingName(false);
+      setIsNameModalOpen(false);
       return;
     }
 
@@ -105,7 +107,7 @@ export default function AccountPage() {
       });
 
       updateCustomerName(response.data.customer.name);
-      setIsEditingName(false);
+      setIsNameModalOpen(false);
       setNameSuccess("Your name has been updated successfully.");
     } catch (error) {
       setNameError(
@@ -297,14 +299,14 @@ export default function AccountPage() {
             </h2>
           </div>
 
-          <div className="grid gap-6 border-y border-dotted border-[#e5e5e0] py-6 sm:grid-cols-2 md:grid-cols-3">
-            <div>
+          <div className="grid grid-cols-1 border-y border-dotted border-[#e5e5e0] md:grid-cols-3">
+            <div className="border-b border-dotted border-[#e5e5e0] px-2 py-5 md:border-b-0 md:border-r md:px-5 md:py-3">
               <div className="flex items-center justify-between gap-3">
                 <p className="text-[10px] uppercase tracking-[0.12em] text-[#85857e] font-semibold">
                   Full name
                 </p>
 
-                {!isEditingName && (
+                {!isNameModalOpen && (
                   <button
                     type="button"
                     onClick={handleEditName}
@@ -315,59 +317,18 @@ export default function AccountPage() {
                 )}
               </div>
 
-              {isEditingName ? (
-                <div className="sepy-auth-form mt-3 max-w-sm">
-                  <input
-                    type="text"
-                    value={editedName}
-                    onChange={(event) => setEditedName(event.target.value)}
-                    maxLength={100}
-                    autoComplete="name"
-                    disabled={isSavingName}
-                    className="h-10 w-full border-0 border-b border-[#e5e5e0] bg-transparent px-2 text-[13px] font-semibold text-[#171717] outline-none transition-colors focus:border-[#171717] disabled:opacity-50"
-                    aria-label="Full name"
-                  />
+              <p className="mt-2 wrap-break-word text-[13px] text-[#171717] font-semibold">
+                {customer.name}
+              </p>
 
-                  {nameError && (
-                    <p role="alert" className="mt-2 text-[11px] text-[#a52a2a]">
-                      {nameError}
-                    </p>
-                  )}
-
-                  <div className="mt-4 flex items-center gap-4">
-                    <button
-                      type="button"
-                      onClick={handleSaveName}
-                      disabled={isSavingName}
-                      className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#171717] transition-opacity hover:opacity-60 disabled:cursor-not-allowed disabled:opacity-50"
-                    >
-                      {isSavingName ? "Saving..." : "Save"}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={handleCancelEdit}
-                      disabled={isSavingName}
-                      className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#85857e] transition-colors hover:text-[#171717] disabled:opacity-50"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <p className="mt-2 wrap-break-word text-[13px] text-[#171717] font-semibold">
-                  {customer.name}
-                </p>
-              )}
-
-              {nameSuccess && !isEditingName && (
+              {nameSuccess && (
                 <p role="status" className="mt-2 text-[11px] text-[#47734d]">
                   {nameSuccess}
                 </p>
               )}
             </div>
 
-            <div>
+            <div className="border-b border-dotted border-[#e5e5e0] px-2 py-5 md:border-b-0 md:border-r md:px-5 md:py-3">
               <div className="flex items-center justify-between gap-3">
                 <p className="text-[10px] uppercase tracking-[0.12em] text-[#85857e] font-semibold">
                   Email address
@@ -402,7 +363,7 @@ export default function AccountPage() {
               )}
             </div>
 
-            <div>
+            <div className="px-2 py-5 md:px-5 md:py-3">
               <div className="flex items-center justify-between gap-3">
                 <p className="text-[10px] uppercase tracking-[0.12em] text-[#85857e] font-semibold">
                   Password
@@ -429,6 +390,94 @@ export default function AccountPage() {
             </div>
           </div>
         </section>
+
+        {isNameModalOpen && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-5 py-8"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget && !isSavingName) {
+                handleCloseNameModal();
+              }
+            }}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="edit-name-title"
+              className="relative w-full max-w-md bg-white px-6 py-8 shadow-xl sm:px-9"
+            >
+              <div className="flex w-full items-center justify-between">
+                <h2
+                  id="edit-name-title"
+                  className="text-[23px] font-semibold tracking-[-0.04em] text-[#171717]"
+                >
+                  Edit your name
+                </h2>
+
+                <button
+                  type="button"
+                  onClick={handleCloseNameModal}
+                  disabled={isSavingName}
+                  aria-label="Close name dialog"
+                  className="cursor-pointer disabled:opacity-40"
+                >
+                  <TfiClose size={22} />
+                </button>
+              </div>
+
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void handleSaveName();
+                }}
+                className="sepy-auth-form mt-7 space-y-5"
+              >
+                <div>
+                  <input
+                    type="text"
+                    value={editedName}
+                    onChange={(event) => setEditedName(event.target.value)}
+                    autoComplete="name"
+                    maxLength={100}
+                    disabled={isSavingName}
+                    required
+                    autoFocus
+                    placeholder="Full name"
+                    className="h-10 w-full border-0 border-b border-[#e5e5e0] bg-transparent px-2 text-[13px] font-semibold text-[#171717] outline-none transition-colors focus:border-[#171717] disabled:opacity-50"
+                  />
+                </div>
+
+                {nameError && (
+                  <p
+                    role="alert"
+                    className="text-[11px] leading-5 text-[#a52a2a] font-semibold"
+                  >
+                    {nameError}
+                  </p>
+                )}
+
+                <div className="flex items-center gap-5 pt-2">
+                  <button
+                    type="submit"
+                    disabled={isSavingName || !editedName.trim()}
+                    className="cursor-pointer text-[11px] font-bold text-[#171717] transition-opacity hover:opacity-60 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {isSavingName ? "Saving..." : "Save changes"}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleCloseNameModal}
+                    disabled={isSavingName}
+                    className="cursor-pointer text-[11px] font-bold text-[#171717] transition-opacity hover:opacity-60 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
 
         {isPasswordModalOpen && (
           <div
