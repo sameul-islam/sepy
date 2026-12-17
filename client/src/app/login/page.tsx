@@ -136,6 +136,15 @@ export default function LoginPage() {
             </div>
           </div>
 
+          <div className="flex justify-end -mt-5">
+            <Link
+              href="/forgot-password"
+              className="text-[11px] font-semibold text-[#777770] underline underline-offset-4 transition-colors hover:text-[#171717]"
+            >
+              Forgot password?
+            </Link>
+          </div>
+
           {error && (
             <div
               role="alert"

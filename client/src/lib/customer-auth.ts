@@ -128,6 +128,27 @@ export async function loginCustomer(input: {
 }
 
 /**
+ * Request a customer password reset email.
+ */
+export async function forgotCustomerPassword(
+  email: string,
+): Promise<ApiResponse<EmptyData>> {
+  return customerAuthRequest<EmptyData>("/auth/customer/forgot-password", {
+    email,
+  });
+}
+
+/**
+ * Reset customer password using the one-time reset token.
+ */
+export async function resetCustomerPassword(input: {
+  token: string;
+  password: string;
+}): Promise<ApiResponse<EmptyData>> {
+  return customerAuthRequest<EmptyData>("/auth/customer/reset-password", input);
+}
+
+/**
  * Refresh the customer session using the HttpOnly cookie.
  */
 export async function refreshCustomerSession(): Promise<
