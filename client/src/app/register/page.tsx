@@ -7,6 +7,7 @@ import { LuEye, LuEyeOff } from "react-icons/lu";
 import {
   registerCustomer,
   resendCustomerVerification,
+  startCustomerGoogleAuth,
 } from "@/lib/customer-auth";
 
 function GoogleIcon() {
@@ -270,10 +271,9 @@ export default function RegisterPage() {
 
             <button
               type="button"
-              disabled
-              title="Google sign-in is coming soon"
-              aria-label="Continue with Google — coming soon"
-              className="flex h-11 w-full cursor-not-allowed items-center justify-center gap-3 border border-[#e5e5e0] bg-white text-[12px] font-semibold text-[#777770] opacity-75"
+              onClick={startCustomerGoogleAuth}
+              aria-label="Continue with Google"
+              className="flex h-11 w-full cursor-pointer items-center justify-center gap-3 border border-[#e5e5e0] bg-white text-[12px] font-semibold text-[#777770]"
             >
               <GoogleIcon />
               <span>Continue with Google</span>

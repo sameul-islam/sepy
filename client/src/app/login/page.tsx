@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { LuEye, LuEyeOff } from "react-icons/lu";
 
 import { useCustomerAuth } from "@/context/customer-auth-context";
+import { startCustomerGoogleAuth } from "@/lib/customer-auth";
 
 function GoogleIcon() {
   return (
@@ -45,6 +46,18 @@ export default function LoginPage() {
       router.replace("/account");
     }
   }, [status, router]);
+
+  useEffect(() => {
+    const searchParams = new URLSearchParams(window.location.search);
+
+    if (searchParams.get("googleAuth") === "failed") {
+      setError(
+        "Google sign-in could not be completed. Please try again or use your email and password.",
+      );
+
+      window.history.replaceState(null, "", window.location.pathname);
+    }
+  }, []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -176,10 +189,9 @@ export default function LoginPage() {
 
         <button
           type="button"
-          disabled
-          title="Google sign-in is coming soon"
-          aria-label="Continue with Google — coming soon"
-          className="flex h-11 w-full cursor-not-allowed items-center justify-center gap-3 border border-[#e5e5e0] bg-white text-[12px] font-semibold text-[#777770] opacity-75"
+          onClick={startCustomerGoogleAuth}
+          aria-label="Continue with Google"
+          className="flex h-11 w-full cursor-pointer items-center justify-center gap-3 border border-[#e5e5e0] bg-white text-[12px] font-semibold text-[#777770]"
         >
           <GoogleIcon />
           <span>Continue with Google</span>

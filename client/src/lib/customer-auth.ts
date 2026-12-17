@@ -149,6 +149,13 @@ export async function resetCustomerPassword(input: {
 }
 
 /**
+ * Start Google customer authentication.
+ */
+export function startCustomerGoogleAuth(): void {
+  window.location.assign(`${API_BASE_URL}/auth/customer/google`);
+}
+
+/**
  * Refresh the customer session using the HttpOnly cookie.
  */
 export async function refreshCustomerSession(): Promise<
