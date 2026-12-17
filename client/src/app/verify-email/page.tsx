@@ -36,22 +36,19 @@ export default function VerifyEmailPage() {
     window.history.replaceState(null, "", "/verify-email");
 
     // Defer state updates until after the effect completes.
-    const initializationTimer = window.setTimeout(() => {
+    // Keep this timer alive during React Strict Mode effect replay.
+    window.setTimeout(() => {
       if (!token) {
         setStatus("error");
         setMessage("This verification link is invalid or incomplete.");
         return;
       }
 
-      // Keep the token for explicit customer confirmation.
-      // Do not call the verification API automatically.
       setVerificationToken(token);
       setStatus("ready");
     }, 0);
 
     return () => {
-      window.clearTimeout(initializationTimer);
-
       if (redirectTimer.current) {
         clearTimeout(redirectTimer.current);
       }
