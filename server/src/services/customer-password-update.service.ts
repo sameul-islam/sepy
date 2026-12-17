@@ -51,7 +51,7 @@ export const resetCustomerPassword = async ({
           },
         },
         {
-          new: true,
+          returnDocument: "after",
           session,
         },
       );
@@ -73,7 +73,7 @@ export const resetCustomerPassword = async ({
           },
         },
         {
-          new: true,
+          returnDocument: "after",
           session,
         },
       ).select("_id");
