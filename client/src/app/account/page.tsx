@@ -9,6 +9,7 @@ import { useCustomerAuth } from "@/context/customer-auth-context";
 import {
   updateCustomerProfile,
   changeCustomerPassword,
+  requestCustomerEmailChange,
   CustomerAuthError,
 } from "@/lib/customer-auth";
 
@@ -47,6 +48,13 @@ export default function AccountPage() {
   const [passwordError, setPasswordError] = useState("");
 
   const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
+
+  const [isEmailModalOpen, setIsEmailModalOpen] = useState(false);
+  const [newEmail, setNewEmail] = useState("");
+  const [emailCurrentPassword, setEmailCurrentPassword] = useState("");
+  const [isRequestingEmailChange, setIsRequestingEmailChange] = useState(false);
+  const [emailChangeError, setEmailChangeError] = useState("");
+  const [emailChangeSuccess, setEmailChangeSuccess] = useState("");
 
   useEffect(() => {
     if (status === "unauthenticated") {
@@ -170,6 +178,65 @@ export default function AccountPage() {
       );
     } finally {
       setIsChangingPassword(false);
+    }
+  }
+
+  async function handleRequestEmailChange(
+    event: React.FormEvent<HTMLFormElement>,
+  ) {
+    event.preventDefault();
+
+    if (!customer || !accessToken || isRequestingEmailChange) return;
+
+    setEmailChangeError("");
+
+    const normalizedEmail = newEmail.trim().toLowerCase();
+
+    if (!normalizedEmail) {
+      setEmailChangeError("Please enter your new email address.");
+      return;
+    }
+
+    if (normalizedEmail.length > 254) {
+      setEmailChangeError("Email must not exceed 254 characters.");
+      return;
+    }
+
+    if (normalizedEmail === customer.email.toLowerCase()) {
+      setEmailChangeError(
+        "Your new email must be different from your current email.",
+      );
+      return;
+    }
+
+    if (!emailCurrentPassword) {
+      setEmailChangeError("Please enter your current password.");
+      return;
+    }
+
+    setIsRequestingEmailChange(true);
+
+    try {
+      await requestCustomerEmailChange(accessToken, {
+        email: normalizedEmail,
+        currentPassword: emailCurrentPassword,
+      });
+
+      setNewEmail("");
+      setEmailCurrentPassword("");
+      setIsEmailModalOpen(false);
+
+      setEmailChangeSuccess(
+        "Verification link sent. Please check your new email address to confirm the change.",
+      );
+    } catch (error) {
+      setEmailChangeError(
+        error instanceof CustomerAuthError
+          ? error.message
+          : "Unable to request an email change. Please try again.",
+      );
+    } finally {
+      setIsRequestingEmailChange(false);
     }
   }
 
@@ -301,12 +368,38 @@ export default function AccountPage() {
             </div>
 
             <div>
-              <p className="text-[10px] uppercase tracking-[0.12em] text-[#85857e] font-semibold">
-                Email address
-              </p>
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-[10px] uppercase tracking-[0.12em] text-[#85857e] font-semibold">
+                  Email address
+                </p>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNewEmail("");
+                    setEmailCurrentPassword("");
+                    setEmailChangeError("");
+                    setEmailChangeSuccess("");
+                    setIsEmailModalOpen(true);
+                  }}
+                  className="text-[10px] font-semibold uppercase tracking-widest text-[#656560] transition-colors hover:text-[#171717] underline underline-offset-2 cursor-pointer"
+                >
+                  Edit
+                </button>
+              </div>
+
               <p className="mt-2 break-all text-[13px] text-[#171717] font-semibold">
                 {customer.email}
               </p>
+
+              {emailChangeSuccess && (
+                <p
+                  role="status"
+                  className="mt-2 text-[11px] leading-5 text-[#47734d]"
+                >
+                  {emailChangeSuccess}
+                </p>
+              )}
             </div>
 
             <div>
@@ -442,6 +535,117 @@ export default function AccountPage() {
                     onClick={() => setIsPasswordModalOpen(false)}
                     disabled={isChangingPassword}
                     className="text-[11px] font-bold text-[#171717] transition-opacity hover:opacity-60 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {isEmailModalOpen && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-5 py-8"
+            onMouseDown={(event) => {
+              if (
+                event.target === event.currentTarget &&
+                !isRequestingEmailChange
+              ) {
+                setIsEmailModalOpen(false);
+              }
+            }}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="change-email-title"
+              className="relative w-full max-w-md bg-white px-6 py-8 shadow-xl sm:px-9"
+            >
+              <div className="flex w-full items-center justify-between">
+                <h2
+                  id="change-email-title"
+                  className="text-[23px] font-semibold tracking-[-0.04em] text-[#171717]"
+                >
+                  Change your email
+                </h2>
+
+                <button
+                  type="button"
+                  onClick={() => setIsEmailModalOpen(false)}
+                  disabled={isRequestingEmailChange}
+                  aria-label="Close email dialog"
+                  className="cursor-pointer disabled:opacity-40"
+                >
+                  <TfiClose size={22} />
+                </button>
+              </div>
+
+              <form
+                onSubmit={handleRequestEmailChange}
+                className="sepy-auth-form mt-7 space-y-5"
+              >
+                <div>
+                  <input
+                    type="email"
+                    value={newEmail}
+                    onChange={(event) => setNewEmail(event.target.value)}
+                    autoComplete="email"
+                    autoCapitalize="none"
+                    spellCheck={false}
+                    maxLength={254}
+                    disabled={isRequestingEmailChange}
+                    required
+                    placeholder="New email address"
+                    className="h-10 w-full border-0 border-b border-[#e5e5e0] bg-transparent px-2 text-[13px] font-semibold text-[#171717] outline-none transition-colors focus:border-[#171717] disabled:opacity-50"
+                  />
+                </div>
+
+                <div>
+                  <input
+                    type="password"
+                    value={emailCurrentPassword}
+                    onChange={(event) =>
+                      setEmailCurrentPassword(event.target.value)
+                    }
+                    autoComplete="current-password"
+                    maxLength={72}
+                    disabled={isRequestingEmailChange}
+                    required
+                    placeholder="Current password"
+                    className="h-10 w-full border-0 border-b border-[#e5e5e0] bg-transparent px-2 text-[13px] font-semibold text-[#171717] outline-none transition-colors focus:border-[#171717] disabled:opacity-50"
+                  />
+                </div>
+
+                {emailChangeError && (
+                  <p
+                    role="alert"
+                    className="text-[11px] leading-5 text-[#a52a2a] font-semibold"
+                  >
+                    {emailChangeError}
+                  </p>
+                )}
+
+                <div className="flex items-center gap-5 pt-2">
+                  <button
+                    type="submit"
+                    disabled={
+                      isRequestingEmailChange ||
+                      !newEmail.trim() ||
+                      !emailCurrentPassword
+                    }
+                    className="cursor-pointer text-[11px] font-bold text-[#171717] transition-opacity hover:opacity-60 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {isRequestingEmailChange
+                      ? "Sending..."
+                      : "Send verification"}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsEmailModalOpen(false)}
+                    disabled={isRequestingEmailChange}
+                    className="cursor-pointer text-[11px] font-bold text-[#171717] transition-opacity hover:opacity-60 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     Cancel
                   </button>

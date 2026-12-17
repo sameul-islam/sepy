@@ -84,7 +84,7 @@ export const requestCustomerEmailChange = async (
         { session },
       );
 
-      if (updatedCustomer.modifiedCount !== 1) {
+      if (updatedCustomer.matchedCount !== 1) {
         throw new AppError("Your account changed. Please try again.", 409);
       }
 
