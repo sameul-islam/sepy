@@ -13,6 +13,8 @@ import {
   customerVerifyEmail,
   customerResendVerification,
   customerLogin,
+  customerForgotPassword,
+  customerResetPassword,
 } from "../controllers/customer-auth.controller.js";
 
 import {
@@ -31,6 +33,8 @@ import {
   customerVerifyEmailSchema,
   customerResendVerificationSchema,
   customerLoginSchema,
+  customerForgotPasswordSchema,
+  customerResetPasswordSchema,
 } from "../schemas/customer-auth.schema.js";
 
 import authRateLimiter from "../middleware/authRateLimiter.js";
@@ -40,6 +44,8 @@ import {
   customerVerificationRateLimiter,
   customerResendVerificationRateLimiter,
   customerRefreshRateLimiter,
+  customerForgotPasswordRateLimiter,
+  customerResetPasswordRateLimiter,
 } from "../middleware/customerAuthRateLimiter.js";
 
 import requireAdminOrigin from "../middleware/requireAdminOrigin.js";
@@ -98,6 +104,22 @@ router.post(
   customerResendVerificationRateLimiter,
   validate(customerResendVerificationSchema),
   customerResendVerification,
+);
+
+router.post(
+  "/customer/forgot-password",
+  requireCustomerOrigin,
+  customerForgotPasswordRateLimiter,
+  validate(customerForgotPasswordSchema),
+  customerForgotPassword,
+);
+
+router.post(
+  "/customer/reset-password",
+  requireCustomerOrigin,
+  customerResetPasswordRateLimiter,
+  validate(customerResetPasswordSchema),
+  customerResetPassword,
 );
 
 router.post(

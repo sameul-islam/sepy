@@ -5,11 +5,16 @@ import { verifyCustomerEmail } from "../services/customer-email-verification.ser
 
 import { resendCustomerVerificationEmail } from "../services/customer-resend-verification.service.js";
 
+import { requestCustomerPasswordReset } from "../services/customer-password-reset.service.js";
+import { resetCustomerPassword } from "../services/customer-password-update.service.js";
+
 import type {
   CustomerRegisterInput,
   CustomerVerifyEmailInput,
   CustomerResendVerificationInput,
   CustomerLoginInput,
+  CustomerForgotPasswordInput,
+  CustomerResetPasswordInput,
 } from "../schemas/customer-auth.schema.js";
 
 import AppError from "../utils/AppError.js";
@@ -116,6 +121,53 @@ export const customerLogin = async (
       expiresIn: result.expiresIn,
       customer: result.customer,
     });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const customerForgotPassword = async (
+  _req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const { email } = res.locals.validatedData
+      .body as CustomerForgotPasswordInput;
+
+    await requestCustomerPasswordReset(email);
+
+    sendSuccess(
+      res,
+      202,
+      "If an account exists with this email, a password reset link will be sent.",
+      {},
+    );
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const customerResetPassword = async (
+  _req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const { token, password } = res.locals.validatedData
+      .body as CustomerResetPasswordInput;
+
+    await resetCustomerPassword({
+      token,
+      password,
+    });
+
+    sendSuccess(
+      res,
+      200,
+      "Your password has been reset successfully. Please log in with your new password.",
+      {},
+    );
   } catch (error) {
     next(error);
   }

@@ -59,3 +59,27 @@ export const customerRefreshRateLimiter = rateLimit({
     message: "Too many session refresh requests. Please try again later.",
   },
 });
+
+// Forgot password: 3 requests per hour.
+export const customerForgotPasswordRateLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 3,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Too many password reset requests. Please try again later.",
+  },
+});
+
+// Reset password: 5 requests per 15 minutes.
+export const customerResetPasswordRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Too many password reset attempts. Please try again later.",
+  },
+});
