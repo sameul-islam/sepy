@@ -250,3 +250,64 @@ export async function updateCustomerProfile(
     };
   }>;
 }
+
+/**
+ * Change the authenticated customer's password.
+ */
+export async function changeCustomerPassword(
+  accessToken: string,
+  input: {
+    currentPassword: string;
+    newPassword: string;
+  },
+): Promise<ApiResponse<EmptyData>> {
+  let response: Response;
+
+  try {
+    response = await fetch(`${API_BASE_URL}/auth/customer/change-password`, {
+      method: "POST",
+      credentials: "include",
+      cache: "no-store",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify(input),
+    });
+  } catch {
+    throw new CustomerAuthError(
+      "Unable to connect to the server. Please try again.",
+      0,
+    );
+  }
+
+  const body: unknown = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    const message =
+      typeof body === "object" &&
+      body !== null &&
+      "message" in body &&
+      typeof body.message === "string"
+        ? body.message
+        : "Something went wrong. Please try again.";
+
+    throw new CustomerAuthError(message, response.status);
+  }
+
+  if (
+    typeof body !== "object" ||
+    body === null ||
+    !("success" in body) ||
+    body.success !== true ||
+    !("data" in body)
+  ) {
+    throw new CustomerAuthError(
+      "Invalid response received from the server.",
+      response.status,
+    );
+  }
+
+  return body as ApiResponse<EmptyData>;
+}

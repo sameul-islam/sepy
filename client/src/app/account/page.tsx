@@ -6,20 +6,30 @@ import { useRouter } from "next/navigation";
 
 import { useCustomerAuth } from "@/context/customer-auth-context";
 
-import { updateCustomerProfile, CustomerAuthError } from "@/lib/customer-auth";
+import {
+  updateCustomerProfile,
+  changeCustomerPassword,
+  CustomerAuthError,
+} from "@/lib/customer-auth";
 
 import { FaOpencart } from "react-icons/fa6";
 import { FiUser } from "react-icons/fi";
 import { RiArrowRightLongFill } from "react-icons/ri";
-import { TfiPackage } from "react-icons/tfi";
+import { TfiClose, TfiPackage } from "react-icons/tfi";
 
 import { GrBookmark } from "react-icons/gr";
 import { IoIosLogOut } from "react-icons/io";
 
 export default function AccountPage() {
   const router = useRouter();
-  const { customer, accessToken, status, logout, updateCustomerName } =
-    useCustomerAuth();
+  const {
+    customer,
+    accessToken,
+    status,
+    logout,
+    updateCustomerName,
+    clearAuthentication,
+  } = useCustomerAuth();
 
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState("");
@@ -29,6 +39,14 @@ export default function AccountPage() {
   const [isSavingName, setIsSavingName] = useState(false);
   const [nameError, setNameError] = useState("");
   const [nameSuccess, setNameSuccess] = useState("");
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+
+  const [isChangingPassword, setIsChangingPassword] = useState(false);
+  const [passwordError, setPasswordError] = useState("");
+
+  const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
 
   useEffect(() => {
     if (status === "unauthenticated") {
@@ -92,6 +110,69 @@ export default function AccountPage() {
     }
   }
 
+  async function handleChangePassword(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (!accessToken || isChangingPassword) return;
+
+    setPasswordError("");
+
+    if (!currentPassword) {
+      setPasswordError("Please enter your current password.");
+      return;
+    }
+
+    if (newPassword.length < 8) {
+      setPasswordError("New password must be at least 8 characters.");
+      return;
+    }
+
+    if (new TextEncoder().encode(newPassword).length > 72) {
+      setPasswordError("New password must not exceed 72 bytes.");
+      return;
+    }
+
+    if (newPassword !== confirmPassword) {
+      setPasswordError("New passwords do not match.");
+      return;
+    }
+
+    if (currentPassword === newPassword) {
+      setPasswordError(
+        "New password must be different from your current password.",
+      );
+      return;
+    }
+
+    setIsChangingPassword(true);
+
+    try {
+      await changeCustomerPassword(accessToken, {
+        currentPassword,
+        newPassword,
+      });
+
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      setIsPasswordModalOpen(false);
+
+      // Backend has already revoked every customer session.
+      clearAuthentication();
+
+      router.replace("/login?passwordChanged=true");
+      router.refresh();
+    } catch (error) {
+      setPasswordError(
+        error instanceof CustomerAuthError
+          ? error.message
+          : "Unable to change your password. Please try again.",
+      );
+    } finally {
+      setIsChangingPassword(false);
+    }
+  }
+
   async function handleLogout() {
     if (isLoggingOut) return;
 
@@ -149,7 +230,7 @@ export default function AccountPage() {
             </h2>
           </div>
 
-          <div className="grid gap-6 border-y border-dotted border-[#e5e5e0] py-6 sm:grid-cols-2">
+          <div className="grid gap-6 border-y border-dotted border-[#e5e5e0] py-6 sm:grid-cols-2 md:grid-cols-3">
             <div>
               <div className="flex items-center justify-between gap-3">
                 <p className="text-[10px] uppercase tracking-[0.12em] text-[#85857e] font-semibold">
@@ -227,8 +308,148 @@ export default function AccountPage() {
                 {customer.email}
               </p>
             </div>
+
+            <div>
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-[10px] uppercase tracking-[0.12em] text-[#85857e] font-semibold">
+                  Password
+                </p>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPasswordError("");
+                    setCurrentPassword("");
+                    setNewPassword("");
+                    setConfirmPassword("");
+                    setIsPasswordModalOpen(true);
+                  }}
+                  className="text-[10px] font-semibold uppercase tracking-widest text-[#656560] transition-colors hover:text-[#171717] underline underline-offset-2 cursor-pointer"
+                >
+                  Edit
+                </button>
+              </div>
+
+              <p className="mt-2 text-[13px] font-semibold tracking-[0.12em] text-[#171717]">
+                ••••••••••••
+              </p>
+            </div>
           </div>
         </section>
+
+        {isPasswordModalOpen && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-5 py-8"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget && !isChangingPassword) {
+                setIsPasswordModalOpen(false);
+              }
+            }}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="change-password-title"
+              className="relative w-full max-w-md bg-white px-6 py-8 shadow-xl sm:px-9"
+            >
+              <div className="flex justify-between w-full items-center">
+                <h2
+                  id="change-password-title"
+                  className="text-[23px] font-semibold tracking-[-0.04em] text-[#171717]"
+                >
+                  Change your password
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setIsPasswordModalOpen(false)}
+                  disabled={isChangingPassword}
+                  aria-label="Close password dialog"
+                  className="disabled:opacity-40 cursor-pointer"
+                >
+                  <TfiClose size={22} />
+                </button>
+              </div>
+
+              <form
+                onSubmit={handleChangePassword}
+                className="sepy-auth-form mt-7 space-y-5"
+              >
+                <div>
+                  <input
+                    id="current-password"
+                    type="password"
+                    value={currentPassword}
+                    onChange={(event) => setCurrentPassword(event.target.value)}
+                    autoComplete="current-password"
+                    maxLength={72}
+                    disabled={isChangingPassword}
+                    required
+                    placeholder="Current password"
+                    className="h-10 w-full border-0 border-b border-[#e5e5e0] bg-transparent px-2 text-[13px] text-[#171717] font-semibold outline-none transition-colors focus:border-[#171717] disabled:opacity-50"
+                  />
+                </div>
+
+                <div>
+                  <input
+                    id="new-password"
+                    type="password"
+                    value={newPassword}
+                    onChange={(event) => setNewPassword(event.target.value)}
+                    autoComplete="new-password"
+                    maxLength={72}
+                    disabled={isChangingPassword}
+                    required
+                    placeholder="New password"
+                    className="h-10 w-full border-0 border-b border-[#e5e5e0] bg-transparent px-2 text-[13px] text-[#171717] font-semibold outline-none transition-colors focus:border-[#171717] disabled:opacity-50"
+                  />
+                </div>
+
+                <div>
+                  <input
+                    id="confirm-password"
+                    type="password"
+                    value={confirmPassword}
+                    onChange={(event) => setConfirmPassword(event.target.value)}
+                    autoComplete="new-password"
+                    maxLength={72}
+                    disabled={isChangingPassword}
+                    required
+                    placeholder="Confirm new password"
+                    className="h-10 w-full border-0 border-b border-[#e5e5e0] font-semibold bg-transparent px-2 text-[13px] text-[#171717] outline-none transition-colors focus:border-[#171717] disabled:opacity-50"
+                  />
+                </div>
+
+                {passwordError && (
+                  <p
+                    role="alert"
+                    className="text-[11px] leading-5 text-[#a52a2a] font-semibold"
+                  >
+                    {passwordError}
+                  </p>
+                )}
+
+                <div className="flex items-center gap-5 pt-2">
+                  <button
+                    type="submit"
+                    disabled={isChangingPassword}
+                    className="text-[11px] font-bold text-[#171717] transition-opacity hover:opacity-60 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                  >
+                    {isChangingPassword ? "Updating..." : "Update password"}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsPasswordModalOpen(false)}
+                    disabled={isChangingPassword}
+                    className="text-[11px] font-bold text-[#171717] transition-opacity hover:opacity-60 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
 
         <section>
           <div className="mb-5 flex items-center gap-3">
