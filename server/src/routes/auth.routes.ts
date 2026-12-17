@@ -15,6 +15,7 @@ import {
   customerLogin,
   customerForgotPassword,
   customerResetPassword,
+  customerChangePassword,
 } from "../controllers/customer-auth.controller.js";
 
 import {
@@ -42,6 +43,8 @@ import {
 
 import { updateCustomerProfileSchema } from "../schemas/customer-profile.schema.js";
 
+import { changeCustomerPasswordSchema } from "../schemas/customer-password.schema.js";
+
 import authRateLimiter from "../middleware/authRateLimiter.js";
 import {
   customerRegistrationRateLimiter,
@@ -51,6 +54,7 @@ import {
   customerRefreshRateLimiter,
   customerForgotPasswordRateLimiter,
   customerResetPasswordRateLimiter,
+  customerChangePasswordRateLimiter,
 } from "../middleware/customerAuthRateLimiter.js";
 
 import requireAdminOrigin from "../middleware/requireAdminOrigin.js";
@@ -85,6 +89,15 @@ router.patch(
   requireCustomer,
   validate(updateCustomerProfileSchema),
   updateCustomerProfile,
+);
+
+router.post(
+  "/customer/change-password",
+  requireCustomerOrigin,
+  requireCustomer,
+  customerChangePasswordRateLimiter,
+  validate(changeCustomerPasswordSchema),
+  customerChangePassword,
 );
 
 router.post(

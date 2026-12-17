@@ -83,3 +83,15 @@ export const customerResetPasswordRateLimiter = rateLimit({
     message: "Too many password reset attempts. Please try again later.",
   },
 });
+
+// Change password: 5 requests per 15 minutes.
+export const customerChangePasswordRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Too many password change attempts. Please try again later.",
+  },
+});

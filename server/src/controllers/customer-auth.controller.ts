@@ -8,6 +8,8 @@ import { resendCustomerVerificationEmail } from "../services/customer-resend-ver
 import { requestCustomerPasswordReset } from "../services/customer-password-reset.service.js";
 import { resetCustomerPassword } from "../services/customer-password-update.service.js";
 
+import { changeCustomerPassword } from "../services/customer-password-change.service.js";
+
 import type {
   CustomerRegisterInput,
   CustomerVerifyEmailInput,
@@ -16,6 +18,8 @@ import type {
   CustomerForgotPasswordInput,
   CustomerResetPasswordInput,
 } from "../schemas/customer-auth.schema.js";
+
+import type { ChangeCustomerPasswordInput } from "../schemas/customer-password.schema.js";
 
 import AppError from "../utils/AppError.js";
 import { sendSuccess } from "../utils/apiResponse.js";
@@ -166,6 +170,38 @@ export const customerResetPassword = async (
       res,
       200,
       "Your password has been reset successfully. Please log in with your new password.",
+      {},
+    );
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const customerChangePassword = async (
+  _req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const customerId = res.locals.customerAuth?.customerId;
+
+    if (!customerId) {
+      throw new AppError("Authentication required", 401);
+    }
+
+    const { currentPassword, newPassword } = res.locals.validatedData
+      .body as ChangeCustomerPasswordInput;
+
+    await changeCustomerPassword({
+      customerId,
+      currentPassword,
+      newPassword,
+    });
+
+    sendSuccess(
+      res,
+      200,
+      "Your password has been changed successfully. Please log in again.",
       {},
     );
   } catch (error) {
