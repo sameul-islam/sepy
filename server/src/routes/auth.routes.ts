@@ -16,6 +16,8 @@ import {
   customerForgotPassword,
   customerResetPassword,
   customerChangePassword,
+  customerRequestEmailChange,
+  customerVerifyEmailChange,
 } from "../controllers/customer-auth.controller.js";
 
 import {
@@ -45,6 +47,11 @@ import { updateCustomerProfileSchema } from "../schemas/customer-profile.schema.
 
 import { changeCustomerPasswordSchema } from "../schemas/customer-password.schema.js";
 
+import {
+  requestCustomerEmailChangeSchema,
+  verifyCustomerEmailChangeSchema,
+} from "../schemas/customer-email-change.schema.js";
+
 import authRateLimiter from "../middleware/authRateLimiter.js";
 import {
   customerRegistrationRateLimiter,
@@ -55,6 +62,8 @@ import {
   customerForgotPasswordRateLimiter,
   customerResetPasswordRateLimiter,
   customerChangePasswordRateLimiter,
+  customerEmailChangeRequestRateLimiter,
+  customerEmailChangeVerificationRateLimiter,
 } from "../middleware/customerAuthRateLimiter.js";
 
 import requireAdminOrigin from "../middleware/requireAdminOrigin.js";
@@ -98,6 +107,23 @@ router.post(
   customerChangePasswordRateLimiter,
   validate(changeCustomerPasswordSchema),
   customerChangePassword,
+);
+
+router.post(
+  "/customer/change-email",
+  requireCustomerOrigin,
+  requireCustomer,
+  customerEmailChangeRequestRateLimiter,
+  validate(requestCustomerEmailChangeSchema),
+  customerRequestEmailChange,
+);
+
+router.post(
+  "/customer/verify-email-change",
+  requireCustomerOrigin,
+  customerEmailChangeVerificationRateLimiter,
+  validate(verifyCustomerEmailChangeSchema),
+  customerVerifyEmailChange,
 );
 
 router.post(

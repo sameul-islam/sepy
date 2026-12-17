@@ -17,6 +17,14 @@ const customerSchema = new mongoose.Schema(
       maxlength: 254,
     },
 
+    pendingEmail: {
+      type: String,
+      trim: true,
+      lowercase: true,
+      maxlength: 254,
+      default: null,
+    },
+
     passwordHash: {
       type: String,
       required: true,
@@ -53,6 +61,15 @@ const customerSchema = new mongoose.Schema(
 
 customerSchema.index({ email: 1 }, { unique: true });
 customerSchema.index({ status: 1, createdAt: -1 });
+customerSchema.index(
+  { pendingEmail: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      pendingEmail: { $type: "string" },
+    },
+  },
+);
 
 export type CustomerDocument = InferSchemaType<typeof customerSchema>;
 

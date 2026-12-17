@@ -10,6 +10,10 @@ import { resetCustomerPassword } from "../services/customer-password-update.serv
 
 import { changeCustomerPassword } from "../services/customer-password-change.service.js";
 
+import { requestCustomerEmailChange } from "../services/customer-email-change.service.js";
+
+import { verifyCustomerEmailChange } from "../services/customer-email-change-verification.service.js";
+
 import type {
   CustomerRegisterInput,
   CustomerVerifyEmailInput,
@@ -20,6 +24,11 @@ import type {
 } from "../schemas/customer-auth.schema.js";
 
 import type { ChangeCustomerPasswordInput } from "../schemas/customer-password.schema.js";
+
+import type {
+  RequestCustomerEmailChangeInput,
+  VerifyCustomerEmailChangeInput,
+} from "../schemas/customer-email-change.schema.js";
 
 import AppError from "../utils/AppError.js";
 import { sendSuccess } from "../utils/apiResponse.js";
@@ -202,6 +211,56 @@ export const customerChangePassword = async (
       res,
       200,
       "Your password has been changed successfully. Please log in again.",
+      {},
+    );
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const customerRequestEmailChange = async (
+  _req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const customerId = res.locals.customerAuth?.customerId;
+
+    if (!customerId) {
+      throw new AppError("Authentication required", 401);
+    }
+
+    const input = res.locals.validatedData
+      .body as RequestCustomerEmailChangeInput;
+
+    await requestCustomerEmailChange(customerId, input);
+
+    sendSuccess(
+      res,
+      202,
+      "A verification link has been sent to your new email address.",
+      {},
+    );
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const customerVerifyEmailChange = async (
+  _req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const { token } = res.locals.validatedData
+      .body as VerifyCustomerEmailChangeInput;
+
+    await verifyCustomerEmailChange(token);
+
+    sendSuccess(
+      res,
+      200,
+      "Your email address has been changed successfully. Please log in again.",
       {},
     );
   } catch (error) {
