@@ -172,3 +172,81 @@ export async function refreshCustomerSession(): Promise<
 export async function logoutCustomer(): Promise<ApiResponse<EmptyData>> {
   return customerAuthRequest("/auth/customer/logout");
 }
+
+/**
+ * Update the authenticated customer's profile.
+ */
+export async function updateCustomerProfile(
+  accessToken: string,
+  input: { name: string },
+): Promise<
+  ApiResponse<{
+    customer: {
+      id: string;
+      name: string;
+      email: string;
+      status: string;
+      emailVerifiedAt: string | null;
+      createdAt: string;
+    };
+  }>
+> {
+  let response: Response;
+
+  try {
+    response = await fetch(`${API_BASE_URL}/auth/customer/me`, {
+      method: "PATCH",
+      credentials: "include",
+      cache: "no-store",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify(input),
+    });
+  } catch {
+    throw new CustomerAuthError(
+      "Unable to connect to the server. Please try again.",
+      0,
+    );
+  }
+
+  const body: unknown = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    const message =
+      typeof body === "object" &&
+      body !== null &&
+      "message" in body &&
+      typeof body.message === "string"
+        ? body.message
+        : "Something went wrong. Please try again.";
+
+    throw new CustomerAuthError(message, response.status);
+  }
+
+  if (
+    typeof body !== "object" ||
+    body === null ||
+    !("success" in body) ||
+    body.success !== true ||
+    !("data" in body)
+  ) {
+    throw new CustomerAuthError(
+      "Invalid response received from the server.",
+      response.status,
+    );
+  }
+
+  return body as ApiResponse<{
+    customer: {
+      id: string;
+      name: string;
+      email: string;
+      status: string;
+      emailVerifiedAt: string | null;
+      createdAt: string;
+    };
+  }>;
+}

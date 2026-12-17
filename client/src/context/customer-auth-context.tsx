@@ -28,6 +28,7 @@ type CustomerAuthContextValue = {
   isAuthenticated: boolean;
   login: (input: { email: string; password: string }) => Promise<void>;
   completeAuthentication: (data: CustomerLoginData) => void;
+  updateCustomerName: (name: string) => void;
   logout: () => Promise<void>;
 };
 
@@ -100,6 +101,12 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
     setStatus("authenticated");
   }, []);
 
+  const updateCustomerName = useCallback((name: string) => {
+    setCustomer((currentCustomer) =>
+      currentCustomer ? { ...currentCustomer, name } : currentCustomer,
+    );
+  }, []);
+
   const logout = useCallback(async () => {
     // Invalidate any pending session restoration immediately.
     authRevision.current += 1;
@@ -120,6 +127,7 @@ export function CustomerAuthProvider({ children }: { children: ReactNode }) {
     isAuthenticated: status === "authenticated",
     login,
     completeAuthentication,
+    updateCustomerName,
     logout,
   };
 

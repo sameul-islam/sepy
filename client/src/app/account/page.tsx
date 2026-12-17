@@ -5,6 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 
 import { useCustomerAuth } from "@/context/customer-auth-context";
+
+import { updateCustomerProfile, CustomerAuthError } from "@/lib/customer-auth";
+
 import { FaOpencart } from "react-icons/fa6";
 import { FiUser } from "react-icons/fi";
 import { RiArrowRightLongFill } from "react-icons/ri";
@@ -15,16 +18,79 @@ import { IoIosLogOut } from "react-icons/io";
 
 export default function AccountPage() {
   const router = useRouter();
-  const { customer, status, logout } = useCustomerAuth();
+  const { customer, accessToken, status, logout, updateCustomerName } =
+    useCustomerAuth();
 
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [logoutError, setLogoutError] = useState("");
+
+  const [isEditingName, setIsEditingName] = useState(false);
+  const [editedName, setEditedName] = useState("");
+  const [isSavingName, setIsSavingName] = useState(false);
+  const [nameError, setNameError] = useState("");
+  const [nameSuccess, setNameSuccess] = useState("");
 
   useEffect(() => {
     if (status === "unauthenticated") {
       router.replace("/login");
     }
   }, [status, router]);
+
+  function handleEditName() {
+    setEditedName(customer?.name ?? "");
+    setNameError("");
+    setNameSuccess("");
+    setIsEditingName(true);
+  }
+
+  function handleCancelEdit() {
+    setIsEditingName(false);
+    setEditedName(customer?.name ?? "");
+    setNameError("");
+  }
+
+  async function handleSaveName() {
+    if (!customer || !accessToken || isSavingName) return;
+
+    const trimmedName = editedName.trim();
+
+    if (!trimmedName) {
+      setNameError("Name is required.");
+      return;
+    }
+
+    if (trimmedName.length > 100) {
+      setNameError("Name must not exceed 100 characters.");
+      return;
+    }
+
+    if (trimmedName === customer.name) {
+      setIsEditingName(false);
+      return;
+    }
+
+    setIsSavingName(true);
+    setNameError("");
+    setNameSuccess("");
+
+    try {
+      const response = await updateCustomerProfile(accessToken, {
+        name: trimmedName,
+      });
+
+      updateCustomerName(response.data.customer.name);
+      setIsEditingName(false);
+      setNameSuccess("Your name has been updated successfully.");
+    } catch (error) {
+      setNameError(
+        error instanceof CustomerAuthError
+          ? error.message
+          : "Unable to update your name. Please try again.",
+      );
+    } finally {
+      setIsSavingName(false);
+    }
+  }
 
   async function handleLogout() {
     if (isLoggingOut) return;
@@ -85,12 +151,72 @@ export default function AccountPage() {
 
           <div className="grid gap-6 border-y border-dotted border-[#e5e5e0] py-6 sm:grid-cols-2">
             <div>
-              <p className="text-[10px] uppercase tracking-[0.12em] text-[#85857e] font-semibold">
-                Full name
-              </p>
-              <p className="mt-2 wrap-break-word text-[13px] text-[#171717] font-semibold">
-                {customer.name}
-              </p>
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-[10px] uppercase tracking-[0.12em] text-[#85857e] font-semibold">
+                  Full name
+                </p>
+
+                {!isEditingName && (
+                  <button
+                    type="button"
+                    onClick={handleEditName}
+                    className="text-[10px] font-semibold uppercase tracking-widest text-[#656560] transition-colors hover:text-[#171717] underline underline-offset-2 cursor-pointer"
+                  >
+                    Edit
+                  </button>
+                )}
+              </div>
+
+              {isEditingName ? (
+                <div className="sepy-auth-form mt-3 max-w-sm">
+                  <input
+                    type="text"
+                    value={editedName}
+                    onChange={(event) => setEditedName(event.target.value)}
+                    maxLength={100}
+                    autoComplete="name"
+                    disabled={isSavingName}
+                    className="h-10 w-full border-0 border-b border-[#e5e5e0] bg-transparent px-2 text-[13px] font-semibold text-[#171717] outline-none transition-colors focus:border-[#171717] disabled:opacity-50"
+                    aria-label="Full name"
+                  />
+
+                  {nameError && (
+                    <p role="alert" className="mt-2 text-[11px] text-[#a52a2a]">
+                      {nameError}
+                    </p>
+                  )}
+
+                  <div className="mt-4 flex items-center gap-4">
+                    <button
+                      type="button"
+                      onClick={handleSaveName}
+                      disabled={isSavingName}
+                      className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#171717] transition-opacity hover:opacity-60 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {isSavingName ? "Saving..." : "Save"}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleCancelEdit}
+                      disabled={isSavingName}
+                      className="text-[10px] font-semibold uppercase tracking-[0.12em] text-[#85857e] transition-colors hover:text-[#171717] disabled:opacity-50"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <p className="mt-2 wrap-break-word text-[13px] text-[#171717] font-semibold">
+                  {customer.name}
+                </p>
+              )}
+
+              {nameSuccess && !isEditingName && (
+                <p role="status" className="mt-2 text-[11px] text-[#47734d]">
+                  {nameSuccess}
+                </p>
+              )}
             </div>
 
             <div>
