@@ -300,7 +300,7 @@ export default function AccountPage() {
           </div>
 
           <div className="grid grid-cols-1 border-y border-dotted border-[#e5e5e0] md:grid-cols-3">
-            <div className="border-b border-dotted border-[#e5e5e0] px-2 py-5 md:border-b-0 md:border-r md:px-5 md:py-3">
+            <div className="border-b border-dotted border-[#e5e5e0] px-2 py-5 md:border-b-0 md:border-r md:px-5">
               <div className="flex items-center justify-between gap-3">
                 <p className="text-[10px] uppercase tracking-[0.12em] text-[#85857e] font-semibold">
                   Full name
@@ -328,7 +328,7 @@ export default function AccountPage() {
               )}
             </div>
 
-            <div className="border-b border-dotted border-[#e5e5e0] px-2 py-5 md:border-b-0 md:border-r md:px-5 md:py-3">
+            <div className="border-b border-dotted border-[#e5e5e0] px-2 py-5 md:border-b-0 md:border-r md:px-5">
               <div className="flex items-center justify-between gap-3">
                 <p className="text-[10px] uppercase tracking-[0.12em] text-[#85857e] font-semibold">
                   Email address
@@ -363,7 +363,7 @@ export default function AccountPage() {
               )}
             </div>
 
-            <div className="px-2 py-5 md:px-5 md:py-3">
+            <div className="px-2 py-5 md:px-5">
               <div className="flex items-center justify-between gap-3">
                 <p className="text-[10px] uppercase tracking-[0.12em] text-[#85857e] font-semibold">
                   Password
