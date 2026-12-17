@@ -204,9 +204,10 @@ SEPY Team
                       <tr>
                         <td
                           align="center"
-                          bgcolor="#171717"
+                          bgcolor="#404040"
                           style="
-                            background-color:#171717;
+                            background-color:#404040;
+                            border:2px solid #404040;
                             border-radius:4px;
                           "
                         >
@@ -217,7 +218,7 @@ SEPY Team
                               display:inline-block;
                               padding:14px 28px;
                               color:#ffffff !important;
-                              background-color:#171717;
+                              background-color:#404040;
                               font-size:14px;
                               font-weight:bold;
                               text-decoration:none;
