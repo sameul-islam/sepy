@@ -119,3 +119,15 @@ export const customerEmailChangeVerificationRateLimiter = rateLimit({
     message: "Too many email verification attempts. Please try again later.",
   },
 });
+
+// Google OAuth initiation: 10 requests per 15 minutes.
+export const customerGoogleOAuthRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Too many Google sign-in attempts. Please try again later.",
+  },
+});

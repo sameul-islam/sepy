@@ -29,6 +29,13 @@ export const changeCustomerPassword = async ({
     throw new AppError("Customer account not found", 404);
   }
 
+  if (!customer.passwordHash) {
+  throw new AppError(
+    "This account uses Google sign-in and does not have a password.",
+    400,
+  );
+}
+
   const passwordMatches = await bcrypt.compare(
     currentPassword,
     customer.passwordHash,

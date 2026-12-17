@@ -27,7 +27,7 @@ const customerSchema = new mongoose.Schema(
 
     passwordHash: {
       type: String,
-      required: true,
+      required: false,
       select: false,
     },
 

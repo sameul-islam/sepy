@@ -39,6 +39,23 @@ const envSchema = z
 
     CLIENT_URL: z.string().url("CLIENT_URL must be a valid URL"),
     ADMIN_URL: z.string().url("ADMIN_URL must be a valid URL"),
+
+    GOOGLE_CLIENT_ID: z.string().trim().min(1, "GOOGLE_CLIENT_ID is required"),
+
+    GOOGLE_CLIENT_SECRET: z.string().min(1, "GOOGLE_CLIENT_SECRET is required"),
+
+    GOOGLE_CALLBACK_URL: z
+      .string()
+      .url("GOOGLE_CALLBACK_URL must be a valid URL"),
+
+    GOOGLE_OAUTH_ENCRYPTION_KEY: z
+      .string()
+      .regex(
+        /^[a-fA-F0-9]{64}$/,
+        "GOOGLE_OAUTH_ENCRYPTION_KEY must be exactly 64 hexadecimal characters",
+      )
+      .transform((value) => value.toLowerCase()),
+
     SMTP_HOST: z.string().trim().min(1).optional(),
 
     SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
@@ -115,6 +132,19 @@ const envSchema = z
         code: "custom",
         path: ["CUSTOMER_REFRESH_ENCRYPTION_KEY"],
         message: "Customer and Admin refresh encryption keys must be different",
+      });
+    }
+
+    if (
+      data.GOOGLE_OAUTH_ENCRYPTION_KEY ===
+        data.CUSTOMER_REFRESH_ENCRYPTION_KEY ||
+      data.GOOGLE_OAUTH_ENCRYPTION_KEY === data.ADMIN_REFRESH_ENCRYPTION_KEY
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["GOOGLE_OAUTH_ENCRYPTION_KEY"],
+        message:
+          "Google OAuth and refresh token encryption keys must be different",
       });
     }
 

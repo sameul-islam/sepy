@@ -1,0 +1,40 @@
+import { CodeChallengeMethod, OAuth2Client } from "google-auth-library";
+
+import { env } from "../config/env.js";
+import { createGoogleOAuthTransaction } from "./google-oauth-transaction.service.js";
+
+const googleOAuthClient = new OAuth2Client(
+  env.GOOGLE_CLIENT_ID,
+  env.GOOGLE_CLIENT_SECRET,
+  env.GOOGLE_CALLBACK_URL,
+);
+
+const GOOGLE_OAUTH_SCOPES = ["openid", "email", "profile"];
+
+export const createGoogleAuthorizationUrl = async () => {
+  const transaction = await createGoogleOAuthTransaction();
+
+  const authorizationUrl = googleOAuthClient.generateAuthUrl({
+    response_type: "code",
+
+    scope: GOOGLE_OAUTH_SCOPES,
+
+    state: transaction.state,
+
+    nonce: transaction.nonce,
+
+    code_challenge: transaction.codeChallenge,
+
+    code_challenge_method: CodeChallengeMethod.S256,
+
+    access_type: "online",
+  });
+
+  return {
+    authorizationUrl,
+    browserBinding: transaction.browserBinding,
+    expiresAt: transaction.expiresAt,
+  };
+};
+
+export { googleOAuthClient };

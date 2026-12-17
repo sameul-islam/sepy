@@ -17,13 +17,12 @@ const DUMMY_PASSWORD_HASH = bcrypt.hashSync(
 );
 
 export const loginCustomer = async (input: CustomerLoginInput) => {
-  const customer = await Customer.findOne({
-    email: input.email,
-  }).select("+passwordHash");
+  const customer = await Customer.findOne({ email: input.email }).select(
+    "+passwordHash",
+  );
 
-  if (!customer) {
+  if (!customer || !customer.passwordHash) {
     await bcrypt.compare(input.password, DUMMY_PASSWORD_HASH);
-
     throw new AppError("Invalid email or password", 401);
   }
 
