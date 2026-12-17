@@ -22,7 +22,10 @@ import {
   logoutCustomer,
 } from "../controllers/customer-session.controller.js";
 
-import { getCustomerProfile } from "../controllers/customer-profile.controller.js";
+import {
+  getCustomerProfile,
+  updateCustomerProfile,
+} from "../controllers/customer-profile.controller.js";
 
 import validate from "../middleware/validate.js";
 
@@ -36,6 +39,8 @@ import {
   customerForgotPasswordSchema,
   customerResetPasswordSchema,
 } from "../schemas/customer-auth.schema.js";
+
+import { updateCustomerProfileSchema } from "../schemas/customer-profile.schema.js";
 
 import authRateLimiter from "../middleware/authRateLimiter.js";
 import {
@@ -73,6 +78,14 @@ router.post("/admin/logout", requireAdminOrigin, logoutAdmin);
 
 // Customer authentication
 router.get("/customer/me", requireCustomer, getCustomerProfile);
+
+router.patch(
+  "/customer/me",
+  requireCustomerOrigin,
+  requireCustomer,
+  validate(updateCustomerProfileSchema),
+  updateCustomerProfile,
+);
 
 router.post(
   "/customer/register",
