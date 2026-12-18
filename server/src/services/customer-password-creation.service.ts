@@ -86,6 +86,10 @@ export const createCustomerPassword = async (
         {
           $set: {
             revokedAt: new Date(),
+            previousRefreshTokenHash: null,
+            encryptedSuccessorRefreshToken: null,
+            refreshTokenRotatedAt: null,
+            refreshRetryUntil: null,
           },
         },
         {
