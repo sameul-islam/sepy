@@ -11,6 +11,8 @@ import {
   changeCustomerPassword,
   requestCustomerEmailChange,
   getCustomerProfile,
+  createCustomerPassword,
+  startCustomerGoogleReauthentication,
   CustomerAuthError,
 } from "@/lib/customer-auth";
 
@@ -62,6 +64,28 @@ export default function AccountPage() {
     google: boolean;
   } | null>(null);
 
+  const [isStartingGoogleReauth, setIsStartingGoogleReauth] = useState(false);
+
+  const [isCreatePasswordModalOpen, setIsCreatePasswordModalOpen] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      new URLSearchParams(window.location.search).get("googleReauth") ===
+        "success",
+  );
+
+  const [createPassword, setCreatePassword] = useState("");
+  const [confirmCreatePassword, setConfirmCreatePassword] = useState("");
+
+  const [isCreatingPassword, setIsCreatingPassword] = useState(false);
+  const [createPasswordError, setCreatePasswordError] = useState("");
+
+  const [googleReauthError, setGoogleReauthError] = useState(() =>
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("googleReauth") === "failed"
+      ? "Google verification could not be completed. Please try again."
+      : "",
+  );
+
   useEffect(() => {
     if (status === "unauthenticated") {
       router.replace("/login");
@@ -95,6 +119,14 @@ export default function AccountPage() {
       isMounted = false;
     };
   }, [status, accessToken]);
+
+  useEffect(() => {
+    const searchParams = new URLSearchParams(window.location.search);
+
+    if (searchParams.has("googleReauth")) {
+      window.history.replaceState({}, "", "/account");
+    }
+  }, []);
 
   function handleEditName() {
     setEditedName(customer?.name ?? "");
@@ -151,6 +183,75 @@ export default function AccountPage() {
       );
     } finally {
       setIsSavingName(false);
+    }
+  }
+
+  async function handleStartGoogleReauthentication() {
+    if (!accessToken || isStartingGoogleReauth) return;
+
+    setIsStartingGoogleReauth(true);
+    setGoogleReauthError("");
+
+    try {
+      const response = await startCustomerGoogleReauthentication(accessToken);
+
+      window.location.assign(response.data.authorizationUrl);
+    } catch (error) {
+      setGoogleReauthError(
+        error instanceof CustomerAuthError
+          ? error.message
+          : "Unable to start Google verification. Please try again.",
+      );
+
+      setIsStartingGoogleReauth(false);
+    }
+  }
+
+  async function handleCreatePassword(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (!accessToken || isCreatingPassword) return;
+
+    setCreatePasswordError("");
+
+    if (createPassword.length < 8) {
+      setCreatePasswordError("Password must be at least 8 characters.");
+      return;
+    }
+
+    if (new TextEncoder().encode(createPassword).length > 72) {
+      setCreatePasswordError("Password must not exceed 72 bytes.");
+      return;
+    }
+
+    if (createPassword !== confirmCreatePassword) {
+      setCreatePasswordError("Passwords do not match.");
+      return;
+    }
+
+    setIsCreatingPassword(true);
+
+    try {
+      await createCustomerPassword(accessToken, {
+        newPassword: createPassword,
+      });
+
+      setCreatePassword("");
+      setConfirmCreatePassword("");
+      setIsCreatePasswordModalOpen(false);
+
+      clearAuthentication();
+
+      router.replace("/login?passwordCreated=true");
+      router.refresh();
+    } catch (error) {
+      setCreatePasswordError(
+        error instanceof CustomerAuthError
+          ? error.message
+          : "Unable to create your password. Please try again.",
+      );
+    } finally {
+      setIsCreatingPassword(false);
     }
   }
 
@@ -403,24 +504,47 @@ export default function AccountPage() {
                   Password
                 </p>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    setPasswordError("");
-                    setCurrentPassword("");
-                    setNewPassword("");
-                    setConfirmPassword("");
-                    setIsPasswordModalOpen(true);
-                  }}
-                  className="text-[10px] font-semibold uppercase tracking-widest text-[#656560] transition-colors hover:text-[#171717] underline underline-offset-2 cursor-pointer"
-                >
-                  Edit
-                </button>
+                {authMethods?.password ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPasswordError("");
+                      setCurrentPassword("");
+                      setNewPassword("");
+                      setConfirmPassword("");
+                      setIsPasswordModalOpen(true);
+                    }}
+                    className="text-[10px] font-semibold uppercase tracking-widest text-[#656560] transition-colors hover:text-[#171717] underline underline-offset-2 cursor-pointer"
+                  >
+                    Edit
+                  </button>
+                ) : authMethods?.google ? (
+                  <button
+                    type="button"
+                    onClick={handleStartGoogleReauthentication}
+                    disabled={isStartingGoogleReauth}
+                    className="text-[10px] font-semibold uppercase tracking-widest text-[#656560] transition-colors hover:text-[#171717] underline underline-offset-2 cursor-pointer disabled:opacity-50"
+                  >
+                    {isStartingGoogleReauth ? "Connecting..." : "Create"}
+                  </button>
+                ) : null}
               </div>
 
               <p className="mt-2 text-[13px] font-semibold tracking-[0.12em] text-[#171717]">
-                ••••••••••••
+                {authMethods === null
+                  ? "Loading..."
+                  : authMethods.password
+                    ? "••••••••••••"
+                    : authMethods.google
+                      ? "Not set"
+                      : "—"}
               </p>
+
+              {googleReauthError && (
+                <p role="alert" className="mt-2 text-[11px] text-[#a52a2a]">
+                  {googleReauthError}
+                </p>
+              )}
             </div>
           </div>
         </section>
@@ -503,6 +627,115 @@ export default function AccountPage() {
                     type="button"
                     onClick={handleCloseNameModal}
                     disabled={isSavingName}
+                    className="cursor-pointer text-[11px] font-bold text-[#171717] transition-opacity hover:opacity-60 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {isCreatePasswordModalOpen && (
+          <div
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-5 py-8"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget && !isCreatingPassword) {
+                setIsCreatePasswordModalOpen(false);
+              }
+            }}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="create-password-title"
+              className="relative w-full max-w-md bg-white px-6 py-8 shadow-xl sm:px-9"
+            >
+              <div className="flex w-full items-center justify-between">
+                <h2
+                  id="create-password-title"
+                  className="text-[23px] font-semibold tracking-[-0.04em] text-[#171717]"
+                >
+                  Create your password
+                </h2>
+
+                <button
+                  type="button"
+                  onClick={() => setIsCreatePasswordModalOpen(false)}
+                  disabled={isCreatingPassword}
+                  aria-label="Close password dialog"
+                  className="cursor-pointer disabled:opacity-40"
+                >
+                  <TfiClose size={22} />
+                </button>
+              </div>
+
+              <p className="mt-3 text-[12px] leading-5 text-[#85857e]">
+                Create a SEPY password to sign in with either Google or your
+                email and password.
+              </p>
+
+              <form
+                onSubmit={handleCreatePassword}
+                className="sepy-auth-form mt-7 space-y-5"
+              >
+                <div>
+                  <input
+                    type="password"
+                    value={createPassword}
+                    onChange={(event) => setCreatePassword(event.target.value)}
+                    autoComplete="new-password"
+                    maxLength={72}
+                    disabled={isCreatingPassword}
+                    required
+                    placeholder="New password"
+                    className="h-10 w-full border-0 border-b border-[#e5e5e0] bg-transparent px-2 text-[13px] font-semibold text-[#171717] outline-none transition-colors focus:border-[#171717] disabled:opacity-50"
+                  />
+                </div>
+
+                <div>
+                  <input
+                    type="password"
+                    value={confirmCreatePassword}
+                    onChange={(event) =>
+                      setConfirmCreatePassword(event.target.value)
+                    }
+                    autoComplete="new-password"
+                    maxLength={72}
+                    disabled={isCreatingPassword}
+                    required
+                    placeholder="Confirm password"
+                    className="h-10 w-full border-0 border-b border-[#e5e5e0] bg-transparent px-2 text-[13px] font-semibold text-[#171717] outline-none transition-colors focus:border-[#171717] disabled:opacity-50"
+                  />
+                </div>
+
+                {createPasswordError && (
+                  <p
+                    role="alert"
+                    className="text-[11px] leading-5 text-[#a52a2a] font-semibold"
+                  >
+                    {createPasswordError}
+                  </p>
+                )}
+
+                <div className="flex items-center gap-5 pt-2">
+                  <button
+                    type="submit"
+                    disabled={
+                      isCreatingPassword ||
+                      !createPassword ||
+                      !confirmCreatePassword
+                    }
+                    className="cursor-pointer text-[11px] font-bold text-[#171717] transition-opacity hover:opacity-60 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    {isCreatingPassword ? "Creating..." : "Create password"}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsCreatePasswordModalOpen(false)}
+                    disabled={isCreatingPassword}
                     className="cursor-pointer text-[11px] font-bold text-[#171717] transition-opacity hover:opacity-60 disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     Cancel

@@ -152,7 +152,7 @@ export async function resetCustomerPassword(input: {
  * Start Google customer authentication.
  */
 export function startCustomerGoogleAuth(): void {
-  window.location.assign(`${API_BASE_URL}/auth/customer/google`);
+  window.open(`${API_BASE_URL}/auth/customer/google`, "_self");
 }
 
 /**
@@ -470,4 +470,124 @@ export async function getCustomerProfile(accessToken: string): Promise<
       };
     };
   }>;
+}
+
+/**
+ * Start Google reauthentication for the current customer.
+ */
+export async function startCustomerGoogleReauthentication(
+  accessToken: string,
+): Promise<ApiResponse<{ authorizationUrl: string }>> {
+  let response: Response;
+
+  try {
+    response = await fetch(
+      `${API_BASE_URL}/auth/customer/google/reauth/start`,
+      {
+        method: "POST",
+        credentials: "include",
+        cache: "no-store",
+        headers: {
+          Accept: "application/json",
+          Authorization: `Bearer ${accessToken}`,
+        },
+      },
+    );
+  } catch {
+    throw new CustomerAuthError(
+      "Unable to connect to the server. Please try again.",
+      0,
+    );
+  }
+
+  const body: unknown = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    const message =
+      typeof body === "object" &&
+      body !== null &&
+      "message" in body &&
+      typeof body.message === "string"
+        ? body.message
+        : "Unable to start Google verification.";
+
+    throw new CustomerAuthError(message, response.status);
+  }
+
+  if (
+    typeof body !== "object" ||
+    body === null ||
+    !("success" in body) ||
+    body.success !== true ||
+    !("data" in body) ||
+    typeof body.data !== "object" ||
+    body.data === null ||
+    !("authorizationUrl" in body.data) ||
+    typeof body.data.authorizationUrl !== "string"
+  ) {
+    throw new CustomerAuthError(
+      "Invalid response received from the server.",
+      response.status,
+    );
+  }
+
+  return body as ApiResponse<{ authorizationUrl: string }>;
+}
+
+/**
+ * Create a password for a Google-authenticated customer.
+ */
+export async function createCustomerPassword(
+  accessToken: string,
+  input: { newPassword: string },
+): Promise<ApiResponse<EmptyData>> {
+  let response: Response;
+
+  try {
+    response = await fetch(`${API_BASE_URL}/auth/customer/create-password`, {
+      method: "POST",
+      credentials: "include",
+      cache: "no-store",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify(input),
+    });
+  } catch {
+    throw new CustomerAuthError(
+      "Unable to connect to the server. Please try again.",
+      0,
+    );
+  }
+
+  const body: unknown = await response.json().catch(() => null);
+
+  if (!response.ok) {
+    const message =
+      typeof body === "object" &&
+      body !== null &&
+      "message" in body &&
+      typeof body.message === "string"
+        ? body.message
+        : "Unable to create your password.";
+
+    throw new CustomerAuthError(message, response.status);
+  }
+
+  if (
+    typeof body !== "object" ||
+    body === null ||
+    !("success" in body) ||
+    body.success !== true ||
+    !("data" in body)
+  ) {
+    throw new CustomerAuthError(
+      "Invalid response received from the server.",
+      response.status,
+    );
+  }
+
+  return body as ApiResponse<EmptyData>;
 }

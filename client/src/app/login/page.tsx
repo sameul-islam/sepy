@@ -39,7 +39,12 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(() =>
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("googleAuth") === "failed"
+      ? "Google sign-in could not be completed. Please try again or use your email and password."
+      : "",
+  );
 
   useEffect(() => {
     if (status === "authenticated") {
@@ -50,11 +55,7 @@ export default function LoginPage() {
   useEffect(() => {
     const searchParams = new URLSearchParams(window.location.search);
 
-    if (searchParams.get("googleAuth") === "failed") {
-      setError(
-        "Google sign-in could not be completed. Please try again or use your email and password.",
-      );
-
+    if (searchParams.has("googleAuth")) {
       window.history.replaceState(null, "", window.location.pathname);
     }
   }, []);
