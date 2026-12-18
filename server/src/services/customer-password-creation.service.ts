@@ -43,20 +43,22 @@ export const createCustomerPassword = async (
     throw new AppError("Your session has expired", 401);
   }
 
-  // Consume the one-time Google verification grant.
-  await consumeCustomerGoogleReauthGrant({
-    grantToken: input.grantToken,
-    customerId: input.customerId,
-    customerSessionId: input.customerSessionId,
-    reauthPurpose: "create_password",
-  });
-
   const passwordHash = await bcrypt.hash(input.newPassword, 12);
 
   const mongoSession = await mongoose.startSession();
 
   try {
     await mongoSession.withTransaction(async () => {
+      // Consume the one-time Google verification grant
+      // within the same transaction as password creation.
+      await consumeCustomerGoogleReauthGrant({
+        grantToken: input.grantToken,
+        customerId: input.customerId,
+        customerSessionId: input.customerSessionId,
+        reauthPurpose: "create_password",
+        session: mongoSession,
+      });
+
       const result = await Customer.updateOne(
         {
           _id: input.customerId,
