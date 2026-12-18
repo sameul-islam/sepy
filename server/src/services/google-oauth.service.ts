@@ -13,6 +13,7 @@ const GOOGLE_OAUTH_SCOPES = ["openid", "email", "profile"];
 
 interface CreateGoogleAuthorizationUrlInput {
   purpose?: "sign_in" | "reauthentication";
+  reauthPurpose?: "create_password" | "change_email";
   customerId?: string;
   customerSessionId?: string;
 }

@@ -10,6 +10,7 @@ import {
 
 interface CreateGoogleOAuthTransactionInput {
   purpose?: "sign_in" | "reauthentication";
+  reauthPurpose?: "create_password" | "change_email";
   customerId?: string;
   customerSessionId?: string;
 }
@@ -40,6 +41,10 @@ export const createGoogleOAuthTransaction = async (
     browserBindingHash: hashGoogleOAuthValue(browserBinding),
     expiresAt,
     purpose: input.purpose ?? "sign_in",
+    reauthPurpose:
+      input.purpose === "reauthentication"
+        ? (input.reauthPurpose ?? "create_password")
+        : null,
     customerId: input.customerId ?? null,
     customerSessionId: input.customerSessionId ?? null,
   });

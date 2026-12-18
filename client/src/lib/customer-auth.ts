@@ -345,7 +345,7 @@ export async function requestCustomerEmailChange(
   accessToken: string,
   input: {
     email: string;
-    currentPassword: string;
+    currentPassword?: string;
   },
 ): Promise<ApiResponse<EmptyData>> {
   let response: Response;
@@ -496,6 +496,7 @@ export async function getCustomerProfile(accessToken: string): Promise<
  */
 export async function startCustomerGoogleReauthentication(
   accessToken: string,
+  reauthPurpose: "create_password" | "change_email" = "create_password",
 ): Promise<ApiResponse<{ authorizationUrl: string }>> {
   let response: Response;
 
@@ -508,8 +509,10 @@ export async function startCustomerGoogleReauthentication(
         cache: "no-store",
         headers: {
           Accept: "application/json",
+          "Content-Type": "application/json",
           Authorization: `Bearer ${accessToken}`,
         },
+        body: JSON.stringify({ reauthPurpose }),
       },
     );
   } catch {

@@ -10,6 +10,7 @@ interface IssueGoogleReauthGrantInput {
   transactionId: string;
   customerId: string;
   customerSessionId: string;
+  reauthPurpose: "create_password" | "change_email";
 }
 
 export const issueGoogleReauthGrant = async (
@@ -27,6 +28,7 @@ export const issueGoogleReauthGrant = async (
     {
       _id: input.transactionId,
       purpose: "reauthentication",
+      reauthPurpose: input.reauthPurpose,
       customerId: input.customerId,
       customerSessionId: input.customerSessionId,
       expiresAt: { $gt: now },

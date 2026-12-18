@@ -1,5 +1,7 @@
 import type { Request, Response, NextFunction } from "express";
 
+import { env } from "../config/env.js";
+
 import { registerCustomer } from "../services/customer-auth.service.js";
 import { verifyCustomerEmail } from "../services/customer-email-verification.service.js";
 
@@ -219,21 +221,36 @@ export const customerChangePassword = async (
 };
 
 export const customerRequestEmailChange = async (
-  _req: Request,
+  req: Request,
   res: Response,
   next: NextFunction,
 ): Promise<void> => {
   try {
     const customerId = res.locals.customerAuth?.customerId;
+    const customerSessionId = res.locals.customerAuth?.sessionId;
 
-    if (!customerId) {
+    if (!customerId || !customerSessionId) {
       throw new AppError("Authentication required", 401);
     }
 
     const input = res.locals.validatedData
       .body as RequestCustomerEmailChangeInput;
 
-    await requestCustomerEmailChange(customerId, input);
+    const grantToken = req.cookies?.sepy_google_reauth_grant;
+
+    await requestCustomerEmailChange(
+      customerId,
+      customerSessionId,
+      input,
+      typeof grantToken === "string" ? grantToken : undefined,
+    );
+
+    res.clearCookie("sepy_google_reauth_grant", {
+      httpOnly: true,
+      secure: env.NODE_ENV === "production",
+      sameSite: "lax",
+      path: "/api/v1/auth/customer",
+    });
 
     sendSuccess(
       res,

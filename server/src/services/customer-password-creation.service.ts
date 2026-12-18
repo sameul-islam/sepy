@@ -48,6 +48,7 @@ export const createCustomerPassword = async (
     grantToken: input.grantToken,
     customerId: input.customerId,
     customerSessionId: input.customerSessionId,
+    reauthPurpose: "create_password",
   });
 
   const passwordHash = await bcrypt.hash(input.newPassword, 12);

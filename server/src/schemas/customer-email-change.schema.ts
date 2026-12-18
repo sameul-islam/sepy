@@ -13,12 +13,13 @@ export const requestCustomerEmailChangeSchema = z
 
         currentPassword: z
           .string()
-          .min(1, "Current password is required")
+          .min(1, "Current password must not be empty")
           .max(72, "Current password must not exceed 72 characters")
           .refine(
             (value) => Buffer.byteLength(value, "utf8") <= 72,
             "Current password must not exceed 72 bytes",
-          ),
+          )
+          .optional(),
       })
       .strict(),
 

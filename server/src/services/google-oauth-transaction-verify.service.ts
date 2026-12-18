@@ -45,6 +45,7 @@ export const verifyAndConsumeGoogleOAuthTransaction = async (
     nonceHash: transaction.nonceHash,
     codeVerifier: decryptGoogleOAuthValue(transaction.codeVerifierEncrypted),
     purpose: transaction.purpose,
+    reauthPurpose: transaction.reauthPurpose ?? "create_password",
     customerId: transaction.customerId?.toString() ?? null,
     customerSessionId: transaction.customerSessionId?.toString() ?? null,
   };

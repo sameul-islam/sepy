@@ -11,6 +11,8 @@ import {
   sendCustomerEmailChangeVerificationEmail,
 } from "./customer-email-change-email.service.js";
 
+import { consumeCustomerGoogleReauthGrant } from "./consume-customer-google-reauth-grant.service.js";
+
 import type { RequestCustomerEmailChangeInput } from "../schemas/customer-email-change.schema.js";
 
 const EMAIL_CHANGE_TOKEN_EXPIRY_MS = 30 * 60 * 1000;
@@ -20,7 +22,9 @@ const hashToken = (token: string): string =>
 
 export const requestCustomerEmailChange = async (
   customerId: string,
+  customerSessionId: string,
   input: RequestCustomerEmailChangeInput,
+  grantToken?: string,
 ): Promise<void> => {
   const customer = await Customer.findOne({
     _id: customerId,
@@ -32,20 +36,28 @@ export const requestCustomerEmailChange = async (
     throw new AppError("Customer account not found", 404);
   }
 
-  if (!customer.passwordHash) {
-  throw new AppError(
-    "This account uses Google sign-in and does not have a password.",
-    400,
-  );
-}
+  if (customer.passwordHash) {
+    // Password-based accounts must continue using their current password.
+    if (!input.currentPassword) {
+      throw new AppError("Current password is required", 400);
+    }
 
-  const isPasswordValid = await bcrypt.compare(
-    input.currentPassword,
-    customer.passwordHash,
-  );
+    const isPasswordValid = await bcrypt.compare(
+      input.currentPassword,
+      customer.passwordHash,
+    );
 
-  if (!isPasswordValid) {
-    throw new AppError("Current password is incorrect", 401);
+    if (!isPasswordValid) {
+      throw new AppError("Current password is incorrect", 401);
+    }
+  } else {
+    // Google-only accounts must provide a purpose-scoped Google grant.
+    await consumeCustomerGoogleReauthGrant({
+      grantToken: grantToken ?? "",
+      customerId,
+      customerSessionId,
+      reauthPurpose: "change_email",
+    });
   }
 
   if (customer.email === input.email) {

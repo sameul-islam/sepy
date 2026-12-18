@@ -70,7 +70,9 @@ export default function AccountPage() {
     () =>
       typeof window !== "undefined" &&
       new URLSearchParams(window.location.search).get("googleReauth") ===
-        "success",
+        "success" &&
+      new URLSearchParams(window.location.search).get("googleReauthPurpose") ===
+        "create_password",
   );
 
   const [createPassword, setCreatePassword] = useState("");
@@ -123,9 +125,37 @@ export default function AccountPage() {
   useEffect(() => {
     const searchParams = new URLSearchParams(window.location.search);
 
+    const googleReauth = searchParams.get("googleReauth");
+    const reauthPurpose = searchParams.get("googleReauthPurpose");
+
+    const timer = window.setTimeout(() => {
+      if (googleReauth === "success" && reauthPurpose === "change_email") {
+        const pendingEmail = sessionStorage.getItem(
+          "sepy_pending_email_change",
+        );
+
+        if (pendingEmail) {
+          setNewEmail(pendingEmail);
+          setEmailChangeError("");
+          setEmailCurrentPassword("");
+          setIsEmailModalOpen(true);
+
+          sessionStorage.removeItem("sepy_pending_email_change");
+        } else {
+          setGoogleReauthError(
+            "Your Google verification succeeded, but the email change request could not be resumed. Please try again.",
+          );
+        }
+      }
+    }, 0);
+
     if (searchParams.has("googleReauth")) {
       window.history.replaceState({}, "", "/account");
     }
+
+    return () => {
+      window.clearTimeout(timer);
+    };
   }, []);
 
   function handleEditName() {
@@ -198,6 +228,61 @@ export default function AccountPage() {
       window.location.assign(response.data.authorizationUrl);
     } catch (error) {
       setGoogleReauthError(
+        error instanceof CustomerAuthError
+          ? error.message
+          : "Unable to start Google verification. Please try again.",
+      );
+
+      setIsStartingGoogleReauth(false);
+    }
+  }
+
+  async function handleStartEmailChangeGoogleReauthentication() {
+    if (!customer || !accessToken || isStartingGoogleReauth) return;
+
+    setEmailChangeError("");
+
+    const normalizedEmail = newEmail.trim().toLowerCase();
+
+    if (!normalizedEmail) {
+      setEmailChangeError("Please enter your new email address.");
+      return;
+    }
+
+    if (normalizedEmail.length > 254) {
+      setEmailChangeError("Email must not exceed 254 characters.");
+      return;
+    }
+
+    if (normalizedEmail === customer.email.toLowerCase()) {
+      setEmailChangeError(
+        "Your new email must be different from your current email.",
+      );
+      return;
+    }
+
+    if (!authMethods?.google || authMethods.password) {
+      setEmailChangeError(
+        "Google verification is not available for this account.",
+      );
+      return;
+    }
+
+    sessionStorage.setItem("sepy_pending_email_change", normalizedEmail);
+
+    setIsStartingGoogleReauth(true);
+
+    try {
+      const response = await startCustomerGoogleReauthentication(
+        accessToken,
+        "change_email",
+      );
+
+      window.location.assign(response.data.authorizationUrl);
+    } catch (error) {
+      sessionStorage.removeItem("sepy_pending_email_change");
+
+      setEmailChangeError(
         error instanceof CustomerAuthError
           ? error.message
           : "Unable to start Google verification. Please try again.",
@@ -346,8 +431,22 @@ export default function AccountPage() {
       return;
     }
 
-    if (!emailCurrentPassword) {
+    if (!authMethods) {
+      setEmailChangeError(
+        "Account authentication details are still loading. Please try again.",
+      );
+      return;
+    }
+
+    if (authMethods.password && !emailCurrentPassword) {
       setEmailChangeError("Please enter your current password.");
+      return;
+    }
+
+    if (!authMethods.password && !authMethods.google) {
+      setEmailChangeError(
+        "Unable to verify your account. Please contact support.",
+      );
       return;
     }
 
@@ -356,8 +455,12 @@ export default function AccountPage() {
     try {
       await requestCustomerEmailChange(accessToken, {
         email: normalizedEmail,
-        currentPassword: emailCurrentPassword,
+        ...(authMethods.password
+          ? { currentPassword: emailCurrentPassword }
+          : {}),
       });
+
+      sessionStorage.removeItem("sepy_pending_email_change");
 
       setNewEmail("");
       setEmailCurrentPassword("");
@@ -917,21 +1020,52 @@ export default function AccountPage() {
                   />
                 </div>
 
-                <div>
-                  <input
-                    type="password"
-                    value={emailCurrentPassword}
-                    onChange={(event) =>
-                      setEmailCurrentPassword(event.target.value)
-                    }
-                    autoComplete="current-password"
-                    maxLength={72}
-                    disabled={isRequestingEmailChange}
-                    required
-                    placeholder="Current password"
-                    className="h-10 w-full border-0 border-b border-[#e5e5e0] bg-transparent px-2 text-[13px] font-semibold text-[#171717] outline-none transition-colors focus:border-[#171717] disabled:opacity-50"
-                  />
-                </div>
+                {authMethods === null ? (
+                  <p className="text-[11px] text-[#85857e]">
+                    Loading account verification methods...
+                  </p>
+                ) : authMethods.password ? (
+                  <div>
+                    <input
+                      type="password"
+                      value={emailCurrentPassword}
+                      onChange={(event) =>
+                        setEmailCurrentPassword(event.target.value)
+                      }
+                      autoComplete="current-password"
+                      maxLength={72}
+                      disabled={isRequestingEmailChange}
+                      required
+                      placeholder="Current password"
+                      className="h-10 w-full border-0 border-b border-[#e5e5e0] bg-transparent px-2 text-[13px] font-semibold text-[#171717] outline-none transition-colors focus:border-[#171717] disabled:opacity-50"
+                    />
+                  </div>
+                ) : authMethods.google ? (
+                  <div className="space-y-3">
+                    <p className="text-[12px] leading-5 text-[#85857e]">
+                      Verify your Google account before requesting an email
+                      change.
+                    </p>
+
+                    <button
+                      type="button"
+                      onClick={handleStartEmailChangeGoogleReauthentication}
+                      disabled={
+                        isStartingGoogleReauth || isRequestingEmailChange
+                      }
+                      className="h-10 border border-[#e5e5e0] px-4 text-[11px] font-bold text-[#171717] transition-colors hover:border-[#171717] disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {isStartingGoogleReauth
+                        ? "Connecting to Google..."
+                        : "Verify with Google"}
+                    </button>
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-[#a52a2a]">
+                    No supported verification method is available for this
+                    account.
+                  </p>
+                )}
 
                 {emailChangeError && (
                   <p
@@ -947,8 +1081,11 @@ export default function AccountPage() {
                     type="submit"
                     disabled={
                       isRequestingEmailChange ||
+                      isStartingGoogleReauth ||
                       !newEmail.trim() ||
-                      !emailCurrentPassword
+                      authMethods === null ||
+                      (authMethods.password && !emailCurrentPassword) ||
+                      (!authMethods.password && !authMethods.google)
                     }
                     className="cursor-pointer text-[11px] font-bold text-[#171717] transition-opacity hover:opacity-60 disabled:cursor-not-allowed disabled:opacity-50"
                   >

@@ -13,7 +13,7 @@ const GOOGLE_OAUTH_COOKIE = "sepy_google_oauth_binding";
 const GOOGLE_OAUTH_TRANSACTION_DURATION_MS = 10 * 60 * 1000;
 
 export const startGoogleReauthentication = async (
-  _req: Request,
+  req: Request,
   res: Response,
   next: NextFunction,
 ): Promise<void> => {
@@ -25,9 +25,19 @@ export const startGoogleReauthentication = async (
       throw new AppError("Authentication required", 401);
     }
 
+    const reauthPurpose = req.body?.reauthPurpose ?? "create_password";
+
+    if (
+      reauthPurpose !== "create_password" &&
+      reauthPurpose !== "change_email"
+    ) {
+      throw new AppError("Invalid Google verification purpose", 400);
+    }
+
     const { authorizationUrl, browserBinding } =
       await createGoogleAuthorizationUrl({
         purpose: "reauthentication",
+        reauthPurpose,
         customerId,
         customerSessionId,
       });

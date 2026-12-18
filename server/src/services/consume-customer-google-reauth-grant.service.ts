@@ -8,6 +8,7 @@ interface ConsumeGoogleReauthGrantInput {
   grantToken: string;
   customerId: string;
   customerSessionId: string;
+  reauthPurpose: "create_password" | "change_email";
 }
 
 export const consumeCustomerGoogleReauthGrant = async (
@@ -30,6 +31,7 @@ export const consumeCustomerGoogleReauthGrant = async (
   const transaction = await GoogleOAuthTransaction.findOneAndUpdate(
     {
       purpose: "reauthentication",
+      reauthPurpose: input.reauthPurpose,
       customerId: input.customerId,
       customerSessionId: input.customerSessionId,
       reauthGrantHash: grantHash,

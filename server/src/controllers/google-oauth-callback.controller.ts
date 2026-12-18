@@ -123,11 +123,22 @@ export const googleOAuthCallback = async (
         throw new AppError("Google account does not match", 403);
       }
 
-      // Create a short-lived, one-time re-authentication grant.
+      // Validate the requested re-authentication purpose.
+      const reauthPurpose = transaction.reauthPurpose;
+
+      if (
+        reauthPurpose !== "create_password" &&
+        reauthPurpose !== "change_email"
+      ) {
+        throw new AppError("Google verification purpose is invalid", 400);
+      }
+
+      // Create a short-lived, one-time, purpose-scoped grant.
       const grantToken = await issueGoogleReauthGrant({
         transactionId: transaction.transactionId,
         customerId,
         customerSessionId,
+        reauthPurpose,
       });
 
       // Store the grant in an HttpOnly cookie.
@@ -141,10 +152,12 @@ export const googleOAuthCallback = async (
 
       clearGoogleOAuthCookie(res);
 
-      res.redirect(
-        302,
-        new URL("/account?googleReauth=success", env.CLIENT_URL).toString(),
-      );
+      const redirectUrl = new URL("/account", env.CLIENT_URL);
+
+      redirectUrl.searchParams.set("googleReauth", "success");
+      redirectUrl.searchParams.set("googleReauthPurpose", reauthPurpose);
+
+      res.redirect(302, redirectUrl.toString());
 
       return;
     }

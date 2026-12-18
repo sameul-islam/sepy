@@ -43,6 +43,13 @@ const googleOAuthTransactionSchema = new mongoose.Schema(
       required: true,
     },
 
+    reauthPurpose: {
+      type: String,
+      enum: ["create_password", "change_email"],
+      default: "create_password",
+      required: false,
+    },
+
     customerId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Customer",
