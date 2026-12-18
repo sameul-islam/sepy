@@ -36,6 +36,39 @@ const googleOAuthTransactionSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    purpose: {
+      type: String,
+      enum: ["sign_in", "reauthentication"],
+      default: "sign_in",
+      required: true,
+    },
+
+    customerId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Customer",
+      default: null,
+    },
+
+    customerSessionId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "CustomerSession",
+      default: null,
+    },
+    reauthGrantHash: {
+      type: String,
+      default: null,
+      select: false,
+    },
+
+    reauthGrantExpiresAt: {
+      type: Date,
+      default: null,
+    },
+
+    reauthGrantConsumedAt: {
+      type: Date,
+      default: null,
+    },
   },
   {
     timestamps: true,

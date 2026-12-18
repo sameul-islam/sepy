@@ -41,7 +41,11 @@ export const verifyAndConsumeGoogleOAuthTransaction = async (
   }
 
   return {
+    transactionId: transaction._id.toString(),
     nonceHash: transaction.nonceHash,
     codeVerifier: decryptGoogleOAuthValue(transaction.codeVerifierEncrypted),
+    purpose: transaction.purpose,
+    customerId: transaction.customerId?.toString() ?? null,
+    customerSessionId: transaction.customerSessionId?.toString() ?? null,
   };
 };

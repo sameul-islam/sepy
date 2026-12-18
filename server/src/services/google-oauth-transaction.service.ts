@@ -8,9 +8,17 @@ import {
   hashGoogleOAuthValue,
 } from "../utils/googleOAuthCrypto.js";
 
+interface CreateGoogleOAuthTransactionInput {
+  purpose?: "sign_in" | "reauthentication";
+  customerId?: string;
+  customerSessionId?: string;
+}
+
 const GOOGLE_OAUTH_TRANSACTION_DURATION_MS = 10 * 60 * 1000;
 
-export const createGoogleOAuthTransaction = async () => {
+export const createGoogleOAuthTransaction = async (
+  input: CreateGoogleOAuthTransactionInput = {},
+) => {
   // Generate OAuth security values.
   const state = createGoogleOAuthRandomToken(32);
   const nonce = createGoogleOAuthRandomToken(32);
@@ -31,6 +39,9 @@ export const createGoogleOAuthTransaction = async () => {
     codeVerifierEncrypted: encryptGoogleOAuthValue(codeVerifier),
     browserBindingHash: hashGoogleOAuthValue(browserBinding),
     expiresAt,
+    purpose: input.purpose ?? "sign_in",
+    customerId: input.customerId ?? null,
+    customerSessionId: input.customerSessionId ?? null,
   });
 
   // Return plaintext values only for the OAuth initiation flow.

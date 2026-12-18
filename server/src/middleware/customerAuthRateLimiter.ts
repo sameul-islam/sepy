@@ -131,3 +131,15 @@ export const customerGoogleOAuthRateLimiter = rateLimit({
     message: "Too many Google sign-in attempts. Please try again later.",
   },
 });
+
+// Google re-authentication: 5 requests per 15 minutes.
+export const customerGoogleReauthenticationRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Too many Google verification attempts. Please try again later.",
+  },
+});

@@ -32,6 +32,8 @@ import {
 
 import { startGoogleOAuth } from "../controllers/google-oauth.controller.js";
 
+import { startGoogleReauthentication } from "../controllers/google-reauth.controller.js";
+
 import { googleOAuthCallback } from "../controllers/google-oauth-callback.controller.js";
 
 import validate from "../middleware/validate.js";
@@ -69,6 +71,7 @@ import {
   customerEmailChangeRequestRateLimiter,
   customerEmailChangeVerificationRateLimiter,
   customerGoogleOAuthRateLimiter,
+  customerGoogleReauthenticationRateLimiter,
 } from "../middleware/customerAuthRateLimiter.js";
 
 import requireAdminOrigin from "../middleware/requireAdminOrigin.js";
@@ -187,6 +190,15 @@ router.post(
 );
 
 // Google customer authentication
+
+router.post(
+  "/customer/google/reauth/start",
+  requireCustomerOrigin,
+  requireCustomer,
+  customerGoogleReauthenticationRateLimiter,
+  startGoogleReauthentication,
+);
+
 router.get(
   "/customer/google",
   customerGoogleOAuthRateLimiter,

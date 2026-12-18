@@ -11,8 +11,16 @@ const googleOAuthClient = new OAuth2Client(
 
 const GOOGLE_OAUTH_SCOPES = ["openid", "email", "profile"];
 
-export const createGoogleAuthorizationUrl = async () => {
-  const transaction = await createGoogleOAuthTransaction();
+interface CreateGoogleAuthorizationUrlInput {
+  purpose?: "sign_in" | "reauthentication";
+  customerId?: string;
+  customerSessionId?: string;
+}
+
+export const createGoogleAuthorizationUrl = async (
+  input: CreateGoogleAuthorizationUrlInput = {},
+) => {
+  const transaction = await createGoogleOAuthTransaction(input);
 
   const authorizationUrl = googleOAuthClient.generateAuthUrl({
     response_type: "code",
