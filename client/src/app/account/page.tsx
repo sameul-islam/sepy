@@ -10,6 +10,7 @@ import {
   updateCustomerProfile,
   changeCustomerPassword,
   requestCustomerEmailChange,
+  getCustomerProfile,
   CustomerAuthError,
 } from "@/lib/customer-auth";
 
@@ -56,11 +57,44 @@ export default function AccountPage() {
   const [emailChangeError, setEmailChangeError] = useState("");
   const [emailChangeSuccess, setEmailChangeSuccess] = useState("");
 
+  const [authMethods, setAuthMethods] = useState<{
+    password: boolean;
+    google: boolean;
+  } | null>(null);
+
   useEffect(() => {
     if (status === "unauthenticated") {
       router.replace("/login");
     }
   }, [status, router]);
+
+  useEffect(() => {
+    if (status !== "authenticated" || !accessToken) return;
+
+    let isMounted = true;
+
+    const loadCustomerProfile = async () => {
+      try {
+        const response = await getCustomerProfile(accessToken);
+
+        if (isMounted) {
+          setAuthMethods(response.data.customer.authMethods);
+        }
+      } catch (error) {
+        if (isMounted) {
+          setAuthMethods(null);
+        }
+
+        console.error("Unable to load customer authentication methods:", error);
+      }
+    };
+
+    void loadCustomerProfile();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [status, accessToken]);
 
   function handleEditName() {
     setEditedName(customer?.name ?? "");

@@ -6,6 +6,8 @@ import { sendSuccess } from "../utils/apiResponse.js";
 
 import { updateCustomerProfile as updateCustomerProfileService } from "../services/customer-profile.service.js";
 
+import CustomerIdentity from "../models/CustomerIdentity.js";
+
 import type { UpdateCustomerProfileInput } from "../schemas/customer-profile.schema.js";
 
 export const getCustomerProfile = async (
@@ -23,11 +25,16 @@ export const getCustomerProfile = async (
     const customer = await Customer.findOne({
       _id: customerId,
       status: "active",
-    }).select("_id name email status emailVerifiedAt createdAt");
+    }).select("_id name email status emailVerifiedAt createdAt +passwordHash");
 
     if (!customer) {
       throw new AppError("Customer account not found", 404);
     }
+
+    const googleIdentity = await CustomerIdentity.exists({
+      customerId: customer._id,
+      provider: "google",
+    });
 
     sendSuccess(res, 200, "Customer profile retrieved successfully", {
       customer: {
@@ -37,6 +44,11 @@ export const getCustomerProfile = async (
         status: customer.status,
         emailVerifiedAt: customer.emailVerifiedAt,
         createdAt: customer.createdAt,
+
+        authMethods: {
+          password: Boolean(customer.passwordHash),
+          google: Boolean(googleIdentity),
+        },
       },
     });
   } catch (error) {
