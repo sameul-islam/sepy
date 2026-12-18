@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import type { ClientSession } from "mongoose";
 
 import GoogleOAuthTransaction from "../models/GoogleOAuthTransaction.js";
 
@@ -9,6 +10,7 @@ interface ConsumeGoogleReauthGrantInput {
   customerId: string;
   customerSessionId: string;
   reauthPurpose: "create_password" | "change_email";
+  session?: ClientSession;
 }
 
 export const consumeCustomerGoogleReauthGrant = async (
@@ -45,6 +47,7 @@ export const consumeCustomerGoogleReauthGrant = async (
     },
     {
       returnDocument: "after",
+      ...(input.session ? { session: input.session } : {}),
     },
   );
 

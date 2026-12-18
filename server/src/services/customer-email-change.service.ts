@@ -50,14 +50,6 @@ export const requestCustomerEmailChange = async (
     if (!isPasswordValid) {
       throw new AppError("Current password is incorrect", 401);
     }
-  } else {
-    // Google-only accounts must provide a purpose-scoped Google grant.
-    await consumeCustomerGoogleReauthGrant({
-      grantToken: grantToken ?? "",
-      customerId,
-      customerSessionId,
-      reauthPurpose: "change_email",
-    });
   }
 
   if (customer.email === input.email) {
@@ -84,6 +76,16 @@ export const requestCustomerEmailChange = async (
 
       if (existingCustomer) {
         throw new AppError("This email address is unavailable", 409);
+      }
+
+      if (!customer.passwordHash) {
+        await consumeCustomerGoogleReauthGrant({
+          grantToken: grantToken ?? "",
+          customerId,
+          customerSessionId,
+          reauthPurpose: "change_email",
+          session,
+        });
       }
 
       // Ensure the account and password have not changed since reauthentication.
