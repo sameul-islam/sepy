@@ -143,3 +143,15 @@ export const customerGoogleReauthenticationRateLimiter = rateLimit({
     message: "Too many Google verification attempts. Please try again later.",
   },
 });
+
+// Create password: 5 requests per 15 minutes.
+export const customerCreatePasswordRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 5,
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: {
+    success: false,
+    message: "Too many password creation attempts. Please try again later.",
+  },
+});

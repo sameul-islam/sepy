@@ -36,6 +36,8 @@ import { startGoogleReauthentication } from "../controllers/google-reauth.contro
 
 import { googleOAuthCallback } from "../controllers/google-oauth-callback.controller.js";
 
+import { customerCreatePassword } from "../controllers/customer-password-creation.controller.js";
+
 import validate from "../middleware/validate.js";
 
 import { adminLoginSchema } from "../schemas/auth.schema.js";
@@ -51,7 +53,10 @@ import {
 
 import { updateCustomerProfileSchema } from "../schemas/customer-profile.schema.js";
 
-import { changeCustomerPasswordSchema } from "../schemas/customer-password.schema.js";
+import {
+  changeCustomerPasswordSchema,
+  createCustomerPasswordSchema,
+} from "../schemas/customer-password.schema.js";
 
 import {
   requestCustomerEmailChangeSchema,
@@ -72,6 +77,7 @@ import {
   customerEmailChangeVerificationRateLimiter,
   customerGoogleOAuthRateLimiter,
   customerGoogleReauthenticationRateLimiter,
+  customerCreatePasswordRateLimiter,
 } from "../middleware/customerAuthRateLimiter.js";
 
 import requireAdminOrigin from "../middleware/requireAdminOrigin.js";
@@ -115,6 +121,15 @@ router.post(
   customerChangePasswordRateLimiter,
   validate(changeCustomerPasswordSchema),
   customerChangePassword,
+);
+
+router.post(
+  "/customer/create-password",
+  requireCustomerOrigin,
+  requireCustomer,
+  customerCreatePasswordRateLimiter,
+  validate(createCustomerPasswordSchema),
+  customerCreatePassword,
 );
 
 router.post(

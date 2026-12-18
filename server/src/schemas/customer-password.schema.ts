@@ -32,3 +32,27 @@ export const changeCustomerPasswordSchema = z
 export type ChangeCustomerPasswordInput = z.infer<
   typeof changeCustomerPasswordSchema
 >["body"];
+
+export const createCustomerPasswordSchema = z
+  .object({
+    body: z
+      .object({
+        newPassword: z
+          .string()
+          .min(8, "Password must be at least 8 characters")
+          .max(72, "Password must not exceed 72 characters")
+          .refine(
+            (value) => Buffer.byteLength(value, "utf8") <= 72,
+            "Password must not exceed 72 bytes",
+          ),
+      })
+      .strict(),
+
+    params: z.object({}).strict(),
+    query: z.object({}).strict(),
+  })
+  .strict();
+
+export type CreateCustomerPasswordInput = z.infer<
+  typeof createCustomerPasswordSchema
+>["body"];
