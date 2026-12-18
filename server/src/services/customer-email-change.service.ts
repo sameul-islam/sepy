@@ -89,14 +89,20 @@ export const requestCustomerEmailChange = async (
       }
 
       // Ensure the account and password have not changed since reauthentication.
+
+      const customerUpdateFilter = {
+        _id: customer._id,
+        status: "active" as const,
+        emailVerifiedAt: { $ne: null },
+        email: customer.email,
+        ...(customer.passwordHash
+          ? { passwordHash: customer.passwordHash }
+          : { passwordHash: null }),
+      };
+
       const updatedCustomer = await Customer.updateOne(
-        {
-          _id: customer._id,
-          status: "active",
-          emailVerifiedAt: { $ne: null },
-          email: customer.email,
-          passwordHash: customer.passwordHash,
-        },
+        customerUpdateFilter,
+
         {
           $set: {
             pendingEmail: input.email,
