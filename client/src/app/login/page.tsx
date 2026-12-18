@@ -1,12 +1,24 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import {
+  useEffect,
+  useState,
+  useSyncExternalStore,
+  type FormEvent,
+} from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { LuEye, LuEyeOff } from "react-icons/lu";
 
 import { useCustomerAuth } from "@/context/customer-auth-context";
 import { startCustomerGoogleAuth } from "@/lib/customer-auth";
+
+const subscribeToLocation = () => () => {};
+
+const getGoogleAuthError = () =>
+  new URLSearchParams(window.location.search).get("googleAuth") === "failed";
+
+const getServerGoogleAuthError = () => false;
 
 function GoogleIcon() {
   return (
@@ -39,11 +51,12 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState(() =>
-    typeof window !== "undefined" &&
-    new URLSearchParams(window.location.search).get("googleAuth") === "failed"
-      ? "Google sign-in could not be completed. Please try again or use your email and password."
-      : "",
+  const [error, setError] = useState("");
+
+  const googleAuthFailed = useSyncExternalStore(
+    subscribeToLocation,
+    getGoogleAuthError,
+    getServerGoogleAuthError,
   );
 
   useEffect(() => {
@@ -159,13 +172,14 @@ export default function LoginPage() {
             </Link>
           </div>
 
-          {error && (
+          {(error || googleAuthFailed) && (
             <div
               role="alert"
               aria-live="polite"
               className="border border-[#e5c5c0] bg-[#fff9f8] px-4 py-2 text-xs font-semibold leading-5 text-[#a52a2a]"
             >
-              {error}
+              {error ||
+                "Google sign-in could not be completed. Please try again or use your email and password."}
             </div>
           )}
 
