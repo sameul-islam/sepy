@@ -19,6 +19,22 @@ export class CustomerAuthError extends Error {
 
 type EmptyData = Record<string, never>;
 
+type CustomerSessionData = {
+  accessToken: string;
+  tokenType: string;
+  expiresIn: number;
+  customer: {
+    id: string;
+    name: string;
+    email: string;
+  };
+};
+
+// Reuse one in-flight refresh request across concurrent callers.
+let customerSessionRefreshPromise: Promise<
+  ApiResponse<CustomerSessionData>
+> | null = null;
+
 export type CustomerLoginData = {
   accessToken: string;
   tokenType: string;
@@ -158,19 +174,22 @@ export function startCustomerGoogleAuth(): void {
 /**
  * Refresh the customer session using the HttpOnly cookie.
  */
-export async function refreshCustomerSession(): Promise<
-  ApiResponse<{
-    accessToken: string;
-    tokenType: string;
-    expiresIn: number;
-    customer: {
-      id: string;
-      name: string;
-      email: string;
-    };
-  }>
+/**
+ * Refresh the customer session using the HttpOnly cookie.
+ * Concurrent callers share the same in-flight request.
+ */
+export function refreshCustomerSession(): Promise<
+  ApiResponse<CustomerSessionData>
 > {
-  return customerAuthRequest("/auth/customer/refresh");
+  if (!customerSessionRefreshPromise) {
+    customerSessionRefreshPromise = customerAuthRequest<CustomerSessionData>(
+      "/auth/customer/refresh",
+    ).finally(() => {
+      customerSessionRefreshPromise = null;
+    });
+  }
+
+  return customerSessionRefreshPromise;
 }
 
 /**
