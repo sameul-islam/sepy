@@ -63,7 +63,9 @@ export const updateAdminCustomerStatusController = async (
       params: { id: string };
     };
 
-    const result = await updateAdminCustomerStatus(params.id, body);
+    const adminId = res.locals.adminId as string;
+
+    const result = await updateAdminCustomerStatus(params.id, adminId, body);
 
     sendSuccess(res, 200, "Customer status updated successfully", result);
   } catch (error) {

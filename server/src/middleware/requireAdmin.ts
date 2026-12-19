@@ -8,7 +8,7 @@ import AdminSession from "../models/AdminSession.js";
 
 const requireAdmin = async (
   req: Request,
-  _res: Response,
+  res: Response,
   next: NextFunction,
 ): Promise<void> => {
   try {
@@ -58,6 +58,9 @@ const requireAdmin = async (
     if (!admin) {
       throw new AppError("Access denied", 403);
     }
+
+    // Store the verified admin ID for downstream controllers.
+    res.locals.adminId = admin._id.toString();
 
     next();
   } catch (error) {

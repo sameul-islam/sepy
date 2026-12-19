@@ -3,6 +3,7 @@ import mongoose from "mongoose";
 import Customer from "../models/Customer.js";
 import CustomerSession from "../models/CustomerSession.js";
 import CustomerIdentity from "../models/CustomerIdentity.js";
+import AdminAuditLog from "../models/AdminAuditLog.js";
 
 import type {
   AdminCustomerListQuery,
@@ -151,6 +152,7 @@ export const getAdminCustomerById = async (customerId: string) => {
 // 3. Update customer status safely.
 export const updateAdminCustomerStatus = async (
   customerId: string,
+  adminId: string,
   input: AdminUpdateCustomerStatusInput,
 ) => {
   const mongoSession = await mongoose.startSession();
@@ -243,6 +245,23 @@ export const updateAdminCustomerStatus = async (
           },
         );
       }
+
+      // Record the administrative action in the same transaction.
+      const auditLog = new AdminAuditLog({
+        adminId,
+        action: "customer.status_changed",
+        targetType: "customer",
+        targetId: customer._id,
+
+        details: {
+          previousStatus: currentStatus,
+          newStatus: updatedCustomer.status,
+        },
+      });
+
+      await auditLog.save({
+        session: mongoSession,
+      });
 
       updatedStatus = updatedCustomer.status;
     });
