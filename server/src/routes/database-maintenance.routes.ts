@@ -9,7 +9,12 @@ import { previewDatabaseOrphansController } from "../controllers/database-orphan
 
 import { cleanupDatabaseOrphansController } from "../controllers/database-orphan-cleanup.controller.js";
 
-import { orphanCleanupSchema } from "../schemas/database-maintenance.schema.js";
+import { getDatabaseMaintenanceHistoryController } from "../controllers/database-maintenance-history.controller.js";
+
+import {
+  databaseMaintenanceHistoryQuerySchema,
+  orphanCleanupSchema,
+} from "../schemas/database-maintenance.schema.js";
 
 const router = Router();
 
@@ -21,6 +26,13 @@ router.get("/integrity-audit", runDatabaseIntegrityAuditController);
 
 // Read-only orphan cleanup preview.
 router.get("/orphan-preview", previewDatabaseOrphansController);
+
+// Read-only database maintenance history.
+router.get(
+  "/history",
+  validate(databaseMaintenanceHistoryQuerySchema),
+  getDatabaseMaintenanceHistoryController,
+);
 
 // Explicitly confirmed orphan cleanup.
 router.post(
