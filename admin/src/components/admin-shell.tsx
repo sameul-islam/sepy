@@ -9,12 +9,10 @@ import {
   LuLayoutDashboard,
   LuPackage,
   LuPanelsTopLeft,
-  LuLayers2,
-  LuShoppingBag,
   LuLogOut,
-  LuLock,
   LuHouse,
   LuActivity,
+  LuUsers,
 } from "react-icons/lu";
 import { MdArrowRight } from "react-icons/md";
 import { RiCloseLargeLine } from "react-icons/ri";
@@ -50,16 +48,10 @@ const activeNavigation = [
     href: "/homepage-activities",
     icon: LuHouse,
   },
-];
-
-const upcomingNavigation = [
   {
-    label: "Variants",
-    icon: LuLayers2,
-  },
-  {
-    label: "Orders",
-    icon: LuShoppingBag,
+    label: "Customers",
+    href: "/customers",
+    icon: LuUsers,
   },
 ];
 
@@ -144,33 +136,6 @@ function NavigationContent({
             );
           })}
         </nav>
-
-        <div className="mb-3 mt-9 flex items-center justify-between px-3">
-          <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#92928b]">
-            Coming soon
-          </p>
-        </div>
-
-        <div className="space-y-1">
-          {upcomingNavigation.map((item) => {
-            const Icon = item.icon;
-
-            return (
-              <div
-                key={item.label}
-                aria-disabled="true"
-                className="flex h-11 cursor-not-allowed items-center justify-between px-3 text-[13px] font-medium text-[#aaa9a2]"
-              >
-                <span className="flex items-center gap-3">
-                  <Icon size={18} strokeWidth={1.8} />
-                  {item.label}
-                </span>
-
-                <LuLock size={13} />
-              </div>
-            );
-          })}
-        </div>
       </div>
 
       <div className="border-t border-border p-4">
