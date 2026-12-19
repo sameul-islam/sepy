@@ -62,7 +62,10 @@ export const getDatabaseMaintenanceHistory = async (
 
         totalDeleted: log.totalDeleted,
 
-        collections: log.collections,
+        collections: log.collections.map((item) => ({
+          collection: item.collection,
+          deletedCount: item.deletedCount,
+        })),
 
         completedAt: log.completedAt,
 
