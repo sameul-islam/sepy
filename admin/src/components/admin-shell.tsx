@@ -154,7 +154,7 @@ function NavigationContent({
           type="button"
           onClick={handleLogout}
           disabled={isLoggingOut}
-          className="flex h-11 w-full items-center gap-3 px-3 text-[13px] font-semibold text-[#555550] transition-colors hover:bg-[#f5f5f2] hover:text-[#171717] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+          className="flex h-11 w-full rounded-md items-center gap-3 px-3 text-[13px] font-semibold text-[#555550] transition-colors hover:bg-[#f5f5f2] hover:text-[#171717] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
         >
           <LuLogOut size={18} />
           {isLoggingOut ? "Signing out..." : "Sign out"}
