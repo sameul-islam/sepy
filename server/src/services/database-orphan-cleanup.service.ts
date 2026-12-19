@@ -137,6 +137,10 @@ const findOrphanGoogleOAuthTransactionIds = async (
             customerSessionId: { $ne: null },
             sessionReference: { $size: 0 },
           },
+          {
+            purpose: "reauthentication",
+            $or: [{ customerId: null }, { customerSessionId: null }],
+          },
         ],
       },
     },

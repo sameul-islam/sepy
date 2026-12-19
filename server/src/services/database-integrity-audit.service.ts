@@ -96,6 +96,10 @@ const inspectGoogleOAuthTransactions = async (): Promise<AuditCollection> => {
             customerSessionId: { $ne: null },
             sessionReference: { $size: 0 },
           },
+          {
+            purpose: "reauthentication",
+            $or: [{ customerId: null }, { customerSessionId: null }],
+          },
         ],
       },
     },
@@ -112,9 +116,8 @@ const inspectGoogleOAuthTransactions = async (): Promise<AuditCollection> => {
     samples: Array<{ _id: unknown }>;
   };
 
-  const [result] = await GoogleOAuthTransaction.aggregate<AuditResult>(
-    pipeline,
-  ).exec();
+  const [result] =
+    await GoogleOAuthTransaction.aggregate<AuditResult>(pipeline).exec();
 
   return {
     collection: "GoogleOAuthTransaction",
