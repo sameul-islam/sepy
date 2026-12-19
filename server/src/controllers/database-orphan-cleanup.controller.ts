@@ -16,10 +16,6 @@ export const cleanupDatabaseOrphansController = async (
       body: OrphanCleanupInput;
     };
 
-    if (body.confirmation !== "DELETE_ORPHAN_RECORDS") {
-      return next(new Error("Invalid cleanup confirmation"));
-    }
-
     const adminId = res.locals.adminId as string;
 
     const result = await cleanupDatabaseOrphans(adminId);

@@ -6,7 +6,7 @@ import CustomerEmailVerification from "../models/CustomerEmailVerification.js";
 import CustomerPasswordReset from "../models/CustomerPasswordReset.js";
 import CustomerEmailChange from "../models/CustomerEmailChange.js";
 
-import DatabaseMaintenanceLog from "../models/DatabaseMaintenanceLog.js"
+import DatabaseMaintenanceLog from "../models/DatabaseMaintenanceLog.js";
 
 import AppError from "../utils/AppError.js";
 
@@ -123,13 +123,30 @@ export const cleanupDatabaseOrphans = async (adminId: string) => {
     await session.withTransaction(async () => {
       const operationId = new mongoose.Types.ObjectId();
 
+      const orphanRecordsByCollection = await Promise.all(
+        collections.map(async (collection) => ({
+          collection,
+          orphanIds: await findOrphanIds(collection, session),
+        })),
+      );
+
+      const totalOrphans = orphanRecordsByCollection.reduce(
+        (total, item) => total + item.orphanIds.length,
+        0,
+      );
+
+      if (totalOrphans > MAX_ORPHANS_PER_RUN) {
+        throw new AppError(
+          "Total orphan count exceeds the safe cleanup limit. Manual review is required.",
+          409,
+        );
+      }
+
       const collectionsResult = [];
 
       let totalDeleted = 0;
 
-      for (const collection of collections) {
-        const orphanIds = await findOrphanIds(collection, session);
-
+      for (const { collection, orphanIds } of orphanRecordsByCollection) {
         const deleteResult =
           orphanIds.length === 0
             ? { deletedCount: 0 }
