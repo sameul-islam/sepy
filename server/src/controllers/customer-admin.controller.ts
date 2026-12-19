@@ -6,6 +6,8 @@ import {
   updateAdminCustomerStatus,
 } from "../services/customer-admin.service.js";
 
+import { deleteAdminCustomer } from "../services/customer-deletion.service.js";
+
 import type {
   AdminCustomerListQuery,
   AdminUpdateCustomerStatusInput,
@@ -68,6 +70,31 @@ export const updateAdminCustomerStatusController = async (
     const result = await updateAdminCustomerStatus(params.id, adminId, body);
 
     sendSuccess(res, 200, "Customer status updated successfully", result);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const deleteAdminCustomerController = async (
+  _req: Request,
+  res: Response,
+  next: NextFunction,
+): Promise<void> => {
+  try {
+    const { params } = res.locals.validatedData as {
+      params: { id: string };
+    };
+
+    const adminId = res.locals.adminId as string;
+
+    const result = await deleteAdminCustomer(params.id, adminId);
+
+    sendSuccess(
+      res,
+      200,
+      "Customer and related records deleted successfully",
+      result,
+    );
   } catch (error) {
     next(error);
   }

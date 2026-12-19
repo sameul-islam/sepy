@@ -17,7 +17,9 @@ export const adminAuditListQuerySchema = z
 
         limit: z.coerce.number().int().min(1).max(100).default(20),
 
-        action: z.enum(["customer.status_changed"]).optional(),
+        action: z
+          .enum(["customer.status_changed", "customer.deleted"])
+          .optional(),
 
         adminId: z
           .string()

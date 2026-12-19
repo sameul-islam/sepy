@@ -4,6 +4,7 @@ import {
   getAdminCustomersController,
   getAdminCustomerByIdController,
   updateAdminCustomerStatusController,
+  deleteAdminCustomerController,
 } from "../controllers/customer-admin.controller.js";
 
 import requireAdmin from "../middleware/requireAdmin.js";
@@ -39,6 +40,12 @@ router.get(
   "/:id",
   validate(adminCustomerIdParamsSchema),
   getAdminCustomerByIdController,
+);
+
+router.delete(
+  "/:id",
+  validate(adminCustomerIdParamsSchema),
+  deleteAdminCustomerController,
 );
 
 export default router;

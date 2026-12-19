@@ -10,7 +10,7 @@ const adminAuditLogSchema = new mongoose.Schema(
 
     action: {
       type: String,
-      enum: ["customer.status_changed"],
+      enum: ["customer.status_changed", "customer.deleted"],
       required: true,
     },
 
@@ -29,13 +29,23 @@ const adminAuditLogSchema = new mongoose.Schema(
       previousStatus: {
         type: String,
         enum: ["pending_verification", "active", "suspended"],
-        required: true,
+        required: false,
       },
 
       newStatus: {
         type: String,
         enum: ["active", "suspended"],
-        required: true,
+        required: false,
+      },
+
+      deletedRecords: {
+        customer: Number,
+        customerIdentity: Number,
+        customerSession: Number,
+        customerEmailVerification: Number,
+        customerPasswordReset: Number,
+        customerEmailChange: Number,
+        googleOAuthTransaction: Number,
       },
     },
   },
