@@ -39,6 +39,7 @@ export const verifyCustomerEmailChange = async (
         status: "active",
         emailVerifiedAt: { $ne: null },
         pendingEmail: emailChange.pendingEmail,
+        pendingEmailExpiresAt: { $gt: now },
       }).session(session);
 
       if (!customer) {
@@ -64,12 +65,14 @@ export const verifyCustomerEmailChange = async (
           _id: customer._id,
           email: customer.email,
           pendingEmail: emailChange.pendingEmail,
+          pendingEmailExpiresAt: { $gt: now },
           status: "active",
         },
         {
           $set: {
             email: emailChange.pendingEmail,
             pendingEmail: null,
+            pendingEmailExpiresAt: null,
           },
         },
         {

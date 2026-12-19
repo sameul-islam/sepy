@@ -68,6 +68,24 @@ export const requestCustomerEmailChange = async (
 
   try {
     await session.withTransaction(async () => {
+      // Clear expired or legacy pending email reservations.
+      // Legacy reservations without an expiry are also cleared safely.
+      await Customer.updateMany(
+        {
+          pendingEmail: { $type: "string" },
+          $or: [
+            { pendingEmailExpiresAt: { $lte: new Date() } },
+            { pendingEmailExpiresAt: null },
+          ],
+        },
+        {
+          $set: {
+            pendingEmail: null,
+            pendingEmailExpiresAt: null,
+          },
+        },
+        { session },
+      );
       // Check whether another customer already owns or has requested this email.
       const existingCustomer = await Customer.findOne({
         _id: { $ne: customer._id },
@@ -106,6 +124,7 @@ export const requestCustomerEmailChange = async (
         {
           $set: {
             pendingEmail: input.email,
+            pendingEmailExpiresAt: expiresAt,
           },
         },
         { session },
@@ -176,6 +195,7 @@ export const requestCustomerEmailChange = async (
             {
               $set: {
                 pendingEmail: null,
+                pendingEmailExpiresAt: null,
               },
             },
             { session: cleanupSession },

@@ -25,6 +25,11 @@ const customerSchema = new mongoose.Schema(
       default: null,
     },
 
+    pendingEmailExpiresAt: {
+      type: Date,
+      default: null,
+    },
+
     passwordHash: {
       type: String,
       required: false,
