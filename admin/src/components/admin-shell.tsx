@@ -53,6 +53,11 @@ const activeNavigation = [
     href: "/customers",
     icon: LuUsers,
   },
+  {
+    label: "Activity Log",
+    href: "/audit-logs",
+    icon: LuActivity,
+  },
 ];
 
 type AdminShellProps = {
