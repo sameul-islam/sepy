@@ -66,6 +66,8 @@ export default function AccountPage() {
 
   const [isStartingGoogleReauth, setIsStartingGoogleReauth] = useState(false);
 
+  const [googleVerifiedEmail, setGoogleVerifiedEmail] = useState("");
+
   const [isCreatePasswordModalOpen, setIsCreatePasswordModalOpen] = useState(
     () =>
       typeof window !== "undefined" &&
@@ -136,6 +138,7 @@ export default function AccountPage() {
 
         if (pendingEmail) {
           setNewEmail(pendingEmail);
+          setGoogleVerifiedEmail(pendingEmail);
           setEmailChangeError("");
           setEmailCurrentPassword("");
           setIsEmailModalOpen(true);
@@ -463,6 +466,7 @@ export default function AccountPage() {
       sessionStorage.removeItem("sepy_pending_email_change");
 
       setNewEmail("");
+      setGoogleVerifiedEmail("");
       setEmailCurrentPassword("");
       setIsEmailModalOpen(false);
 
@@ -576,6 +580,7 @@ export default function AccountPage() {
                   type="button"
                   onClick={() => {
                     setNewEmail("");
+                    setGoogleVerifiedEmail("");
                     setEmailCurrentPassword("");
                     setEmailChangeError("");
                     setEmailChangeSuccess("");
@@ -1008,7 +1013,14 @@ export default function AccountPage() {
                   <input
                     type="email"
                     value={newEmail}
-                    onChange={(event) => setNewEmail(event.target.value)}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      setNewEmail(value);
+
+                      if (value.trim().toLowerCase() !== googleVerifiedEmail) {
+                        setGoogleVerifiedEmail("");
+                      }
+                    }}
                     autoComplete="email"
                     autoCapitalize="none"
                     spellCheck={false}
@@ -1085,7 +1097,10 @@ export default function AccountPage() {
                       !newEmail.trim() ||
                       authMethods === null ||
                       (authMethods.password && !emailCurrentPassword) ||
-                      (!authMethods.password && !authMethods.google)
+                      (!authMethods.password && !authMethods.google) ||
+                      (!authMethods.password &&
+                        authMethods.google &&
+                        googleVerifiedEmail !== newEmail.trim().toLowerCase())
                     }
                     className="cursor-pointer text-[11px] font-bold text-[#171717] transition-opacity hover:opacity-60 disabled:cursor-not-allowed disabled:opacity-50"
                   >
