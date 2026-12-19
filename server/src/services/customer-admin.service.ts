@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 
 import Customer from "../models/Customer.js";
 import CustomerSession from "../models/CustomerSession.js";
+import CustomerIdentity from "../models/CustomerIdentity.js";
 
 import type {
   AdminCustomerListQuery,
@@ -64,7 +65,7 @@ export const getAdminCustomers = async (query: AdminCustomerListQuery) => {
   const [customers, total] = await Promise.all([
     Customer.find(filter)
       .select(
-        "_id name email status emailVerifiedAt lastLoginAt createdAt updatedAt",
+        "_id name email status emailVerifiedAt lastLoginAt createdAt updatedAt +passwordHash",
       )
       .sort(sortOptions[sort])
       .skip(skip)
@@ -73,6 +74,19 @@ export const getAdminCustomers = async (query: AdminCustomerListQuery) => {
 
     Customer.countDocuments(filter),
   ]);
+
+  const customerIds = customers.map((customer) => customer._id);
+
+  const identities = await CustomerIdentity.find({
+    customerId: { $in: customerIds },
+    provider: "google",
+  })
+    .select("customerId provider")
+    .lean();
+
+  const googleCustomerIds = new Set(
+    identities.map((identity) => identity.customerId.toString()),
+  );
 
   return {
     customers: customers.map((customer) => ({
@@ -84,6 +98,10 @@ export const getAdminCustomers = async (query: AdminCustomerListQuery) => {
       lastLoginAt: customer.lastLoginAt,
       createdAt: customer.createdAt,
       updatedAt: customer.updatedAt,
+      authMethods: {
+        google: googleCustomerIds.has(customer._id.toString()),
+        password: Boolean(customer.passwordHash),
+      },
     })),
 
     pagination: {
@@ -101,13 +119,18 @@ export const getAdminCustomers = async (query: AdminCustomerListQuery) => {
 export const getAdminCustomerById = async (customerId: string) => {
   const customer = await Customer.findById(customerId)
     .select(
-      "_id name email status emailVerifiedAt lastLoginAt createdAt updatedAt",
+      "_id name email status emailVerifiedAt lastLoginAt createdAt updatedAt +passwordHash",
     )
     .lean();
 
   if (!customer) {
     throw new AppError("Customer not found", 404);
   }
+
+  const googleIdentity = await CustomerIdentity.exists({
+    customerId: customer._id,
+    provider: "google",
+  });
 
   return {
     id: customer._id.toString(),
@@ -118,6 +141,10 @@ export const getAdminCustomerById = async (customerId: string) => {
     lastLoginAt: customer.lastLoginAt,
     createdAt: customer.createdAt,
     updatedAt: customer.updatedAt,
+    authMethods: {
+      google: Boolean(googleIdentity),
+      password: Boolean(customer.passwordHash),
+    },
   };
 };
 
