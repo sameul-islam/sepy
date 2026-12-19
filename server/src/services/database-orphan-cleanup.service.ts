@@ -8,6 +8,8 @@ import CustomerEmailChange from "../models/CustomerEmailChange.js";
 
 import DatabaseMaintenanceLog from "../models/DatabaseMaintenanceLog.js";
 
+import GoogleOAuthTransaction from "../models/GoogleOAuthTransaction.js";
+
 import AppError from "../utils/AppError.js";
 
 const MAX_ORPHANS_PER_RUN = 5000;
@@ -104,6 +106,61 @@ const findOrphanIds = async (
   return records.map((record) => record._id);
 };
 
+const findOrphanGoogleOAuthTransactionIds = async (
+  session: mongoose.ClientSession,
+): Promise<mongoose.Types.ObjectId[]> => {
+  const pipeline: PipelineStage[] = [
+    {
+      $lookup: {
+        from: "customers",
+        localField: "customerId",
+        foreignField: "_id",
+        as: "customerReference",
+      },
+    },
+    {
+      $lookup: {
+        from: "customersessions",
+        localField: "customerSessionId",
+        foreignField: "_id",
+        as: "sessionReference",
+      },
+    },
+    {
+      $match: {
+        $or: [
+          {
+            customerId: { $ne: null },
+            customerReference: { $size: 0 },
+          },
+          {
+            customerSessionId: { $ne: null },
+            sessionReference: { $size: 0 },
+          },
+        ],
+      },
+    },
+    { $sort: { _id: 1 } },
+    { $limit: MAX_ORPHANS_PER_RUN + 1 },
+    { $project: { _id: 1 } },
+  ];
+
+  const records = await GoogleOAuthTransaction.aggregate<OrphanDocument>(
+    pipeline,
+  )
+    .session(session)
+    .exec();
+
+  if (records.length > MAX_ORPHANS_PER_RUN) {
+    throw new AppError(
+      "Google OAuth orphan count exceeds the safe cleanup limit. Manual review is required.",
+      409,
+    );
+  }
+
+  return records.map((record) => record._id);
+};
+
 export const cleanupDatabaseOrphans = async (adminId: string) => {
   const session = await mongoose.startSession();
 
@@ -137,10 +194,14 @@ export const cleanupDatabaseOrphans = async (adminId: string) => {
         });
       }
 
-      const totalOrphans = orphanRecordsByCollection.reduce(
-        (total, item) => total + item.orphanIds.length,
-        0,
-      );
+      const googleOAuthOrphanIds =
+        await findOrphanGoogleOAuthTransactionIds(session);
+
+      const totalOrphans =
+        orphanRecordsByCollection.reduce(
+          (total, item) => total + item.orphanIds.length,
+          0,
+        ) + googleOAuthOrphanIds.length;
 
       if (totalOrphans > MAX_ORPHANS_PER_RUN) {
         throw new AppError(
@@ -185,6 +246,36 @@ export const cleanupDatabaseOrphans = async (adminId: string) => {
 
         totalDeleted += deleteResult.deletedCount;
       }
+
+      const googleOAuthDeleteResult =
+        googleOAuthOrphanIds.length === 0
+          ? { deletedCount: 0 }
+          : await GoogleOAuthTransaction.deleteMany(
+              {
+                _id: {
+                  $in: googleOAuthOrphanIds,
+                },
+              },
+              {
+                session,
+              },
+            );
+
+      if (
+        googleOAuthDeleteResult.deletedCount !== googleOAuthOrphanIds.length
+      ) {
+        throw new AppError(
+          "Cleanup verification failed for GoogleOAuthTransaction",
+          409,
+        );
+      }
+
+      collectionsResult.push({
+        collection: "GoogleOAuthTransaction",
+        deletedCount: googleOAuthDeleteResult.deletedCount,
+      });
+
+      totalDeleted += googleOAuthDeleteResult.deletedCount;
 
       const completedAt = new Date();
 
