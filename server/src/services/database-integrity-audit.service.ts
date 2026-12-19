@@ -6,6 +6,8 @@ import CustomerEmailVerification from "../models/CustomerEmailVerification.js";
 import CustomerPasswordReset from "../models/CustomerPasswordReset.js";
 import CustomerEmailChange from "../models/CustomerEmailChange.js";
 
+import GoogleOAuthTransaction from "../models/GoogleOAuthTransaction.js";
+
 type AuditCollection = {
   collection: string;
   issue: string;
@@ -65,6 +67,63 @@ const inspectCustomerReference = async (
   };
 };
 
+const inspectGoogleOAuthTransactions = async (): Promise<AuditCollection> => {
+  const pipeline: PipelineStage[] = [
+    {
+      $lookup: {
+        from: "customers",
+        localField: "customerId",
+        foreignField: "_id",
+        as: "customerReference",
+      },
+    },
+    {
+      $lookup: {
+        from: "customersessions",
+        localField: "customerSessionId",
+        foreignField: "_id",
+        as: "sessionReference",
+      },
+    },
+    {
+      $match: {
+        $or: [
+          {
+            customerId: { $ne: null },
+            customerReference: { $size: 0 },
+          },
+          {
+            customerSessionId: { $ne: null },
+            sessionReference: { $size: 0 },
+          },
+        ],
+      },
+    },
+    {
+      $facet: {
+        metadata: [{ $count: "total" }],
+        samples: [{ $project: { _id: 1 } }, { $limit: SAMPLE_LIMIT }],
+      },
+    },
+  ];
+
+  type AuditResult = {
+    metadata: Array<{ total: number }>;
+    samples: Array<{ _id: unknown }>;
+  };
+
+  const [result] = await GoogleOAuthTransaction.aggregate<AuditResult>(
+    pipeline,
+  ).exec();
+
+  return {
+    collection: "GoogleOAuthTransaction",
+    issue: "customer_or_session_reference_missing",
+    total: result?.metadata[0]?.total ?? 0,
+    sampleIds: (result?.samples ?? []).map((item) => String(item._id)),
+  };
+};
+
 export const runDatabaseIntegrityAudit = async () => {
   const checks = await Promise.all([
     inspectCustomerReference(
@@ -92,6 +151,7 @@ export const runDatabaseIntegrityAudit = async () => {
       "CustomerEmailChange",
       "customer_reference_missing",
     ),
+    inspectGoogleOAuthTransactions(),
   ]);
 
   const issueCount = checks.reduce((sum, item) => sum + item.total, 0);

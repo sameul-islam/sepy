@@ -6,6 +6,8 @@ import CustomerEmailVerification from "../models/CustomerEmailVerification.js";
 import CustomerPasswordReset from "../models/CustomerPasswordReset.js";
 import CustomerEmailChange from "../models/CustomerEmailChange.js";
 
+import GoogleOAuthTransaction from "../models/GoogleOAuthTransaction.js";
+
 const PREVIEW_SAMPLE_LIMIT = 100;
 
 type OrphanPreview = {
@@ -70,6 +72,69 @@ const inspectOrphanRecords = async (
   };
 };
 
+const inspectGoogleOAuthTransactions = async (): Promise<OrphanPreview> => {
+  const pipeline: PipelineStage[] = [
+    {
+      $lookup: {
+        from: "customers",
+        localField: "customerId",
+        foreignField: "_id",
+        as: "customerReference",
+      },
+    },
+    {
+      $lookup: {
+        from: "customersessions",
+        localField: "customerSessionId",
+        foreignField: "_id",
+        as: "sessionReference",
+      },
+    },
+    {
+      $match: {
+        $or: [
+          {
+            customerId: { $ne: null },
+            customerReference: { $size: 0 },
+          },
+          {
+            customerSessionId: { $ne: null },
+            sessionReference: { $size: 0 },
+          },
+        ],
+      },
+    },
+    {
+      $facet: {
+        metadata: [{ $count: "total" }],
+        samples: [
+          { $sort: { _id: 1 } },
+          { $limit: PREVIEW_SAMPLE_LIMIT },
+          { $project: { _id: 1 } },
+        ],
+      },
+    },
+  ];
+
+  type AuditResult = {
+    metadata: Array<{ total: number }>;
+    samples: Array<{ _id: unknown }>;
+  };
+
+  const [result] =
+    await GoogleOAuthTransaction.aggregate<AuditResult>(pipeline).exec();
+
+  const total = result?.metadata[0]?.total ?? 0;
+
+  return {
+    collection: "GoogleOAuthTransaction",
+    issue: "customer_or_session_reference_missing",
+    total,
+    sampleIds: (result?.samples ?? []).map((item) => String(item._id)),
+    truncated: total > PREVIEW_SAMPLE_LIMIT,
+  };
+};
+
 export const previewDatabaseOrphans = async () => {
   const checks = await Promise.all([
     inspectOrphanRecords(CustomerIdentity, "CustomerIdentity"),
@@ -80,6 +145,7 @@ export const previewDatabaseOrphans = async () => {
     ),
     inspectOrphanRecords(CustomerPasswordReset, "CustomerPasswordReset"),
     inspectOrphanRecords(CustomerEmailChange, "CustomerEmailChange"),
+    inspectGoogleOAuthTransactions(),
   ]);
 
   const totalOrphans = checks.reduce((sum, item) => sum + item.total, 0);
