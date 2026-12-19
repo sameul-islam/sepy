@@ -13,6 +13,7 @@ import {
   LuHouse,
   LuActivity,
   LuUsers,
+  LuDatabase,
 } from "react-icons/lu";
 import { MdArrowRight } from "react-icons/md";
 import { RiCloseLargeLine } from "react-icons/ri";
@@ -58,6 +59,11 @@ const activeNavigation = [
     href: "/audit-logs",
     icon: LuActivity,
   },
+  {
+  label: "Maintenance History",
+  href: "/database-maintenance",
+  icon: LuDatabase,
+},
 ];
 
 type AdminShellProps = {
