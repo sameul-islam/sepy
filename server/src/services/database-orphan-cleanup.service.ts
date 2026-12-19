@@ -123,12 +123,19 @@ export const cleanupDatabaseOrphans = async (adminId: string) => {
     await session.withTransaction(async () => {
       const operationId = new mongoose.Types.ObjectId();
 
-      const orphanRecordsByCollection = await Promise.all(
-        collections.map(async (collection) => ({
+      const orphanRecordsByCollection: Array<{
+        collection: CleanupCollection;
+        orphanIds: mongoose.Types.ObjectId[];
+      }> = [];
+
+      for (const collection of collections) {
+        const orphanIds = await findOrphanIds(collection, session);
+
+        orphanRecordsByCollection.push({
           collection,
-          orphanIds: await findOrphanIds(collection, session),
-        })),
-      );
+          orphanIds,
+        });
+      }
 
       const totalOrphans = orphanRecordsByCollection.reduce(
         (total, item) => total + item.orphanIds.length,
@@ -142,7 +149,10 @@ export const cleanupDatabaseOrphans = async (adminId: string) => {
         );
       }
 
-      const collectionsResult = [];
+      const collectionsResult: Array<{
+        collection: string;
+        deletedCount: number;
+      }> = [];
 
       let totalDeleted = 0;
 
