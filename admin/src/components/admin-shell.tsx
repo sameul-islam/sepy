@@ -60,10 +60,10 @@ const activeNavigation = [
     icon: LuActivity,
   },
   {
-  label: "Maintenance History",
-  href: "/database-maintenance",
-  icon: LuDatabase,
-},
+    label: "Database Maintenance",
+    href: "/database-maintenance",
+    icon: LuDatabase,
+  },
 ];
 
 type AdminShellProps = {

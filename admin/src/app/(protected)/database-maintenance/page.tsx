@@ -1,74 +1,75 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import {
   LuDatabase,
-  LuRefreshCw,
-  LuChevronLeft,
-  LuChevronRight,
   LuShieldCheck,
-  LuUser,
-  LuClock3,
+  LuShieldAlert,
+  LuRefreshCw,
   LuTrash2,
-  LuLayers3,
-  LuCopy,
+  LuHistory,
   LuCheck,
+  LuCopy,
+  LuArrowRight,
+  LuLayers3,
+  LuX,
 } from "react-icons/lu";
+import { TbAlertTriangle } from "react-icons/tb";
 
-import CustomSelect from "@/components/ui/custom-select";
+const CONFIRMATION_PHRASE = "DELETE_ORPHAN_RECORDS";
 
-type MaintenanceCollection = {
+type MaintenanceCheck = {
   collection: string;
-  deletedCount: number;
+  issue: string;
+  total: number;
+  sampleIds: string[];
+  truncated?: boolean;
 };
 
-type MaintenanceLog = {
-  id: string;
-  admin: {
-    id: string;
-    email: string;
-  } | null;
-  action: string;
+type AuditData = {
+  status: "healthy" | "issues_found";
+  summary: {
+    collectionsChecked: number;
+    collectionsWithIssues: number;
+    issueCount: number;
+    sampleLimit: number;
+  };
+  checks: MaintenanceCheck[];
+  generatedAt: string;
+};
+
+type PreviewData = {
+  status: "clean" | "orphans_found";
+  summary: {
+    collectionsChecked: number;
+    collectionsWithOrphans: number;
+    totalOrphans: number;
+    previewSampleLimit: number;
+  };
+  checks: MaintenanceCheck[];
+  generatedAt: string;
+};
+
+type CleanupData = {
   operationId: string;
   totalDeleted: number;
-  collections: MaintenanceCollection[];
+  collections: {
+    collection: string;
+    deletedCount: number;
+  }[];
   completedAt: string;
-  createdAt: string;
 };
 
-type Pagination = {
-  page: number;
-  limit: number;
-  total: number;
-  totalPages: number;
-  hasNextPage: boolean;
-  hasPreviousPage: boolean;
-};
-
-type HistoryResponse = {
+type ApiResponse<T> = {
   success: boolean;
-  message: string;
-  data: {
-    logs: MaintenanceLog[];
-    pagination: Pagination;
-  };
+  message?: string;
+  data: T;
 };
 
-const initialPagination: Pagination = {
-  page: 1,
-  limit: 20,
-  total: 0,
-  totalPages: 0,
-  hasNextPage: false,
-  hasPreviousPage: false,
-};
+function formatDate(value?: string) {
+  if (!value) return "—";
 
-const actionOptions = [
-  { label: "All maintenance actions", value: "" },
-  { label: "Orphan cleanup", value: "orphan.cleanup" },
-];
-
-function formatDate(value: string) {
   const date = new Date(value);
 
   if (Number.isNaN(date.getTime())) return "—";
@@ -79,228 +80,269 @@ function formatDate(value: string) {
   }).format(date);
 }
 
-function formatAction(action: string) {
-  if (action === "orphan.cleanup") return "Orphan cleanup";
-
-  return action;
-}
-
 function formatCollectionName(value: string) {
   return value.replace(/([a-z])([A-Z])/g, "$1 $2");
 }
 
-export default function DatabaseMaintenancePage() {
-  const [logs, setLogs] = useState<MaintenanceLog[]>([]);
-  const [pagination, setPagination] = useState<Pagination>(initialPagination);
+async function readResponse<T>(response: Response): Promise<T> {
+  const result = (await response.json()) as ApiResponse<T>;
 
-  const [action, setAction] = useState("");
-  const [page, setPage] = useState(1);
-  const [refreshKey, setRefreshKey] = useState(0);
+  if (response.status === 401) {
+    window.location.replace(
+      `/session/refresh?returnTo=${encodeURIComponent(
+        "/database-maintenance",
+      )}`,
+    );
+
+    throw new Error("Authentication required.");
+  }
+
+  if (!response.ok || !result.success) {
+    throw new Error(result.message || "Database maintenance request failed.");
+  }
+
+  return result.data;
+}
+
+export default function DatabaseMaintenanceDashboard() {
+  const [audit, setAudit] = useState<AuditData | null>(null);
+  const [preview, setPreview] = useState<PreviewData | null>(null);
 
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
-  const [copiedId, setCopiedId] = useState("");
 
-  const query = new URLSearchParams({
-    page: String(page),
-    limit: "20",
-    ...(action ? { action } : {}),
-  }).toString();
+  const [showCleanupModal, setShowCleanupModal] = useState(false);
+  const [confirmation, setConfirmation] = useState("");
+  const [cleaning, setCleaning] = useState(false);
 
-  const fetchHistory = useCallback(async () => {
-    const response = await fetch(
-      `/api/admin/database-maintenance/history?${query}`,
-      {
+  const [cleanupResult, setCleanupResult] = useState<CleanupData | null>(null);
+
+  const [cleanupError, setCleanupError] = useState("");
+  const [copied, setCopied] = useState(false);
+
+  const loadDashboard = useCallback(async () => {
+    const [auditResponse, previewResponse] = await Promise.all([
+      fetch("/api/admin/database-maintenance/integrity-audit", {
         method: "GET",
         credentials: "same-origin",
         cache: "no-store",
-        headers: {
-          Accept: "application/json",
-        },
-      },
-    );
+        headers: { Accept: "application/json" },
+      }),
 
-    if (response.status === 401) {
-      window.location.replace(
-        `/session/refresh?returnTo=${encodeURIComponent(
-          "/database-maintenance",
-        )}`,
-      );
+      fetch("/api/admin/database-maintenance/orphan-preview", {
+        method: "GET",
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: { Accept: "application/json" },
+      }),
+    ]);
 
-      return null;
-    }
+    const [auditData, previewData] = await Promise.all([
+      readResponse<AuditData>(auditResponse),
+      readResponse<PreviewData>(previewResponse),
+    ]);
 
-    const result = (await response.json()) as HistoryResponse;
-
-    if (!response.ok || !result.success) {
-      throw new Error(result.message || "Unable to load maintenance history.");
-    }
-
-    return result.data;
-  }, [query]);
+    setAudit(auditData);
+    setPreview(previewData);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
 
-    fetchHistory()
-      .then((data) => {
-        if (cancelled || !data) return;
-
-        setLogs(data.logs);
-        setPagination(data.pagination);
-        setError("");
-      })
-      .catch((err: unknown) => {
-        if (cancelled) return;
-
-        setError(
-          err instanceof Error
-            ? err.message
-            : "Unable to load maintenance history.",
-        );
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+    const timer = window.setTimeout(() => {
+      loadDashboard()
+        .catch((err: unknown) => {
+          if (!cancelled) {
+            setError(
+              err instanceof Error
+                ? err.message
+                : "Unable to load database maintenance dashboard.",
+            );
+          }
+        })
+        .finally(() => {
+          if (!cancelled) {
+            setLoading(false);
+          }
+        });
+    }, 0);
 
     return () => {
       cancelled = true;
+      window.clearTimeout(timer);
     };
-  }, [fetchHistory, refreshKey]);
+  }, [loadDashboard]);
 
-  function refresh() {
-    setLoading(true);
+  async function refreshDashboard() {
+    if (refreshing || cleaning) return;
+
+    setRefreshing(true);
     setError("");
-    setRefreshKey((value) => value + 1);
-  }
 
-  function changeAction(value: string) {
-    setLoading(true);
-    setError("");
-    setPage(1);
-    setAction(value);
-  }
-
-  async function copyOperationId(operationId: string) {
     try {
-      await navigator.clipboard.writeText(operationId);
-      setCopiedId(operationId);
-
-      window.setTimeout(() => {
-        setCopiedId((current) => (current === operationId ? "" : current));
-      }, 2000);
-    } catch {
-      setError("Unable to copy operation ID.");
+      await loadDashboard();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to refresh database maintenance data.",
+      );
+    } finally {
+      setRefreshing(false);
+      setLoading(false);
     }
   }
 
-  const totalDeleted = logs.reduce((total, log) => total + log.totalDeleted, 0);
+  function openCleanupModal() {
+    setConfirmation("");
+    setCleanupError("");
+    setCleanupResult(null);
+    setShowCleanupModal(true);
+  }
 
-  const latestOperation = logs[0];
+  function closeCleanupModal() {
+    if (cleaning) return;
+
+    setShowCleanupModal(false);
+    setConfirmation("");
+    setCleanupError("");
+  }
+
+  async function executeCleanup() {
+    if (
+      cleaning ||
+      confirmation !== CONFIRMATION_PHRASE ||
+      !preview ||
+      preview.summary.totalOrphans <= 0
+    ) {
+      return;
+    }
+
+    setCleaning(true);
+    setCleanupError("");
+    setCleanupResult(null);
+
+    try {
+      // Always run a fresh preview immediately before cleanup.
+      const previewResponse = await fetch(
+        "/api/admin/database-maintenance/orphan-preview",
+        {
+          method: "GET",
+          credentials: "same-origin",
+          cache: "no-store",
+          headers: { Accept: "application/json" },
+        },
+      );
+
+      const latestPreview = await readResponse<PreviewData>(previewResponse);
+
+      setPreview(latestPreview);
+
+      if (latestPreview.summary.totalOrphans <= 0) {
+        throw new Error("No orphan records remain. Cleanup was not necessary.");
+      }
+
+      // Backend independently identifies and verifies records
+      // inside a database transaction before deleting them.
+      const response = await fetch(
+        "/api/admin/database-maintenance/orphan-cleanup",
+        {
+          method: "POST",
+          credentials: "same-origin",
+          cache: "no-store",
+          headers: {
+            Accept: "application/json",
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            confirmation: CONFIRMATION_PHRASE,
+          }),
+        },
+      );
+
+      const result = await readResponse<CleanupData>(response);
+
+      setCleanupResult(result);
+      setConfirmation("");
+
+      // Refresh both audit and preview after successful cleanup.
+      await loadDashboard();
+    } catch (err) {
+      setCleanupError(
+        err instanceof Error
+          ? err.message
+          : "Unable to complete orphan cleanup.",
+      );
+    } finally {
+      setCleaning(false);
+    }
+  }
+
+  async function copyOperationId() {
+    if (!cleanupResult) return;
+
+    try {
+      await navigator.clipboard.writeText(cleanupResult.operationId);
+      setCopied(true);
+
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCleanupError("Unable to copy operation ID.");
+    }
+  }
+
+  const totalOrphans = preview?.summary.totalOrphans ?? 0;
+
+  const canCleanup =
+    !loading &&
+    !refreshing &&
+    !cleaning &&
+    preview !== null &&
+    totalOrphans > 0;
+
+  const combinedChecks = preview?.checks ?? [];
 
   return (
     <div className="space-y-8">
-      {/* Page heading */}
-      <div>
-        <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#85857e]">
-          Administration
-        </p>
-
-        <h1 className="mt-3 text-3xl font-bold tracking-tighter sm:text-4xl">
-          Maintenance History
-        </h1>
-
-        <p className="mt-3 max-w-xl text-sm font-medium leading-6 text-[#77776f]">
-          Review completed database maintenance operations and their deletion
-          records.
-        </p>
-      </div>
-
-      {/* Summary cards */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div className="rounded-xl border border-[#e5e5e0] bg-white p-4 sm:p-5">
-          <div className="flex items-center justify-between">
-            <p className="text-[10px] font-bold uppercase tracking-widest text-[#85857e]">
-              Total operations
-            </p>
-
-            <LuDatabase size={17} className="text-[#77776f]" />
-          </div>
-
-          <p className="mt-4 text-2xl font-bold tabular-nums">
-            {loading ? "—" : pagination.total}
+      {/* Header */}
+      <div className="flex flex-col gap-5 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#85857e]">
+            Administration
           </p>
 
-          <p className="mt-1 text-[10px] font-medium text-[#85857e]">
-            Recorded maintenance operations
+          <h1 className="mt-3 text-3xl font-bold tracking-tighter sm:text-4xl">
+            Database Maintenance
+          </h1>
+
+          <p className="mt-3 max-w-xl text-sm font-medium leading-6 text-[#77776f]">
+            Monitor database integrity, inspect orphan records and safely manage
+            database maintenance operations.
           </p>
         </div>
 
-        <div className="rounded-xl border border-[#e5e5e0] bg-white p-4 sm:p-5">
-          <div className="flex items-center justify-between">
-            <p className="text-[10px] font-bold uppercase tracking-widest text-[#85857e]">
-              Records deleted
-            </p>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href="/database-maintenance/history"
+            className="flex h-11 items-center justify-center gap-2 rounded-xl border border-[#e5e5e0] bg-white px-4 text-xs font-bold text-[#555550] transition-colors hover:bg-[#f7f7f5]"
+          >
+            <LuHistory size={15} />
+            Maintenance History
+          </Link>
 
-            <LuTrash2 size={17} className="text-[#77776f]" />
-          </div>
-
-          <p className="mt-4 text-2xl font-bold tabular-nums">
-            {loading ? "—" : totalDeleted.toLocaleString("en-BD")}
-          </p>
-
-          <p className="mt-1 text-[10px] font-medium text-[#85857e]">
-            Total on the current page
-          </p>
-        </div>
-
-        <div className="rounded-xl border border-[#e5e5e0] bg-white p-4 sm:p-5">
-          <div className="flex items-center justify-between">
-            <p className="text-[10px] font-bold uppercase tracking-widest text-[#85857e]">
-              Latest operation
-            </p>
-
-            <LuClock3 size={17} className="text-[#77776f]" />
-          </div>
-
-          <p className="mt-4 text-sm font-bold">
-            {loading
-              ? "—"
-              : latestOperation
-                ? formatDate(latestOperation.completedAt)
-                : "No operations"}
-          </p>
-
-          <p className="mt-1 text-[10px] font-medium text-[#85857e]">
-            Most recently completed
-          </p>
-        </div>
-      </div>
-
-      {/* Filters */}
-      <div className="rounded-2xl border border-border bg-white px-4 py-6 shadow sm:px-6">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <CustomSelect
-            label="Maintenance action"
-            value={action}
-            options={actionOptions}
-            onChange={changeAction}
-          />
-
-          <div className="flex items-end">
-            <button
-              type="button"
-              onClick={refresh}
-              disabled={loading}
-              className="flex h-12 w-full items-center justify-center gap-2 rounded-xl border border-[#e5e5e0] text-xs font-bold text-[#555550] transition-colors hover:bg-[#f7f7f5] disabled:opacity-40"
-            >
-              <LuRefreshCw
-                size={15}
-                className={loading ? "animate-spin" : ""}
-              />
-              Refresh history
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={refreshDashboard}
+            disabled={refreshing || loading || cleaning}
+            className="flex h-11 items-center justify-center gap-2 rounded-xl bg-[#252525] px-4 text-xs font-bold text-white transition-colors hover:bg-black disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <LuRefreshCw
+              size={15}
+              className={refreshing ? "animate-spin" : ""}
+            />
+            Refresh
+          </button>
         </div>
       </div>
 
@@ -312,237 +354,458 @@ export default function DatabaseMaintenancePage() {
         >
           <p>{error}</p>
 
-          <button type="button" onClick={refresh} className="text-xs font-bold">
+          <button
+            type="button"
+            onClick={refreshDashboard}
+            className="text-xs font-bold"
+          >
             Try again
           </button>
         </div>
       )}
 
-      {/* History */}
-      <section className="overflow-hidden rounded-2xl border border-[#e5e5e0] bg-white">
-        <div className="flex items-center justify-between border-b border-[#e5e5e0] px-4 py-4 sm:px-5">
-          <div>
-            <h2 className="text-sm font-bold">Database maintenance records</h2>
+      {/* Loading */}
+      {loading ? (
+        <div className="flex min-h-72 flex-col items-center justify-center gap-3 rounded-2xl border border-[#e5e5e0] bg-white">
+          <div className="size-7 animate-spin rounded-full border-2 border-[#e5e5e0] border-t-[#171717]" />
 
-            <p className="mt-1 text-[11px] font-medium text-[#85857e]">
-              Completed operations and collection-level details
-            </p>
-          </div>
-
-          <LuShieldCheck size={20} className="text-[#77776f]" />
+          <p className="text-xs font-semibold text-[#85857e]">
+            Loading database maintenance data...
+          </p>
         </div>
+      ) : (
+        <>
+          {/* Status cards */}
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <div className="rounded-2xl border border-[#e5e5e0] bg-white p-5">
+              <div className="flex items-center justify-between">
+                <p className="text-[10px] font-bold uppercase tracking-widest text-[#85857e]">
+                  Integrity status
+                </p>
 
-        {loading ? (
-          <div className="flex min-h-64 flex-col items-center justify-center gap-3">
-            <div className="size-6 animate-spin rounded-full border-2 border-[#e5e5e0] border-t-[#171717]" />
+                {audit?.status === "healthy" ? (
+                  <LuShieldCheck size={19} className="text-[#287344]" />
+                ) : (
+                  <LuShieldAlert size={19} className="text-amber-600" />
+                )}
+              </div>
 
-            <p className="text-xs font-semibold text-[#85857e]">
-              Loading maintenance history...
-            </p>
+              <p className="mt-5 text-xl font-bold">
+                {audit?.status === "healthy"
+                  ? "Healthy"
+                  : audit
+                    ? "Issues found"
+                    : "Unavailable"}
+              </p>
+
+              <p className="mt-2 text-xs font-medium text-[#85857e]">
+                {audit
+                  ? `${audit.summary.issueCount.toLocaleString("en-BD")} integrity issues detected`
+                  : "Integrity audit data unavailable"}
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-[#e5e5e0] bg-white p-5">
+              <div className="flex items-center justify-between">
+                <p className="text-[10px] font-bold uppercase tracking-widest text-[#85857e]">
+                  Orphan records
+                </p>
+
+                {totalOrphans === 0 ? (
+                  <LuCheck size={19} className="text-[#287344]" />
+                ) : (
+                  <TbAlertTriangle size={19} className="text-amber-600" />
+                )}
+              </div>
+
+              <p className="mt-5 text-2xl font-bold tabular-nums">
+                {totalOrphans.toLocaleString("en-BD")}
+              </p>
+
+              <p className="mt-2 text-xs font-medium text-[#85857e]">
+                {preview?.status === "clean"
+                  ? "No orphan records detected"
+                  : "Orphan records detected"}
+              </p>
+            </div>
+
+            <div className="rounded-2xl border border-[#e5e5e0] bg-white p-5">
+              <div className="flex items-center justify-between">
+                <p className="text-[10px] font-bold uppercase tracking-widest text-[#85857e]">
+                  Collections checked
+                </p>
+
+                <LuDatabase size={19} className="text-[#77776f]" />
+              </div>
+
+              <p className="mt-5 text-2xl font-bold tabular-nums">
+                {audit?.summary.collectionsChecked ?? "—"}
+              </p>
+
+              <p className="mt-2 text-xs font-medium text-[#85857e]">
+                Customer-related collections
+              </p>
+            </div>
           </div>
-        ) : error ? (
-          <div className="flex min-h-48 items-center justify-center px-5 text-center">
-            <p className="text-sm font-semibold text-[#85857e]">
-              Maintenance history is currently unavailable.
-            </p>
-          </div>
-        ) : logs.length === 0 ? (
-          <div className="flex min-h-64 flex-col items-center justify-center px-5 text-center">
-            <LuDatabase size={32} className="text-[#a0a09a]" />
 
-            <h3 className="mt-4 text-sm font-bold">
-              No maintenance records found
-            </h3>
+          {/* Audit and Preview details */}
+          <section className="overflow-hidden rounded-2xl border border-[#e5e5e0] bg-white">
+            <div className="flex flex-col gap-3 border-b border-[#e5e5e0] px-5 py-5 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 className="text-sm font-bold">Collection inspection</h2>
 
-            <p className="mt-2 max-w-sm text-xs font-medium leading-6 text-[#85857e]">
-              Completed database maintenance operations will appear here
-              automatically.
-            </p>
-          </div>
-        ) : (
-          <div className="divide-y divide-[#e5e5e0]">
-            {logs.map((log) => (
-              <article
-                key={log.id}
-                className="space-y-5 px-4 py-5 transition-colors hover:bg-[#fafaf9] sm:px-5"
-              >
-                {/* Operation heading */}
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                  <div className="flex min-w-0 items-start gap-3">
-                    <div className="flex size-10 shrink-0 items-center justify-center rounded-full border border-[#e5e5e0] bg-[#f7f7f5]">
-                      <LuDatabase size={17} className="text-[#555550]" />
-                    </div>
+                <p className="mt-1 text-[11px] font-medium text-[#85857e]">
+                  Integrity audit and orphan preview by collection
+                </p>
+              </div>
 
-                    <div className="min-w-0">
+              <div className="flex flex-wrap gap-3 text-[10px] font-semibold text-[#85857e]">
+                <span>Audit: {formatDate(audit?.generatedAt)}</span>
+
+                <span>Preview: {formatDate(preview?.generatedAt)}</span>
+              </div>
+            </div>
+
+            {!audit || !preview ? (
+              <div className="p-6 text-sm font-semibold text-red-600">
+                Collection inspection data is incomplete. Refresh the dashboard
+                to try again.
+              </div>
+            ) : (
+              <div className="divide-y divide-[#e5e5e0]">
+                {combinedChecks.map((check) => {
+                  const auditCheck = audit.checks.find(
+                    (item) => item.collection === check.collection,
+                  );
+
+                  const hasIssue = (auditCheck?.total ?? 0) > 0;
+                  const hasOrphans = check.total > 0;
+
+                  return (
+                    <div
+                      key={check.collection}
+                      className="flex flex-col gap-4 px-5 py-4 sm:flex-row sm:items-center sm:justify-between"
+                    >
+                      <div className="flex min-w-0 items-start gap-3">
+                        <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#f5f5f2]">
+                          <LuLayers3 size={16} className="text-[#77776f]" />
+                        </div>
+
+                        <div className="min-w-0">
+                          <p className="text-xs font-bold">
+                            {formatCollectionName(check.collection)}
+                          </p>
+
+                          <p className="mt-1 text-[10px] font-medium text-[#85857e]">
+                            {check.issue.replace(/_/g, " ")}
+                          </p>
+                        </div>
+                      </div>
+
                       <div className="flex flex-wrap items-center gap-2">
-                        <h3 className="text-sm font-bold">
-                          {formatAction(log.action)}
-                        </h3>
-
-                        <span className="rounded-md bg-[#eaf4ed] px-2 py-1 text-[9px] font-bold uppercase tracking-wider text-[#27643b]">
-                          Completed
-                        </span>
-                      </div>
-
-                      <p className="mt-2 text-[10px] font-medium text-[#85857e]">
-                        Operation ID
-                      </p>
-
-                      <div className="mt-1 flex flex-wrap items-center gap-2">
-                        <span className="break-all font-mono text-[10px] text-[#555550]">
-                          {log.operationId}
-                        </span>
-
-                        <button
-                          type="button"
-                          onClick={() => copyOperationId(log.operationId)}
-                          aria-label="Copy operation ID"
-                          title="Copy operation ID"
-                          className="flex size-7 shrink-0 items-center justify-center rounded-md border border-[#e5e5e0] text-[#77776f] transition-colors hover:bg-white hover:text-[#171717]"
+                        <span
+                          className={`rounded-md px-2.5 py-1.5 text-[10px] font-bold ${
+                            hasIssue
+                              ? "bg-amber-50 text-amber-700"
+                              : "bg-[#eaf4ed] text-[#27643b]"
+                          }`}
                         >
-                          {copiedId === log.operationId ? (
-                            <LuCheck size={13} />
-                          ) : (
-                            <LuCopy size={13} />
-                          )}
-                        </button>
+                          Audit: {hasIssue ? auditCheck?.total : "Healthy"}
+                        </span>
+
+                        <span
+                          className={`rounded-md px-2.5 py-1.5 text-[10px] font-bold ${
+                            hasOrphans
+                              ? "bg-amber-50 text-amber-700"
+                              : "bg-[#eaf4ed] text-[#27643b]"
+                          }`}
+                        >
+                          Orphans: {check.total}
+                        </span>
+
+                        {check.truncated && (
+                          <span className="rounded-md bg-blue-50 px-2.5 py-1.5 text-[10px] font-bold text-blue-700">
+                            Sample limited
+                          </span>
+                        )}
                       </div>
                     </div>
-                  </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
 
-                  <div className="flex items-center gap-2 text-[10px] font-semibold text-[#85857e]">
-                    <LuClock3 size={13} />
+          {/* Cleanup action */}
+          <section className="overflow-hidden rounded-2xl border border-[#e5e5e0] bg-white">
+            <div className="flex items-start gap-3 border-b border-[#e5e5e0] px-5 py-5">
+              <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-amber-50">
+                <LuTrash2 size={18} className="text-amber-700" />
+              </div>
 
-                    {formatDate(log.completedAt)}
+              <div>
+                <h2 className="text-sm font-bold">Orphan record cleanup</h2>
+
+                <p className="mt-1 text-xs font-medium leading-6 text-[#85857e]">
+                  Permanently delete records that no longer have valid customer
+                  or session references.
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-5 p-5">
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
+                <div className="flex items-start gap-2">
+                  <TbAlertTriangle
+                    size={16}
+                    className="mt-0.5 shrink-0 text-amber-700"
+                  />
+
+                  <div>
+                    <p className="text-xs font-bold text-amber-900">
+                      Permanent database operation
+                    </p>
+
+                    <p className="mt-2 text-xs font-medium leading-6 text-amber-800">
+                      Cleanup permanently deletes orphan records. Valid customer
+                      accounts are not intended to be deleted by this operation.
+                      Review the preview carefully before proceeding.
+                    </p>
                   </div>
                 </div>
+              </div>
 
-                {/* Operation summary */}
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <div className="rounded-xl border border-[#e5e5e0] bg-[#fafaf9] p-4">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#85857e]">
-                      Total records deleted
-                    </p>
-
-                    <p className="mt-2 text-2xl font-bold tabular-nums">
-                      {log.totalDeleted.toLocaleString("en-BD")}
-                    </p>
-                  </div>
-
-                  <div className="rounded-xl border border-[#e5e5e0] bg-[#fafaf9] p-4">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#85857e]">
-                      Collections processed
-                    </p>
-
-                    <p className="mt-2 text-2xl font-bold tabular-nums">
-                      {log.collections.length}
-                    </p>
-                  </div>
-                </div>
-
-                {/* Collection breakdown */}
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                 <div>
-                  <div className="mb-3 flex items-center gap-2">
-                    <LuLayers3 size={15} className="text-[#77776f]" />
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#85857e]">
+                    Current preview
+                  </p>
 
-                    <h4 className="text-[11px] font-bold">
-                      Collection breakdown
-                    </h4>
+                  <p className="mt-2 text-2xl font-bold tabular-nums">
+                    {totalOrphans.toLocaleString("en-BD")}
+                    <span className="ml-2 text-xs font-semibold text-[#85857e]">
+                      orphan records
+                    </span>
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={openCleanupModal}
+                  disabled={!canCleanup}
+                  className="flex h-11 items-center justify-center gap-2 rounded-xl bg-red-700 px-5 text-xs font-bold text-white transition-colors hover:bg-red-800 disabled:cursor-not-allowed disabled:bg-[#bdbdb8]"
+                >
+                  <LuTrash2 size={15} />
+                  Review & Cleanup
+                </button>
+              </div>
+
+              {preview?.status === "clean" && (
+                <p className="text-xs font-semibold text-[#287344]">
+                  No cleanup is currently necessary. All inspected collections
+                  are clean.
+                </p>
+              )}
+            </div>
+          </section>
+
+          {/* Cleanup result */}
+          {cleanupResult && (
+            <section className="rounded-2xl border border-[#b9dfc5] bg-[#f2faf4] p-5">
+              <div className="flex items-start gap-3">
+                <LuCheck size={20} className="mt-0.5 shrink-0 text-[#287344]" />
+
+                <div className="min-w-0 flex-1">
+                  <h2 className="text-sm font-bold text-[#205c35]">
+                    Cleanup completed successfully
+                  </h2>
+
+                  <p className="mt-2 text-xs font-medium text-[#477a56]">
+                    {cleanupResult.totalDeleted.toLocaleString("en-BD")} orphan
+                    records deleted.
+                  </p>
+
+                  <div className="mt-4 rounded-xl border border-[#cde5d4] bg-white p-4">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#85857e]">
+                      Operation ID
+                    </p>
+
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      <span className="break-all font-mono text-xs font-semibold text-[#333]">
+                        {cleanupResult.operationId}
+                      </span>
+
+                      <button
+                        type="button"
+                        onClick={copyOperationId}
+                        aria-label="Copy operation ID"
+                        className="flex size-8 shrink-0 items-center justify-center rounded-md border border-[#e5e5e0] hover:bg-[#f7f7f5]"
+                      >
+                        {copied ? <LuCheck size={14} /> : <LuCopy size={14} />}
+                      </button>
+                    </div>
+
+                    <p className="mt-3 text-[10px] font-medium text-[#85857e]">
+                      Completed: {formatDate(cleanupResult.completedAt)}
+                    </p>
                   </div>
 
-                  <div className="overflow-hidden rounded-xl border border-[#e5e5e0]">
-                    {log.collections.map((item) => (
+                  <div className="mt-4 space-y-2">
+                    {cleanupResult.collections.map((item) => (
                       <div
                         key={item.collection}
-                        className="flex items-center justify-between gap-3 border-b border-[#e5e5e0] px-3 py-3 last:border-b-0 sm:px-4"
+                        className="flex items-center justify-between gap-3 text-xs"
                       >
-                        <span className="text-xs font-semibold text-[#555550]">
+                        <span className="font-semibold text-[#477a56]">
                           {formatCollectionName(item.collection)}
                         </span>
 
-                        <span className="shrink-0 rounded-md bg-[#f1f1ee] px-2.5 py-1 text-[10px] font-bold tabular-nums text-[#555550]">
-                          {item.deletedCount.toLocaleString("en-BD")} deleted
+                        <span className="font-bold tabular-nums text-[#205c35]">
+                          {item.deletedCount.toLocaleString("en-BD")}
                         </span>
                       </div>
                     ))}
                   </div>
+
+                  <Link
+                    href="/database-maintenance/history"
+                    className="mt-5 inline-flex items-center gap-2 text-xs font-bold text-[#205c35] hover:underline"
+                  >
+                    View maintenance history
+                    <LuArrowRight size={14} />
+                  </Link>
+                </div>
+              </div>
+            </section>
+          )}
+        </>
+      )}
+
+      {/* Cleanup confirmation modal */}
+      {showCleanupModal && (
+        <div
+          className="fixed inset-0 z-100 flex items-center justify-center bg-black/45 p-4"
+          role="presentation"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              closeCleanupModal();
+            }
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="cleanup-dialog-title"
+            className="w-full max-w-lg rounded-2xl border border-[#e5e5e0] bg-white p-5 shadow-2xl sm:p-6"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-red-50">
+                  <TbAlertTriangle size={19} className="text-red-700" />
                 </div>
 
-                {/* Admin details */}
-                <div className="flex flex-col gap-2 border-t border-[#e5e5e0] pt-4 sm:flex-row sm:items-center sm:justify-between">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <LuUser size={14} className="shrink-0 text-[#85857e]" />
+                <div>
+                  <h2 id="cleanup-dialog-title" className="text-base font-bold">
+                    Confirm orphan cleanup
+                  </h2>
 
-                    <div className="min-w-0">
-                      <p className="text-[9px] font-bold uppercase tracking-wider text-[#85857e]">
-                        Performed by
-                      </p>
-
-                      <p className="mt-1 break-all text-[11px] font-semibold text-[#555550]">
-                        {log.admin?.email ?? "Admin account unavailable"}
-                      </p>
-                    </div>
-                  </div>
-
-                  <p className="text-[10px] font-medium text-[#85857e]">
-                    Record created: {formatDate(log.createdAt)}
+                  <p className="mt-1 text-xs font-medium text-[#85857e]">
+                    This operation permanently deletes orphan records.
                   </p>
                 </div>
-              </article>
-            ))}
-          </div>
-        )}
-
-        {/* Pagination */}
-        {!loading && !error && pagination.total > 0 && (
-          <div className="flex flex-col gap-4 border-t border-[#e5e5e0] px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-5">
-            <p className="text-[11px] font-semibold text-[#85857e]">
-              Showing{" "}
-              <span className="text-[#171717]">
-                {(pagination.page - 1) * pagination.limit + 1}
-              </span>{" "}
-              to{" "}
-              <span className="text-[#171717]">
-                {Math.min(pagination.page * pagination.limit, pagination.total)}
-              </span>{" "}
-              of <span className="text-[#171717]">{pagination.total}</span>{" "}
-              records
-            </p>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                disabled={!pagination.hasPreviousPage}
-                onClick={() => {
-                  setLoading(true);
-                  setPage((value) => value - 1);
-                }}
-                aria-label="Previous page"
-                className="flex size-9 items-center justify-center border border-[#e5e5e0] hover:bg-[#f7f7f5] disabled:cursor-not-allowed disabled:opacity-30"
-              >
-                <LuChevronLeft size={17} />
-              </button>
-
-              <span className="min-w-16 text-center text-xs font-bold tabular-nums">
-                {pagination.page} / {Math.max(1, pagination.totalPages)}
-              </span>
+              </div>
 
               <button
                 type="button"
-                disabled={!pagination.hasNextPage}
-                onClick={() => {
-                  setLoading(true);
-                  setPage((value) => value + 1);
-                }}
-                aria-label="Next page"
-                className="flex size-9 items-center justify-center border border-[#e5e5e0] hover:bg-[#f7f7f5] disabled:cursor-not-allowed disabled:opacity-30"
+                onClick={closeCleanupModal}
+                disabled={cleaning}
+                aria-label="Close confirmation"
+                className="flex size-8 items-center justify-center rounded-lg text-[#77776f] hover:bg-[#f5f5f2] disabled:opacity-40"
               >
-                <LuChevronRight size={17} />
+                <LuX size={17} />
               </button>
             </div>
-          </div>
-        )}
-      </section>
+
+            <div className="mt-5 rounded-xl border border-red-200 bg-red-50 p-4">
+              <p className="text-xs font-bold text-red-800">Latest preview</p>
+
+              <p className="mt-2 text-2xl font-bold tabular-nums text-red-900">
+                {totalOrphans.toLocaleString("en-BD")}
+              </p>
+
+              <p className="mt-1 text-[10px] font-medium text-red-700">
+                Orphan records currently detected
+              </p>
+            </div>
+
+            <label
+              htmlFor="cleanup-confirmation"
+              className="mt-5 block text-xs font-bold"
+            >
+              Type the confirmation phrase to continue
+            </label>
+
+            <p className="mt-2 break-all rounded-lg bg-[#f5f5f2] px-3 py-2 font-mono text-xs font-bold text-[#333]">
+              {CONFIRMATION_PHRASE}
+            </p>
+
+            <input
+              id="cleanup-confirmation"
+              type="text"
+              autoComplete="off"
+              spellCheck={false}
+              value={confirmation}
+              onChange={(event) => setConfirmation(event.target.value)}
+              disabled={cleaning}
+              placeholder="Type the phrase exactly"
+              className="mt-3 h-11 w-full rounded-xl border border-[#deded8] px-3 text-sm font-semibold outline-none transition-colors focus:border-[#777] disabled:bg-[#f5f5f2]"
+            />
+
+            {cleanupError && (
+              <p
+                role="alert"
+                className="mt-3 text-xs font-semibold leading-5 text-red-700"
+              >
+                {cleanupError}
+              </p>
+            )}
+
+            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                onClick={closeCleanupModal}
+                disabled={cleaning}
+                className="h-11 rounded-xl border border-[#e5e5e0] px-5 text-xs font-bold text-[#555550] hover:bg-[#f7f7f5] disabled:opacity-40"
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                onClick={executeCleanup}
+                disabled={
+                  cleaning ||
+                  confirmation !== CONFIRMATION_PHRASE ||
+                  totalOrphans <= 0
+                }
+                className="flex h-11 items-center justify-center gap-2 rounded-xl bg-red-700 px-5 text-xs font-bold text-white hover:bg-red-800 disabled:cursor-not-allowed disabled:bg-[#bdbdb8]"
+              >
+                {cleaning ? (
+                  <>
+                    <LuRefreshCw size={14} className="animate-spin" />
+                    Processing...
+                  </>
+                ) : (
+                  <>
+                    <LuTrash2 size={14} />
+                    Confirm permanent cleanup
+                  </>
+                )}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
     </div>
   );
 }
