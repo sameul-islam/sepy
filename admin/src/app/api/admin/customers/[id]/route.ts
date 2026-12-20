@@ -261,3 +261,139 @@ export async function PATCH(request: NextRequest, context: RouteContext) {
 
   return jsonResponse(data, 200);
 }
+
+export async function DELETE(request: NextRequest, context: RouteContext) {
+  if (!isValidOrigin(request)) {
+    return jsonResponse(
+      { success: false, message: "Forbidden request origin" },
+      403,
+    );
+  }
+
+  const accessToken = getAccessToken(request);
+
+  if (!accessToken) {
+    return jsonResponse(
+      { success: false, message: "Authentication required" },
+      401,
+    );
+  }
+
+  const { id } = await context.params;
+
+  if (!/^[a-f\d]{24}$/i.test(id)) {
+    return jsonResponse(
+      { success: false, message: "Invalid customer ID" },
+      400,
+    );
+  }
+
+  const backendUrl = getBackendUrl();
+
+  if (!backendUrl) {
+    return jsonResponse(
+      { success: false, message: "Server configuration error" },
+      500,
+    );
+  }
+
+  let response: Response;
+
+  try {
+    response = await fetch(`${backendUrl}/api/v1/admin/customers/${id}`, {
+      method: "DELETE",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        Accept: "application/json",
+      },
+      cache: "no-store",
+      signal: AbortSignal.timeout(30_000),
+    });
+  } catch {
+    return jsonResponse(
+      { success: false, message: "Customer service is unavailable" },
+      502,
+    );
+  }
+
+  let data: unknown;
+
+  try {
+    data = await response.json();
+  } catch {
+    return jsonResponse(
+      { success: false, message: "Invalid customer service response" },
+      502,
+    );
+  }
+
+  if (!response.ok) {
+    const status = [400, 401, 403, 404, 409, 422, 429].includes(response.status)
+      ? response.status
+      : 502;
+
+    const message =
+      typeof data === "object" &&
+      data !== null &&
+      "message" in data &&
+      typeof data.message === "string"
+        ? data.message
+        : "Unable to delete customer";
+
+    return jsonResponse({ success: false, message }, status);
+  }
+
+  if (
+    typeof data !== "object" ||
+    data === null ||
+    !("success" in data) ||
+    data.success !== true ||
+    !("data" in data) ||
+    typeof data.data !== "object" ||
+    data.data === null ||
+    !("customerId" in data.data) ||
+    data.data.customerId !== id ||
+    !("deletedRecords" in data.data) ||
+    typeof data.data.deletedRecords !== "object" ||
+    data.data.deletedRecords === null
+  ) {
+    return jsonResponse(
+      { success: false, message: "Invalid customer deletion response" },
+      502,
+    );
+  }
+
+  const deletedRecords = data.data.deletedRecords as Record<string, unknown>;
+  const requiredCounts = [
+    "customer",
+    "customerIdentity",
+    "customerSession",
+    "customerEmailVerification",
+    "customerPasswordReset",
+    "customerEmailChange",
+    "googleOAuthTransaction",
+  ] as const;
+
+  for (const key of requiredCounts) {
+    if (
+      !(key in deletedRecords) ||
+      typeof deletedRecords[key] !== "number" ||
+      !Number.isSafeInteger(deletedRecords[key]) ||
+      deletedRecords[key] < 0
+    ) {
+      return jsonResponse(
+        { success: false, message: "Invalid customer deletion counts" },
+        502,
+      );
+    }
+  }
+
+  if (deletedRecords.customer !== 1) {
+    return jsonResponse(
+      { success: false, message: "Unexpected customer deletion result" },
+      502,
+    );
+  }
+
+  return jsonResponse(data, 200);
+}

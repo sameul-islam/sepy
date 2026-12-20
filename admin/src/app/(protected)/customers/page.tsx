@@ -15,6 +15,7 @@ import {
   LuClock3,
   LuX,
   LuLockKeyhole,
+  LuTrash2,
 } from "react-icons/lu";
 
 import CustomSelect from "@/components/ui/custom-select";
@@ -58,6 +59,23 @@ type CustomerDetailsResponse = {
   success: boolean;
   message: string;
   data: Customer;
+};
+
+type CustomerDeleteResponse = {
+  success: boolean;
+  message: string;
+  data: {
+    customerId: string;
+    deletedRecords: {
+      customer: number;
+      customerIdentity: number;
+      customerSession: number;
+      customerEmailVerification: number;
+      customerPasswordReset: number;
+      customerEmailChange: number;
+      googleOAuthTransaction: number;
+    };
+  };
 };
 
 const initialPagination: Pagination = {
@@ -138,6 +156,10 @@ export default function CustomersPage() {
   const [detailsError, setDetailsError] = useState("");
 
   const [updatingId, setUpdatingId] = useState<string | null>(null);
+
+  const [deleteTarget, setDeleteTarget] = useState<Customer | null>(null);
+  const [deleteConfirmation, setDeleteConfirmation] = useState("");
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const queryString = new URLSearchParams({
     page: String(page),
@@ -343,6 +365,81 @@ export default function CustomersPage() {
       );
     } finally {
       setUpdatingId(null);
+    }
+  }
+
+  async function handleDeleteCustomer() {
+    if (!deleteTarget || deletingId !== null) return;
+
+    if (
+      deleteConfirmation.trim().toLowerCase() !==
+      deleteTarget.email.trim().toLowerCase()
+    ) {
+      return;
+    }
+
+    const customer = deleteTarget;
+
+    setDeletingId(customer.id);
+    setError("");
+    setNotice("");
+
+    try {
+      const response = await fetch(`/api/admin/customers/${customer.id}`, {
+        method: "DELETE",
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: {
+          Accept: "application/json",
+        },
+      });
+
+      if (response.status === 401) {
+        window.location.replace(
+          `/session/refresh?returnTo=${encodeURIComponent("/customers")}`,
+        );
+        return;
+      }
+
+      const result = (await response.json()) as CustomerDeleteResponse;
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Unable to delete customer.");
+      }
+
+      if (result.data.customerId !== customer.id) {
+        throw new Error("Unexpected customer deletion response.");
+      }
+
+      const deletedRecords = result.data.deletedRecords;
+
+      const relatedRecordsDeleted =
+        deletedRecords.customerIdentity +
+        deletedRecords.customerSession +
+        deletedRecords.customerEmailVerification +
+        deletedRecords.customerPasswordReset +
+        deletedRecords.customerEmailChange +
+        deletedRecords.googleOAuthTransaction;
+
+      setNotice(
+        `Customer "${customer.name}" permanently deleted successfully. ${relatedRecordsDeleted} related record(s) deleted.`,
+      );
+
+      setDeleteTarget(null);
+      setDeleteConfirmation("");
+
+      if (selectedCustomer?.id === customer.id) {
+        setSelectedCustomer(null);
+      }
+
+      setLoading(true);
+      setRefreshKey((current) => current + 1);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Unable to delete customer.",
+      );
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -597,6 +694,20 @@ export default function CustomersPage() {
                       className="inline-flex size-9 items-center justify-center rounded-lg border border-[#e5e5e0] text-[#555550] transition-colors hover:bg-[#f7f7f5]"
                     >
                       <LuEye size={15} />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDeleteConfirmation("");
+                        setDeleteTarget(customer);
+                      }}
+                      disabled={deletingId !== null || updatingId !== null}
+                      aria-label={`Delete ${customer.name}`}
+                      title="Delete customer permanently"
+                      className="inline-flex size-9 items-center justify-center rounded-lg border border-red-200 text-red-600 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      <LuTrash2 size={15} />
                     </button>
 
                     {customer.status !== "pending_verification" && (
@@ -865,9 +976,122 @@ export default function CustomersPage() {
                     </button>
                   </div>
                 )}
+                <div className="border-t border-red-100 pt-5">
+                  <h3 className="text-[10px] font-bold uppercase tracking-widest text-red-600">
+                    Danger zone
+                  </h3>
+
+                  <p className="mt-2 text-xs font-medium leading-6 text-[#77776f]">
+                    Permanently delete this customer account and all related
+                    authentication records. This action cannot be undone.
+                  </p>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDeleteConfirmation("");
+                      setDeleteTarget(selectedCustomer);
+                    }}
+                    disabled={deletingId !== null || updatingId !== null}
+                    className="mt-4 flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-red-200 text-xs font-bold text-red-600 transition-colors hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
+                  >
+                    <LuTrash2 size={15} />
+                    Delete customer permanently
+                  </button>
+                </div>
               </div>
             )}
           </aside>
+        </div>
+      )}
+      {/* Permanent customer deletion confirmation */}
+      {deleteTarget && (
+        <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/40 p-4">
+          <section
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="delete-customer-title"
+            aria-describedby="delete-customer-description"
+            className="w-full max-w-md rounded-2xl border border-[#e5e5e0] bg-white p-6 shadow-2xl"
+          >
+            <div className="flex size-11 items-center justify-center rounded-xl bg-red-50 text-red-600">
+              <LuTrash2 size={20} />
+            </div>
+
+            <h2
+              id="delete-customer-title"
+              className="mt-5 text-xl font-bold tracking-tight"
+            >
+              Delete customer permanently?
+            </h2>
+
+            <p
+              id="delete-customer-description"
+              className="mt-3 text-sm font-medium leading-6 text-[#77776f]"
+            >
+              You are about to permanently delete this customer and all related
+              authentication records. This action cannot be undone.
+            </p>
+
+            <div className="mt-5 rounded-xl border border-[#e5e5e0] bg-[#fafaf9] p-4">
+              <p className="text-xs font-bold text-[#171717]">
+                {deleteTarget.name}
+              </p>
+
+              <p className="mt-1 break-all text-xs font-medium text-[#77776f]">
+                {deleteTarget.email}
+              </p>
+            </div>
+
+            <label
+              htmlFor="delete-customer-confirmation"
+              className="mt-5 block text-xs font-bold text-[#555550]"
+            >
+              Type the customer email to confirm
+            </label>
+
+            <input
+              id="delete-customer-confirmation"
+              type="email"
+              autoComplete="off"
+              spellCheck={false}
+              value={deleteConfirmation}
+              onChange={(event) => setDeleteConfirmation(event.target.value)}
+              placeholder="Enter customer email"
+              disabled={deletingId !== null}
+              className="mt-2 h-11 w-full rounded-xl border border-[#e5e5e0] px-3 text-sm font-medium outline-none focus:border-red-400 disabled:bg-[#f7f7f5]"
+            />
+
+            <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                disabled={deletingId !== null}
+                onClick={() => {
+                  setDeleteTarget(null);
+                  setDeleteConfirmation("");
+                }}
+                className="h-11 rounded-xl border border-[#e5e5e0] px-5 text-xs font-bold text-[#555550] transition-colors hover:bg-[#f7f7f5] disabled:opacity-40"
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                onClick={() => void handleDeleteCustomer()}
+                disabled={
+                  deletingId !== null ||
+                  deleteConfirmation.trim().toLowerCase() !==
+                    deleteTarget.email.trim().toLowerCase()
+                }
+                className="flex h-11 items-center justify-center gap-2 rounded-xl bg-red-600 px-5 text-xs font-bold text-white transition-colors hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                <LuTrash2 size={14} />
+                {deletingId === deleteTarget.id
+                  ? "Deleting..."
+                  : "Delete permanently"}
+              </button>
+            </div>
+          </section>
         </div>
       )}
     </div>
