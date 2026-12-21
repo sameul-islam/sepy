@@ -10,8 +10,11 @@ export type CartItem = {
 type CartStore = {
   items: CartItem[];
   hasHydrated: boolean;
+  isDrawerOpen: boolean;
 
   setHasHydrated: (value: boolean) => void;
+  openDrawer: () => void;
+  closeDrawer: () => void;
   addItem: (
     variantId: string,
     productSlug: string,
@@ -31,13 +34,23 @@ export const useCartStore = create<CartStore>()(
     (set) => ({
       items: [],
       hasHydrated: false,
+      isDrawerOpen: false,
 
       setHasHydrated: (value) => {
         set({ hasHydrated: value });
       },
 
+      openDrawer: () => set({ isDrawerOpen: true }),
+
+      closeDrawer: () => set({ isDrawerOpen: false }),
+
       addItem: (variantId, productSlug, maxStock) => {
-        if (!variantId || !productSlug || maxStock < 1) {
+        if (
+          !variantId ||
+          !productSlug ||
+          !Number.isSafeInteger(maxStock) ||
+          maxStock < 1
+        ) {
           return false;
         }
 
@@ -50,12 +63,15 @@ export const useCartStore = create<CartStore>()(
 
           if (existingItem) {
             if (existingItem.quantity >= maxStock) {
-              return state;
+              return {
+                isDrawerOpen: true,
+              };
             }
 
             added = true;
 
             return {
+              isDrawerOpen: true,
               items: state.items.map((item) =>
                 item.variantId === variantId
                   ? { ...item, quantity: item.quantity + 1 }
@@ -67,6 +83,7 @@ export const useCartStore = create<CartStore>()(
           added = true;
 
           return {
+            isDrawerOpen: true,
             items: [
               ...state.items,
               {
@@ -82,7 +99,12 @@ export const useCartStore = create<CartStore>()(
       },
 
       updateQuantity: (variantId, quantity, maxStock) => {
-        if (!Number.isSafeInteger(quantity) || quantity < 1) {
+        if (
+          !Number.isSafeInteger(quantity) ||
+          quantity < 1 ||
+          !Number.isSafeInteger(maxStock) ||
+          maxStock < 1
+        ) {
           return;
         }
 

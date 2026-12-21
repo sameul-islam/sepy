@@ -9,6 +9,8 @@ import HeaderActions from "./HeaderActions";
 import NavigationDrawer from "./NavigationDrawer";
 import SearchOverlay from "./SearchOverlay";
 
+import ShoppingBagDrawer from "@/components/cart/ShoppingBagDrawer";
+
 export default function Header() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -72,6 +74,8 @@ export default function Header() {
         isOpen={isMenuOpen}
         onClose={() => setIsMenuOpen(false)}
       />
+
+      <ShoppingBagDrawer />
 
       {isSearchOpen && <SearchOverlay onClose={closeSearch} />}
     </>
