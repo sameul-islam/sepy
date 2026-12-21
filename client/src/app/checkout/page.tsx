@@ -2,8 +2,13 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
-import Link from "next/link";
-import { MdArrowBack, MdArrowForward, MdLockOutline } from "react-icons/md";
+import {
+  MdAdd,
+  MdArrowForward,
+  MdInfoOutline,
+  MdLockOutline,
+  MdRemove,
+} from "react-icons/md";
 
 import { getProductBySlug } from "@/lib/api";
 import type { ProductDetail, ProductVariant } from "@/lib/api-types";
@@ -44,13 +49,11 @@ function FormField({
   required?: boolean;
 }) {
   return (
-    <label className="block">
-      <span className="mb-2 block text-[11px] font-semibold uppercase tracking-widest text-text-secondary">
+    <label className="block min-w-0">
+      <span className="mb-2 block text-[11px] font-semibold tracking-wide text-text-secondary">
         {label}
         {!required && (
-          <span className="ml-1 font-normal normal-case tracking-normal text-text-muted">
-            (Optional)
-          </span>
+          <span className="ml-1 font-normal text-text-muted">(Optional)</span>
         )}
       </span>
 
@@ -59,9 +62,180 @@ function FormField({
         name={name}
         placeholder={placeholder}
         required={required}
-        className="h-12 w-full border border-border bg-white px-4 text-sm text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-text-primary"
+        className="sepy-checkout-control h-12.5 w-full rounded-[3px] border border-[#deded8] bg-white px-3.5 text-[13px] text-text-primary placeholder:text-[#999992] transition-colors hover:border-[#aaa9a1] focus:border-text-primary focus:outline-none focus-visible:outline-none"
       />
     </label>
+  );
+}
+
+function SectionTitle({ children }: { children: React.ReactNode }) {
+  return (
+    <h2 className="mb-5 text-[15px] font-semibold tracking-[-0.02em] text-text-primary">
+      {children}
+    </h2>
+  );
+}
+
+function OrderSummary({
+  products,
+  subtotal,
+}: {
+  products: CheckoutProduct[];
+  subtotal: number;
+}) {
+  const [expanded, setExpanded] = useState(false);
+
+  const itemCount = products.reduce((total, item) => total + item.quantity, 0);
+
+  return (
+    <aside className="order-1 min-w-0 bg-[#f5f5f3] px-5 py-5 sm:px-8 lg:order-2 lg:min-h-screen lg:px-10 lg:py-16 xl:px-14">
+      <div className="mx-auto max-w-120 lg:sticky lg:top-12">
+        {/* Mobile compact summary */}
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-controls="checkout-order-details"
+          onClick={() => setExpanded((current) => !current)}
+          className="flex w-full items-center gap-3 text-left lg:hidden"
+        >
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <div className="flex shrink-0 items-center pl-1">
+              {products.slice(0, 3).map((item, index) => (
+                <div
+                  key={item.variant._id}
+                  className="relative -ml-1.5 size-11 overflow-hidden rounded-sm border-2 border-[#f5f5f3] bg-white"
+                  style={{ zIndex: 3 - index }}
+                >
+                  {item.product.images[0] && (
+                    <Image
+                      src={item.product.images[0].url}
+                      alt={item.product.images[0].alt || item.product.name}
+                      fill
+                      sizes="44px"
+                      className="object-cover"
+                    />
+                  )}
+                </div>
+              ))}
+              {products.length > 3 && (
+                <span className="-ml-1 flex size-11 items-center justify-center rounded-sm border-2 border-[#f5f5f3] bg-white text-[11px] font-semibold">
+                  +{products.length - 3}
+                </span>
+              )}
+            </div>
+
+            <div className="min-w-0">
+              <p className="text-[13px] font-semibold text-text-primary">
+                Order Summary
+              </p>
+              <p className="mt-0.5 text-[11px] text-text-secondary">
+                {itemCount} {itemCount === 1 ? "item" : "items"}
+              </p>
+            </div>
+          </div>
+
+          <span className="shrink-0 text-[14px] font-semibold tabular-nums text-text-primary">
+            {formatPrice(subtotal)}
+          </span>
+
+          <span className="flex size-8 shrink-0 items-center justify-center">
+            {expanded ? <MdRemove size={20} /> : <MdAdd size={20} />}
+          </span>
+        </button>
+
+        {/* Full order summary */}
+        <div
+          id="checkout-order-details"
+          className={`${expanded ? "mt-5 block" : "hidden"} lg:mt-0 lg:block`}
+        >
+          <div className="mb-6 hidden items-center justify-between lg:flex">
+            <h2 className="text-base font-semibold text-text-primary">
+              Order Summary
+            </h2>
+            <span className="text-xs text-text-secondary">
+              {itemCount} {itemCount === 1 ? "item" : "items"}
+            </span>
+          </div>
+
+          <div className="divide-y divide-[#e4e4df]">
+            {products.map(({ product, variant, quantity }) => (
+              <article key={variant._id} className="flex gap-4 py-4 first:pt-0">
+                <div className="relative aspect-3/4 w-17 shrink-0 overflow-hidden rounded-[3px] bg-white">
+                  {product.images[0] && (
+                    <Image
+                      src={product.images[0].url}
+                      alt={product.images[0].alt || product.name}
+                      fill
+                      sizes="68px"
+                      className="object-cover"
+                    />
+                  )}
+
+                  <span className="absolute -right-0.5 -top-0.5 flex size-5 items-center justify-center rounded-full bg-text-primary text-[10px] font-semibold text-white">
+                    {quantity}
+                  </span>
+                </div>
+
+                <div className="flex min-w-0 flex-1 items-start justify-between gap-3 pt-1">
+                  <div className="min-w-0">
+                    <p className="text-[12px] font-semibold leading-[1.6] text-text-primary">
+                      {product.name}
+                    </p>
+
+                    <div className="mt-1 space-y-0.5 text-[11px] text-text-secondary">
+                      {variant.color && <p>Color: {variant.color}</p>}
+                      {variant.size && <p>Size: {variant.size}</p>}
+                    </div>
+                  </div>
+
+                  <p className="shrink-0 text-[12px] font-medium tabular-nums text-text-primary">
+                    {formatPrice(variant.price * quantity)}
+                  </p>
+                </div>
+              </article>
+            ))}
+          </div>
+
+          <div className="mt-5 space-y-3 border-t border-[#deded8] pt-5">
+            <div className="flex items-center justify-between text-[12px]">
+              <span className="text-text-secondary">Subtotal</span>
+              <span className="font-medium tabular-nums text-text-primary">
+                {formatPrice(subtotal)}
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between gap-4 text-[12px]">
+              <span className="text-text-secondary">Delivery Charge</span>
+              <span className="text-right text-[11px] text-text-secondary">
+                To be confirmed
+              </span>
+            </div>
+
+            <div className="flex items-center justify-between border-t border-[#deded8] pt-4">
+              <span className="text-[14px] font-semibold text-text-primary">
+                Total
+              </span>
+              <span className="text-[18px] font-semibold tabular-nums text-text-primary">
+                {formatPrice(subtotal)}
+                <span className="ml-1 text-[10px] font-normal text-text-secondary">
+                  + delivery
+                </span>
+              </span>
+            </div>
+          </div>
+
+          <div className="mt-6 flex items-start gap-2 border-t border-[#deded8] pt-4">
+            <MdLockOutline
+              size={15}
+              className="mt-0.5 shrink-0 text-text-secondary"
+            />
+            <p className="text-[10px] leading-[1.7] text-text-secondary">
+              Your order information is handled securely.
+            </p>
+          </div>
+        </div>
+      </div>
+    </aside>
   );
 }
 
@@ -175,11 +349,11 @@ export default function CheckoutPage() {
 
   if (!hasHydrated || (items.length > 0 && loading)) {
     return (
-      <main className="flex min-h-[65vh] flex-1 items-center justify-center bg-white">
+      <main className="fixed inset-0 z-100 min-h-screen overflow-y-auto bg-white flex items-center justify-center">
         <div className="text-center">
           <div className="mx-auto size-7 animate-spin rounded-full border-2 border-border border-t-text-primary" />
-          <p className="mt-4 text-[10px] font-semibold uppercase tracking-[0.16em] text-text-muted">
-            Preparing your checkout
+          <p className="mt-4 text-[11px] tracking-wide text-text-secondary">
+            Preparing checkout
           </p>
         </div>
       </main>
@@ -188,94 +362,58 @@ export default function CheckoutPage() {
 
   if (items.length === 0) {
     return (
-      <main className="flex min-h-[65vh] flex-1 items-center justify-center bg-white px-5">
-        <div className="max-w-sm text-center">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-text-muted">
-            SEPY
-          </p>
-
-          <h1 className="mt-4 font-display text-4xl text-text-primary">
+      <main className="fixed inset-0 z-100 min-h-screen overflow-y-auto bg-white flex items-center justify-center px-5">
+        <div className="text-center">
+          <p className="font-display text-3xl text-text-primary">
             Your Bag Is Empty
-          </h1>
-
-          <p className="mt-3 text-sm leading-6 text-text-secondary">
-            Add something you love to your bag before proceeding to checkout.
           </p>
+        </div>
+      </main>
+    );
+  }
 
-          <Link
-            href="/"
-            className="mt-7 inline-flex min-h-12 items-center gap-2 bg-text-primary px-7 text-xs font-semibold uppercase tracking-[0.12em] text-white transition-colors hover:bg-accent"
-          >
-            Continue Shopping
-            <MdArrowForward size={17} />
-          </Link>
+  if (loadError) {
+    return (
+      <main className="fixed inset-0 z-100 min-h-screen overflow-y-auto bg-white flex items-center justify-center px-5">
+        <div role="alert" className="max-w-md text-center">
+          <h1 className="text-lg font-semibold text-text-primary">
+            Unable to prepare your order
+          </h1>
+          <p className="mt-3 text-sm leading-6 text-text-secondary">
+            {loadError}
+          </p>
         </div>
       </main>
     );
   }
 
   return (
-    <main className="flex-1 bg-white px-5 py-12 sm:px-8 sm:py-16">
-      <div className="mx-auto w-full max-w-275">
-        <div className="mb-10">
-          <Link
-            href="/"
-            className="inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.12em] text-text-secondary transition-colors hover:text-text-primary"
-          >
-            <MdArrowBack size={16} />
-            Continue Shopping
-          </Link>
+    <main className="fixed inset-0 z-100 h-dvh overflow-y-auto bg-white">
+      <div className="mx-auto grid min-h-screen w-full max-w-[1600px] grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(390px,0.85fr)]">
+        {/* Order summary appears first on mobile */}
+        <OrderSummary products={products} subtotal={subtotal} />
 
-          <p className="mt-8 text-[10px] font-semibold uppercase tracking-[0.2em] text-text-muted">
-            SEPY / Checkout
-          </p>
+        {/* Checkout form */}
+        <section className="order-2 min-w-0 bg-white px-5 py-8 sm:px-10 sm:py-12 lg:order-1 lg:px-12 lg:py-16 xl:px-20">
+          <div className="mx-auto w-full max-w-140">
+            <div className="mb-10">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.22em] text-text-muted">
+                SEPY
+              </p>
+              <h1 className="mt-3 font-display text-[38px] font-medium leading-tight tracking-[-0.035em] text-text-primary sm:text-[44px]">
+                Checkout
+              </h1>
+            </div>
 
-          <h1 className="mt-2 font-display text-4xl font-medium text-text-primary sm:text-5xl">
-            Complete Your Order
-          </h1>
-
-          <p className="mt-3 text-sm text-text-secondary">
-            Enter your delivery details to continue.
-          </p>
-        </div>
-
-        {loadError ? (
-          <div
-            role="alert"
-            className="border border-border bg-surface px-5 py-6"
-          >
-            <p className="text-sm font-semibold text-text-primary">
-              Unable to prepare your order
-            </p>
-
-            <p className="mt-2 text-sm text-text-secondary">{loadError}</p>
-
-            <Link
-              href="/"
-              className="mt-5 inline-block text-xs font-semibold uppercase tracking-wider underline underline-offset-4"
-            >
-              Return to shopping
-            </Link>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 gap-12 lg:grid-cols-[1fr_390px] lg:gap-16">
-            <form className="min-w-0 space-y-12">
+            <form className="space-y-10">
               <section>
-                <div className="mb-6 flex items-center justify-between border-b border-border pb-4">
-                  <h2 className="text-base font-bold text-text-primary">
-                    Contact Information
-                  </h2>
-
-                  <span className="text-[10px] font-semibold uppercase tracking-wider text-text-muted">
-                    Guest Checkout
-                  </span>
-                </div>
+                <SectionTitle>Contact Information</SectionTitle>
 
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
                   <FormField
                     label="Full Name"
                     name="fullName"
-                    placeholder="Enter your full name"
+                    placeholder="Your full name"
                   />
 
                   <FormField
@@ -298,38 +436,38 @@ export default function CheckoutPage() {
               </section>
 
               <section>
-                <div className="mb-6 border-b border-border pb-4">
-                  <h2 className="text-base font-bold text-text-primary">
-                    Delivery Address
-                  </h2>
-
-                  <p className="mt-2 text-xs text-text-secondary">
-                    Where should we deliver your order?
-                  </p>
-                </div>
+                <SectionTitle>Delivery Address</SectionTitle>
 
                 <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
-                  <label className="block">
-                    <span className="mb-2 block text-[11px] font-semibold uppercase tracking-widest text-text-secondary">
+                  <label className="block min-w-0">
+                    <span className="mb-2 block text-[11px] font-semibold tracking-wide text-text-secondary">
                       Division
                     </span>
 
-                    <select
-                      name="division"
-                      required
-                      defaultValue=""
-                      className="h-12 w-full border border-border bg-white px-4 text-sm text-text-primary outline-none focus:border-text-primary"
-                    >
-                      <option value="" disabled>
-                        Select division
-                      </option>
-
-                      {divisions.map((division) => (
-                        <option key={division} value={division}>
-                          {division}
+                    <div className="relative">
+                      <select
+                        name="division"
+                        required
+                        defaultValue=""
+                        className="sepy-checkout-control h-12.5 w-full appearance-none rounded-[3px] border border-[#deded8] bg-white px-3.5 pr-10 text-[13px] text-text-primary transition-colors hover:border-[#aaa9a1] focus:border-text-primary focus:outline-none focus-visible:outline-none"
+                      >
+                        <option value="" disabled>
+                          Select division
                         </option>
-                      ))}
-                    </select>
+                        {divisions.map((division) => (
+                          <option key={division} value={division}>
+                            {division}
+                          </option>
+                        ))}
+                      </select>
+
+                      <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center">
+                        <MdAdd
+                          size={17}
+                          className="rotate-45 text-text-secondary"
+                        />
+                      </span>
+                    </div>
                   </label>
 
                   <FormField
@@ -346,170 +484,96 @@ export default function CheckoutPage() {
 
                   <div className="sm:col-span-2">
                     <label className="block">
-                      <span className="mb-2 block text-[11px] font-semibold uppercase tracking-widest text-text-secondary">
+                      <span className="mb-2 block text-[11px] font-semibold tracking-wide text-text-secondary">
                         Full Address
                       </span>
-
                       <textarea
                         name="address"
                         required
                         rows={3}
                         placeholder="House, road, village and other address details"
-                        className="w-full resize-y border border-border bg-white px-4 py-3 text-sm text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-text-primary"
+                        className="sepy-checkout-control w-full resize-y rounded-[3px] border border-[#deded8] bg-white px-3.5 py-3 text-[13px] text-text-primary placeholder:text-[#999992] transition-colors hover:border-[#aaa9a1] focus:border-text-primary focus:outline-none focus-visible:outline-none"
                       />
                     </label>
                   </div>
 
                   <div className="sm:col-span-2">
                     <label className="block">
-                      <span className="mb-2 block text-[11px] font-semibold uppercase tracking-widest text-text-secondary">
+                      <span className="mb-2 block text-[11px] font-semibold tracking-wide text-text-secondary">
                         Delivery Note
-                        <span className="ml-1 font-normal normal-case tracking-normal text-text-muted">
+                        <span className="ml-1 font-normal text-text-muted">
                           (Optional)
                         </span>
                       </span>
-
                       <textarea
                         name="deliveryNote"
                         rows={2}
-                        placeholder="Any additional instructions for delivery"
-                        className="w-full resize-y border border-border bg-white px-4 py-3 text-sm text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-text-primary"
+                        placeholder="Additional delivery instructions"
+                        className="sepy-checkout-control w-full resize-y rounded-[3px] border border-[#deded8] bg-white px-3.5 py-3 text-[13px] text-text-primary placeholder:text-[#999992] transition-colors hover:border-[#aaa9a1] focus:border-text-primary focus:outline-none focus-visible:outline-none"
                       />
                     </label>
                   </div>
                 </div>
               </section>
 
-              <section>
-                <div className="mb-6 border-b border-border pb-4">
-                  <h2 className="text-base font-bold text-text-primary">
-                    Payment Method
-                  </h2>
+              {/* COD advance payment notice */}
+              <section className="rounded-[3px] border border-[#e5e5e0] bg-[#f7f7f5] p-4 sm:p-5">
+                <div className="flex items-start gap-3">
+                  <MdInfoOutline
+                    size={20}
+                    className="mt-0.5 shrink-0 text-text-primary"
+                  />
+                  <div>
+                    <h2 className="text-[13px] font-semibold text-text-primary">
+                      অর্ডার নিশ্চিতকরণ সংক্রান্ত গুরুত্বপূর্ণ তথ্য
+                    </h2>
+                    <p className="mt-2 text-[12px] leading-[1.9] text-text-secondary">
+                      আপনার অর্ডারটি নিশ্চিত করতে নির্ধারিত অগ্রিম অর্থ প্রদান
+                      করতে হবে। অর্ডারটি দ্রুত ও নির্ভুলভাবে প্রসেস করার জন্য
+                      আমাদের প্রতিনিধি ফোন ও WhatsApp-এর মাধ্যমে আপনার সঙ্গে
+                      যোগাযোগ করবেন এবং অগ্রিম পেমেন্টের পদ্ধতি জানিয়ে দেবেন।
+                      অনুগ্রহ করে আমাদের কলটি রিসিভ করে অর্ডারটি নিশ্চিত করুন।
+                    </p>
+                  </div>
                 </div>
+              </section>
 
-                <label className="flex cursor-pointer items-center gap-4 border border-text-primary bg-surface px-5 py-5">
+              <section>
+                <SectionTitle>Payment Method</SectionTitle>
+
+                <label className="flex cursor-pointer items-center gap-3 rounded-[3px] border border-text-primary bg-[#fafaf9] px-4 py-4">
                   <input
                     type="radio"
                     name="paymentMethod"
                     value="cod"
                     defaultChecked
-                    className="size-4 accent-text-primary"
+                    className="size-4 accent-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-primary"
                   />
 
-                  <div className="flex-1">
-                    <p className="text-sm font-semibold text-text-primary">
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[13px] font-semibold text-text-primary">
                       Cash on Delivery
-                    </p>
-
-                    <p className="mt-1 text-xs text-text-secondary">
-                      Pay when your order is delivered.
-                    </p>
-                  </div>
+                    </span>
+                    <span className="mt-1 block text-[11px] text-text-secondary">
+                      Pay the remaining amount when your order is delivered.
+                    </span>
+                  </span>
                 </label>
               </section>
 
-              <div className="border-t border-border pt-6">
+              <div className="border-t border-[#e5e5e0] pt-6">
                 <button
                   type="button"
                   disabled
-                  className="flex min-h-13 w-full items-center justify-center gap-2 bg-text-primary px-6 text-xs font-semibold uppercase tracking-[0.14em] text-white opacity-50"
+                  className="flex min-h-13 w-full items-center justify-center gap-2 rounded-xs bg-text-primary px-6 text-[12px] font-semibold uppercase tracking-[0.13em] text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   Place Order
                   <MdArrowForward size={17} />
                 </button>
-
-                <p className="mt-3 text-center text-[11px] leading-5 text-text-muted">
-                  Order placement will be available after the secure order
-                  processing system is connected.
-                </p>
               </div>
             </form>
-
-            <aside className="h-fit border border-border bg-white lg:sticky lg:top-8">
-              <div className="border-b border-border px-5 py-5">
-                <h2 className="text-sm font-bold text-text-primary">
-                  Order Summary
-                </h2>
-
-                <p className="mt-1 text-xs text-text-secondary">
-                  {products.length}{" "}
-                  {products.length === 1 ? "product" : "products"} in your bag
-                </p>
-              </div>
-
-              <div className="max-h-100 divide-y divide-border overflow-y-auto px-5">
-                {products.map(({ product, variant, quantity }) => (
-                  <article key={variant._id} className="flex gap-4 py-5">
-                    <div className="relative aspect-3/4 w-20 shrink-0 overflow-hidden bg-surface">
-                      {product.images[0] && (
-                        <Image
-                          src={product.images[0].url}
-                          alt={product.images[0].alt || product.name}
-                          fill
-                          sizes="80px"
-                          className="object-cover"
-                        />
-                      )}
-                    </div>
-
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-semibold leading-5 text-text-primary">
-                        {product.name}
-                      </p>
-
-                      <div className="mt-1 space-y-1 text-[11px] text-text-secondary">
-                        {variant.color && <p>Color: {variant.color}</p>}
-                        {variant.size && <p>Size: {variant.size}</p>}
-                        <p>Quantity: {quantity}</p>
-                      </div>
-
-                      <p className="mt-2 text-xs font-bold text-text-primary">
-                        {formatPrice(variant.price * quantity)}
-                      </p>
-                    </div>
-                  </article>
-                ))}
-              </div>
-
-              <div className="space-y-3 border-t border-border px-5 py-5">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-text-secondary">Subtotal</span>
-                  <span className="font-semibold text-text-primary">
-                    {formatPrice(subtotal)}
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-text-secondary">Delivery Charge</span>
-                  <span className="text-text-secondary">
-                    Calculated at order confirmation
-                  </span>
-                </div>
-
-                <div className="flex items-center justify-between border-t border-border pt-4">
-                  <span className="text-sm font-bold text-text-primary">
-                    Total
-                  </span>
-
-                  <span className="text-lg font-bold text-text-primary">
-                    {formatPrice(subtotal)}
-                    <span className="ml-1 text-[10px] font-normal text-text-muted">
-                      + delivery
-                    </span>
-                  </span>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 border-t border-border bg-surface px-5 py-4">
-                <MdLockOutline size={16} className="text-text-secondary" />
-
-                <p className="text-[10px] leading-5 text-text-secondary">
-                  Your order details will be handled securely.
-                </p>
-              </div>
-            </aside>
           </div>
-        )}
+        </section>
       </div>
     </main>
   );
