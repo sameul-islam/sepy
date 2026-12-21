@@ -53,6 +53,12 @@ export default function ShoppingBagDrawer() {
     .sort()
     .join("|");
 
+  const itemsKey = JSON.stringify(
+    items
+      .map(({ variantId, productSlug }) => ({ variantId, productSlug }))
+      .sort((a, b) => a.variantId.localeCompare(b.variantId)),
+  );
+
   if (isOpen !== previousIsOpen) {
     setPreviousIsOpen(isOpen);
 
@@ -75,12 +81,9 @@ export default function ShoppingBagDrawer() {
     }
   };
 
-  // Load product details only when the unique product list changes.
+  // Load product details only when cart products or variants change.
   useEffect(() => {
     if (!hasHydrated || !slugKey) {
-      setProducts([]);
-      setLoading(false);
-      setLoadError(false);
       return;
     }
 
@@ -91,6 +94,11 @@ export default function ShoppingBagDrawer() {
       setLoadError(false);
 
       const uniqueSlugs = slugKey.split("|");
+
+      const cartItemRefs: Array<{
+        variantId: string;
+        productSlug: string;
+      }> = JSON.parse(itemsKey);
 
       const results = await Promise.allSettled(
         uniqueSlugs.map((slug) => getProductBySlug(slug)),
@@ -108,7 +116,7 @@ export default function ShoppingBagDrawer() {
 
       const cartProducts: CartProduct[] = [];
 
-      items.forEach((item) => {
+      cartItemRefs.forEach((item) => {
         const product = productMap.get(item.productSlug);
 
         if (!product) return;
@@ -132,7 +140,7 @@ export default function ShoppingBagDrawer() {
     return () => {
       cancelled = true;
     };
-  }, [hasHydrated, slugKey]); // Quantity changes do not trigger API requests.
+  }, [hasHydrated, slugKey, itemsKey]);
 
   // Manage focus, keyboard navigation and page scrolling.
   useEffect(() => {
