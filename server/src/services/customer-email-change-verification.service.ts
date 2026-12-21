@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import Customer from "../models/Customer.js";
 import CustomerEmailChange from "../models/CustomerEmailChange.js";
 import CustomerSession from "../models/CustomerSession.js";
+import CustomerIdentity from "../models/CustomerIdentity.js";
 
 import AppError from "../utils/AppError.js";
 
@@ -59,6 +60,16 @@ export const verifyCustomerEmailChange = async (
         throw new AppError("This email address is unavailable", 409);
       }
 
+      // Check whether the customer already has a Google identity.
+      const existingGoogleIdentity = await CustomerIdentity.findOne({
+        customerId: customer._id,
+        provider: "google",
+      }).session(session);
+
+      const googleIdentityReplacementAllowed = Boolean(
+        existingGoogleIdentity && customer.email !== emailChange.pendingEmail,
+      );
+
       // Update the customer's email and clear the pending email.
       const updatedCustomer = await Customer.updateOne(
         {
@@ -73,6 +84,7 @@ export const verifyCustomerEmailChange = async (
             email: emailChange.pendingEmail,
             pendingEmail: null,
             pendingEmailExpiresAt: null,
+            googleIdentityReplacementAllowed,
           },
         },
         {

@@ -111,17 +111,28 @@ export const authenticateGoogleCustomer = async (
       }).session(session);
 
       if (customerGoogleIdentity) {
-        // The new Google identity was not found in another customer.
-        // The verified email already matches this active customer.
+        // Google identity replacement must be explicitly authorized
+        // by a successfully verified customer email change.
+        if (!customer.googleIdentityReplacementAllowed) {
+          throw new AppError(
+            "Google identity replacement is not authorized for this account",
+            403,
+          );
+        }
+
+        // Replace the old Google identity with the new verified identity.
         customerGoogleIdentity.providerUserId = input.providerUserId;
         customerGoogleIdentity.email = input.email;
         customerGoogleIdentity.emailVerified = true;
 
         await customerGoogleIdentity.save({ session });
+
+        // Consume the one-time replacement authorization.
+        customer.googleIdentityReplacementAllowed = false;
       } else {
         // No previous Google identity exists for this customer.
         await CustomerIdentity.create(
-          [
+          [ 
             {
               customerId: customer._id,
               provider: "google",

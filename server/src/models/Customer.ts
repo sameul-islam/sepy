@@ -48,6 +48,12 @@ const customerSchema = new mongoose.Schema(
       default: null,
     },
 
+    googleIdentityReplacementAllowed: {
+      type: Boolean,
+      default: false,
+      required: true,
+    },
+
     verificationEmailLastSentAt: {
       type: Date,
       default: null,
