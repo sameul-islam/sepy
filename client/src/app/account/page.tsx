@@ -130,6 +130,18 @@ export default function AccountPage() {
     const googleReauth = searchParams.get("googleReauth");
     const reauthPurpose = searchParams.get("googleReauthPurpose");
 
+    if (!googleReauth || status === "loading") {
+      return;
+    }
+
+    if (
+      googleReauth === "success" &&
+      reauthPurpose === "change_email" &&
+      (status !== "authenticated" || !accessToken)
+    ) {
+      return;
+    }
+
     const timer = window.setTimeout(() => {
       if (googleReauth === "success" && reauthPurpose === "change_email") {
         const pendingEmail = sessionStorage.getItem(
@@ -150,16 +162,14 @@ export default function AccountPage() {
           );
         }
       }
-    }, 0);
 
-    if (searchParams.has("googleReauth")) {
       window.history.replaceState({}, "", "/account");
-    }
+    }, 0);
 
     return () => {
       window.clearTimeout(timer);
     };
-  }, []);
+  }, [status, accessToken]);
 
   function handleEditName() {
     setEditedName(customer?.name ?? "");
