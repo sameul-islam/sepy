@@ -104,19 +104,35 @@ export const authenticateGoogleCustomer = async (
         customer = newCustomer;
       }
 
-      // 4. Link Google identity to the customer.
-      await CustomerIdentity.create(
-        [
-          {
-            customerId: customer._id,
-            provider: "google",
-            providerUserId: input.providerUserId,
-            email: input.email,
-            emailVerified: true,
-          },
-        ],
-        { session },
-      );
+      // 4. Link or safely replace the customer's Google identity.
+      const customerGoogleIdentity = await CustomerIdentity.findOne({
+        customerId: customer._id,
+        provider: "google",
+      }).session(session);
+
+      if (customerGoogleIdentity) {
+        // The new Google identity was not found in another customer.
+        // The verified email already matches this active customer.
+        customerGoogleIdentity.providerUserId = input.providerUserId;
+        customerGoogleIdentity.email = input.email;
+        customerGoogleIdentity.emailVerified = true;
+
+        await customerGoogleIdentity.save({ session });
+      } else {
+        // No previous Google identity exists for this customer.
+        await CustomerIdentity.create(
+          [
+            {
+              customerId: customer._id,
+              provider: "google",
+              providerUserId: input.providerUserId,
+              email: input.email,
+              emailVerified: true,
+            },
+          ],
+          { session },
+        );
+      }
 
       // 5. Update login timestamp.
       customer.lastLoginAt = now;
