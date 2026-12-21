@@ -87,7 +87,6 @@ export default async function ProductPage({ params }: ProductPageProps) {
     unisex: "Unisex",
   }[product.audience];
 
-
   return (
     <main
       className="
@@ -110,7 +109,9 @@ export default async function ProductPage({ params }: ProductPageProps) {
           Home
         </Link>
 
-        <span aria-hidden="true"><MdArrowRight size={18}/></span>
+        <span aria-hidden="true">
+          <MdArrowRight size={18} />
+        </span>
 
         <Link
           href="/products"
@@ -119,7 +120,9 @@ export default async function ProductPage({ params }: ProductPageProps) {
           Shop
         </Link>
 
-        <span aria-hidden="true"><MdArrowRight size={18}/></span>
+        <span aria-hidden="true">
+          <MdArrowRight size={18} />
+        </span>
 
         <Link
           href={`/products?category=${encodeURIComponent(product.category.slug)}`}
@@ -128,7 +131,9 @@ export default async function ProductPage({ params }: ProductPageProps) {
           {product.category.name}
         </Link>
 
-        <span aria-hidden="true"><MdArrowRight size={18}/></span>
+        <span aria-hidden="true">
+          <MdArrowRight size={18} />
+        </span>
 
         <span className="text-text-primary" aria-current="page">
           {product.name}
@@ -171,7 +176,10 @@ export default async function ProductPage({ params }: ProductPageProps) {
             {product.name}
           </h1>
 
-          <ProductVariantSelector variants={product.variants} />
+          <ProductVariantSelector
+            variants={product.variants}
+            productSlug={product.slug}
+          />
         </section>
       </div>
     </main>

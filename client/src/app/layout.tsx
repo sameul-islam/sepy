@@ -4,6 +4,7 @@ import "./globals.css";
 import Header from "@/components/site/navbar/Header";
 import Footer from "@/components/site/Footer";
 import { CustomerAuthProvider } from "@/context/customer-auth-context";
+import CartHydration from "@/components/cart/CartHydration";
 
 const displayFont = Cormorant_Garamond({
   variable: "--font-sepy-display",
@@ -33,6 +34,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col">
         <CustomerAuthProvider>
+          <CartHydration/>
           <Header />
           {children}
           <Footer />
