@@ -123,7 +123,9 @@ export default function FilterDrawer({
           aria-label="Close filters"
           tabIndex={-1}
           onClick={beginClose}
-          className={`sepy-filter-motion fixed inset-0 z-100 h-dvh w-full cursor-default bg-black/40 ${
+          className={`sepy-filter-motion fixed inset-0 z-100 h-dvh w-full bg-black/40 ${
+            isClosing ? "" : "sepy-drawer-dismiss-cursor"
+          } ${
             isClosing
               ? "animate-[sepy-filter-fade-out_320ms_ease-in_forwards]"
               : "animate-[sepy-filter-fade-in_320ms_ease-out]"

@@ -240,7 +240,9 @@ export default function ShoppingBagDrawer() {
           aria-label="Close shopping bag"
           tabIndex={-1}
           onClick={beginClose}
-          className={`sepy-bag-motion fixed inset-0 z-100 cursor-default bg-black/40 ${
+          className={`sepy-bag-motion fixed inset-0 z-100 bg-black/40 ${
+            isClosing ? "" : "sepy-drawer-dismiss-cursor"
+          } ${
             isClosing
               ? "animate-[sepy-bag-fade-out_320ms_ease-in_forwards]"
               : "animate-[sepy-bag-fade-in_320ms_ease-out]"

@@ -101,7 +101,7 @@ export default function NavigationDrawer({
         aria-label="Close navigation"
         onClick={handleClose}
         tabIndex={isOpen ? 0 : -1}
-        className={`fixed inset-0 z-40 bg-black/40 transition-opacity duration-500 ${
+        className={`${isOpen ? "sepy-drawer-dismiss-cursor" : ""} fixed inset-0 z-40 bg-black/40 transition-opacity duration-500 ${
           isOpen
             ? "pointer-events-auto opacity-100"
             : "pointer-events-none opacity-0"
