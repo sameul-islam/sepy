@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
+import type { ReactNode } from "react";
 import { Cormorant_Garamond, Manrope } from "next/font/google";
 import "./globals.css";
-import Header from "@/components/site/navbar/Header";
-import Footer from "@/components/site/Footer";
 import { CustomerAuthProvider } from "@/context/customer-auth-context";
 import CartHydration from "@/components/cart/CartHydration";
 
@@ -25,7 +24,11 @@ export const metadata: Metadata = {
     "SEPY — a modern fashion and lifestyle brand where style meets performance and you.",
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function RootLayout({
+  children,
+}: Readonly<{
+  children: ReactNode;
+}>) {
   return (
     <html
       lang="en"
@@ -34,10 +37,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-full flex flex-col">
         <CustomerAuthProvider>
-          <CartHydration/>
-          <Header />
+          <CartHydration />
           {children}
-          <Footer />
         </CustomerAuthProvider>
       </body>
     </html>
