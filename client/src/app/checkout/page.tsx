@@ -2,6 +2,9 @@
 
 import { useEffect, useMemo, useState } from "react";
 
+import Image from "next/image";
+import Link from "next/link";
+
 import { getProductBySlug } from "@/lib/api";
 import { useCartStore } from "@/stores/cart-store";
 
@@ -15,6 +18,7 @@ import {
   CheckoutError,
   CheckoutLoading,
 } from "@/components/checkout/CheckoutStates";
+import { MdOutlineArrowRight } from "react-icons/md";
 
 export default function CheckoutPage() {
   const items = useCartStore((state) => state.items);
@@ -140,6 +144,33 @@ export default function CheckoutPage() {
 
   return (
     <main className="min-h-dvh w-full bg-white">
+      {/* Mobile Checkout Header */}
+      <header className="bg-white px-5 pb-5 pt-8 lg:hidden">
+        <div className="flex flex-col items-center justify-center text-center">
+          <Link
+            href="/"
+            aria-label="SEPY home"
+            className="inline-flex items-center"
+          >
+            <Image
+              src="/images/brand/sepy-symbol.png"
+              alt="SEPY"
+              width={240}
+              height={60}
+              priority
+              className="h-auto w-35.5 md:w-40"
+            />
+          </Link>
+
+          <div className="mt-3 flex items-center justify-center gap-0.5 text-xs font-bold">
+            <p>Information</p>
+            <MdOutlineArrowRight size={18} />
+            <p>Address</p>
+            <MdOutlineArrowRight size={18} />
+            <p>PlaceOrder</p>
+          </div>
+        </div>
+      </header>
       <div className="mx-auto grid min-h-dvh w-full grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(390px,0.85fr)]">
         <OrderSummary products={products} subtotal={subtotal} />
 

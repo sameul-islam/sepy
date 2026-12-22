@@ -21,7 +21,7 @@ export default function OrderSummary({
   const itemCount = products.reduce((total, item) => total + item.quantity, 0);
 
   return (
-    <aside className="order-1 min-w-0 bg-[#f5f5f3] px-5 py-5 lg:order-2 lg:min-h-screen lg:px-10 lg:py-12">
+    <aside className="order-1 min-w-0 bg-[#F5F5F4] px-5 py-5 lg:order-2 lg:min-h-screen lg:px-10 lg:py-12">
       <div className="mx-auto max-w-110 lg:ml-0 lg:mr-auto lg:sticky lg:top-12">
         <button
           type="button"
@@ -31,29 +31,48 @@ export default function OrderSummary({
           className="flex w-full items-center gap-3 text-left lg:hidden"
         >
           <div className="flex min-w-0 flex-1 items-center gap-3">
-            <div className="flex shrink-0 items-center pl-1">
-              {products.slice(0, 3).map((item, index) => (
-                <div
-                  key={item.variant._id}
-                  className="relative -ml-1.5 size-11 overflow-hidden rounded-sm border-2 border-[#f5f5f3] bg-white"
-                  style={{ zIndex: 3 - index }}
-                >
-                  {item.product.images[0] && (
+            <div className="flex h-12 w-15 shrink-0 items-center">
+              {products.length === 1 ? (
+                <div className="relative size-11 overflow-hidden rounded-sm border-2 border-[#f5f5f3] bg-white">
+                  {products[0].product.images[0] && (
                     <Image
-                      src={item.product.images[0].url}
-                      alt={item.product.images[0].alt || item.product.name}
+                      src={products[0].product.images[0].url}
+                      alt={
+                        products[0].product.images[0].alt ||
+                        products[0].product.name
+                      }
                       fill
                       sizes="44px"
                       className="object-cover"
                     />
                   )}
                 </div>
-              ))}
-
-              {products.length > 3 && (
-                <span className="-ml-1 flex size-11 items-center justify-center rounded-sm border-2 border-[#f5f5f3] bg-white text-[11px] font-semibold">
-                  +{products.length - 3}
-                </span>
+              ) : (
+                <div className="relative h-12 w-15">
+                  {products.slice(0, 3).map((item, index) => (
+                    <div
+                      key={item.variant._id}
+                      className="absolute top-0 size-11 overflow-hidden rounded-sm border-[3px] border-white bg-white shadow-sm"
+                      style={{
+                        left: `${index * 7}px`,
+                        zIndex: index + 1,
+                        transform: `rotate(${
+                          index === 0 ? -12 : index === 1 ? 10 : 0
+                        }deg)`,
+                      }}
+                    >
+                      {item.product.images[0] && (
+                        <Image
+                          src={item.product.images[0].url}
+                          alt={item.product.images[0].alt || item.product.name}
+                          fill
+                          sizes="44px"
+                          className="object-cover"
+                        />
+                      )}
+                    </div>
+                  ))}
+                </div>
               )}
             </div>
 
@@ -143,14 +162,18 @@ export default function OrderSummary({
 
               <div className="mt-5 space-y-3 border-t border-[#deded8] pt-5">
                 <div className="flex items-center justify-between text-[12px]">
-                  <span className="text-text-secondary font-bold">Subtotal</span>
+                  <span className="text-text-secondary font-bold">
+                    Subtotal
+                  </span>
                   <span className="font-semibold tabular-nums">
                     {formatPrice(subtotal)}
                   </span>
                 </div>
 
                 <div className="flex items-center justify-between gap-4 text-[12px]">
-                  <span className="text-text-secondary font-bold">Delivery Charge</span>
+                  <span className="text-text-secondary font-bold">
+                    Delivery Charge
+                  </span>
                   <span className="text-right text-[11px] font-semibold">
                     To be confirmed
                   </span>
