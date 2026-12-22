@@ -10,16 +10,14 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import {
-  MdClose,
-  MdDeleteOutline,
-  MdArrowForward,
-  MdArrowBack,
-} from "react-icons/md";
+import { MdDeleteOutline } from "react-icons/md";
 
 import { getProductBySlug } from "@/lib/api";
 import type { ProductDetail, ProductVariant } from "@/lib/api-types";
 import { useCartStore } from "@/stores/cart-store";
+import { GrClose } from "react-icons/gr";
+import { FaOpencart } from "react-icons/fa6";
+import { AiOutlineMinus, AiOutlinePlus } from "react-icons/ai";
 
 type CartProduct = {
   product: ProductDetail;
@@ -268,33 +266,25 @@ export default function ShoppingBagDrawer() {
             : isClosing
               ? "animate-[sepy-bag-slide-out_700ms_cubic-bezier(0.22,1,0.36,1)_forwards]"
               : "animate-[sepy-bag-slide-in_700ms_cubic-bezier(0.22,1,0.36,1)]"
-        } inset-x-0 bottom-0 h-dvh w-full md:inset-y-0 md:left-auto md:right-0 md:h-dvh md:max-w-130`}
+        } inset-x-0 bottom-0 h-dvh w-full md:inset-y-0 md:left-auto md:right-0 md:h-dvh md:max-w-150`}
       >
         {/* Header */}
-        <header className="flex shrink-0 items-center justify-between border-b border-border px-5 py-5 sm:px-7">
-          <div>
-            <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-text-muted">
-              SEPY
-            </p>
-
-            <h2 className="mt-1 text-xl font-bold text-text-primary">
-              Your Shopping Bag
-            </h2>
-          </div>
+        <header className="flex shrink-0 items-center justify-between border-b border-border px-5 py-3 sm:px-7">
+          <h2 className="text-xl font-semibold text-text-primary">Your Bag</h2>
 
           <button
             ref={closeButtonRef}
             type="button"
             onClick={beginClose}
             aria-label="Close shopping bag"
-            className="flex size-10 cursor-pointer items-center justify-center rounded-full border border-border transition-colors hover:bg-black/4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-primary"
+            className="flex size-10 cursor-pointer items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-text-primary"
           >
-            <MdClose size={23} aria-hidden="true" />
+            <GrClose size={23} aria-hidden="true" />
           </button>
         </header>
 
         {/* Scrollable Content */}
-        <div className="sepy-scrollbar-hidden min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-5 sm:px-7">
+        <div className="sepy-scrollbar-hidden min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-5 sm:px-7">
           {!hasHydrated || loading ? (
             <div
               role="status"
@@ -303,40 +293,46 @@ export default function ShoppingBagDrawer() {
               Loading your bag...
             </div>
           ) : items.length === 0 ? (
-            <div className="flex min-h-[55vh] flex-col items-center justify-center text-center">
-              <h3 className="font-display text-3xl font-medium text-text-primary">
+            <div className="flex min-h-[65vh] flex-col items-center justify-center px-2 text-center">
+              <FaOpencart
+                size={80}
+                strokeWidth={2.5}
+                aria-hidden="true"
+                className="text-text-primary"
+              />
+
+              <h3 className="mt-7 text-xl font-extrabold text-text-primary">
                 Your Bag Is Empty
               </h3>
 
-              <p className="mt-3 max-w-xs text-sm leading-6 text-text-secondary">
-                Discover something you love and add it to your bag.
+              <p className="mt-2 text-sm font-bold text-text-secondary">
+                There are no products in your bag
               </p>
 
-              <button
-                type="button"
-                onClick={beginClose}
-                className="mt-7 inline-flex min-h-12 items-center gap-2 bg-text-primary px-7 text-xs font-semibold uppercase tracking-[0.12em] text-white transition-colors hover:bg-accent"
-              >
-                Continue Shopping
-                <MdArrowForward size={17} />
-              </button>
+              <div className="mt-8 grid w-full max-w-3xs gap-3">
+                <Link
+                  href="/products?department=men"
+                  onClick={beginClose}
+                  className="flex min-h-13 items-center justify-center border border-text-primary bg-text-primary px-3 text-xs font-bold uppercase tracking-[0.08em] text-white transition-colors hover:bg-accent hover:border-accent"
+                >
+                  Shop Mens
+                </Link>
+
+                <Link
+                  href="/products?department=women"
+                  onClick={beginClose}
+                  className="flex min-h-13 items-center justify-center border border-text-primary bg-text-primary px-3 text-xs font-bold uppercase tracking-[0.08em] text-white transition-colors hover:bg-accent hover:border-accent"
+                >
+                  Shop Womens
+                </Link>
+              </div>
             </div>
           ) : (
             <>
-              <div className="mb-5 flex items-center justify-between">
-                <p className="text-xs text-text-secondary">
-                  {items.reduce((total, item) => total + item.quantity, 0)}{" "}
-                  {items.reduce((total, item) => total + item.quantity, 0) === 1
-                    ? "item"
-                    : "items"}{" "}
-                  in your bag
-                </p>
-              </div>
-
               {loadError && (
                 <div
                   role="alert"
-                  className="mb-5 border border-border bg-black/3 px-4 py-3 text-xs leading-5 text-text-secondary"
+                  className="mb-5 border border-border bg-black/3 px-4 py-3 text-xs leading-5 text-text-secondary font-semibold"
                 >
                   Some product information could not be loaded. Please try
                   again.
@@ -360,7 +356,7 @@ export default function ShoppingBagDrawer() {
                             Product unavailable
                           </p>
 
-                          <p className="mt-1 text-xs text-text-secondary">
+                          <p className="mt-1 text-xs text-text-secondary font-medium">
                             This item could not be verified.
                           </p>
                         </div>
@@ -416,7 +412,7 @@ export default function ShoppingBagDrawer() {
                               {product.name}
                             </Link>
 
-                            <div className="mt-2 space-y-1 text-xs text-text-secondary">
+                            <div className="mt-2 space-y-1 text-xs text-text-secondary font-medium">
                               {variant.color && (
                                 <p className="capitalize">
                                   Color: {variant.color}
@@ -439,7 +435,7 @@ export default function ShoppingBagDrawer() {
                         )}
 
                         {!unavailable && item.quantity > stock && (
-                          <p className="mt-2 text-xs text-red-700">
+                          <p className="mt-2 text-xs font-medium text-red-700">
                             Only {stock} available. Please update quantity.
                           </p>
                         )}
@@ -457,12 +453,12 @@ export default function ShoppingBagDrawer() {
                                   stock,
                                 )
                               }
-                              className="flex h-full w-9 items-center justify-center text-text-primary transition-colors hover:bg-black/4 disabled:cursor-not-allowed disabled:opacity-30"
+                              className="flex h-full w-9 items-center justify-center text-black transition-colors hover:bg-black/4 disabled:cursor-not-allowed disabled:opacity-30"
                             >
-                              −
+                              <AiOutlineMinus size={16} />
                             </button>
 
-                            <span className="min-w-8 text-center text-xs font-semibold text-text-primary">
+                            <span className="min-w-8 text-center text-xs font-bold text-black">
                               {item.quantity}
                             </span>
 
@@ -477,9 +473,9 @@ export default function ShoppingBagDrawer() {
                                   stock,
                                 )
                               }
-                              className="flex h-full w-9 items-center justify-center text-text-primary transition-colors hover:bg-black/4 disabled:cursor-not-allowed disabled:opacity-30"
+                              className="flex h-full w-9 items-center justify-center text-black transition-colors hover:bg-black/4 disabled:cursor-not-allowed disabled:opacity-30"
                             >
-                              +
+                              <AiOutlinePlus size={16} />
                             </button>
                           </div>
 
@@ -487,7 +483,7 @@ export default function ShoppingBagDrawer() {
                             type="button"
                             onClick={() => removeItem(item.variantId)}
                             aria-label={`Remove ${product.name} from bag`}
-                            className="flex cursor-pointer items-center gap-1 text-xs text-text-secondary transition-colors hover:text-text-primary"
+                            className="flex cursor-pointer items-center gap-1 text-xs font-semibold text-text-secondary transition-colors hover:text-text-primary"
                           >
                             <MdDeleteOutline size={17} />
                             Remove
@@ -506,20 +502,22 @@ export default function ShoppingBagDrawer() {
         {hasHydrated && items.length > 0 && (
           <footer className="shrink-0 border-t border-border bg-white px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-5 sm:px-7">
             <div className="mb-4 flex items-center justify-between gap-4">
-              <span className="text-sm text-text-secondary">Subtotal</span>
+              <span className="text-sm font-bold text-text-primary">
+                Subtotal
+              </span>
 
               <span className="text-base font-bold text-text-primary">
                 {formatPrice(subtotal)}
               </span>
             </div>
 
-            <p className="mb-5 text-[11px] leading-5 text-text-secondary">
+            <p className="mb-5 text-[11px] leading-5 text-text-secondary font-bold">
               Delivery charges and applicable discounts will be calculated
               during checkout.
             </p>
 
             {hasUnavailableItems && (
-              <p className="mb-3 text-xs leading-5 text-red-700">
+              <p className="mb-3 text-xs font-semibold leading-5 text-red-700">
                 Please remove unavailable items or correct their quantities
                 before checkout.
               </p>
@@ -529,19 +527,9 @@ export default function ShoppingBagDrawer() {
               type="button"
               disabled={!canCheckout}
               onClick={handleCheckout}
-              className="flex min-h-12 w-full items-center justify-center gap-2 bg-text-primary px-6 text-xs font-semibold uppercase tracking-[0.14em] text-white transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:bg-black/30"
+              className="min-h-13 w-full bg-text-primary px-6 text-xs font-bold uppercase tracking-[0.14em] text-white transition-colors hover:bg-accent disabled:cursor-not-allowed disabled:bg-black/30 cursor-pointer"
             >
-              Proceed to Checkout
-              <MdArrowForward size={17} />
-            </button>
-
-            <button
-              type="button"
-              onClick={beginClose}
-              className="mt-4 flex min-h-9 w-full items-center justify-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-text-secondary transition-colors hover:text-text-primary"
-            >
-              <MdArrowBack size={16} />
-              Continue Shopping
+              Checkout
             </button>
           </footer>
         )}
