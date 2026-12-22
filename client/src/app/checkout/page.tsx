@@ -139,8 +139,8 @@ export default function CheckoutPage() {
   }
 
   return (
-    <main className="fixed inset-0 z-100 h-dvh overflow-y-auto bg-white">
-      <div className="mx-auto grid min-h-screen w-full max-w-[1600px] grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(390px,0.85fr)]">
+    <main className="min-h-dvh w-full bg-white">
+      <div className="mx-auto grid min-h-dvh w-full grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(390px,0.85fr)]">
         <OrderSummary products={products} subtotal={subtotal} />
 
         <CheckoutForm />
