@@ -59,8 +59,8 @@ export default function CheckoutForm() {
   const upazilaOptions = toOptions(upazilas);
 
   return (
-    <section className="order-2 min-w-0 bg-white px-5 pb-12 pt-8 sm:py-14 lg:order-1 lg:py-16 ">
-      <div className="mx-auto w-full max-w-130">
+    <section className="order-2 min-w-0 bg-white px-5 pb-12 pt-8 lg:order-1 lg:px-10 lg:py-12 ">
+      <div className="mx-auto w-full max-w-130 lg:ml-auto lg:mr-0">
         <header className="mb-11 text-center items-center justify-center">
           <Link
             href="/"

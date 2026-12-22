@@ -21,8 +21,8 @@ export default function OrderSummary({
   const itemCount = products.reduce((total, item) => total + item.quantity, 0);
 
   return (
-    <aside className="order-1 min-w-0 bg-[#f5f5f3] px-5 py-5 lg:order-2 lg:min-h-screen lg:py-16">
-      <div className="mx-auto max-w-110 lg:sticky lg:top-12">
+    <aside className="order-1 min-w-0 bg-[#f5f5f3] px-5 py-5 lg:order-2 lg:min-h-screen lg:px-10 lg:py-12">
+      <div className="mx-auto max-w-110 lg:ml-0 lg:mr-auto lg:sticky lg:top-12">
         <button
           type="button"
           aria-expanded={expanded}
