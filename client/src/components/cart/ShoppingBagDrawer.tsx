@@ -66,10 +66,8 @@ export default function ShoppingBagDrawer() {
   }
 
   const beginClose = useCallback(() => {
-    if (isClosing) return;
-
     setIsClosing(true);
-  }, [isClosing]);
+  }, []);
 
   const handleAnimationEnd = (event: AnimationEvent<HTMLElement>) => {
     if (event.target !== event.currentTarget) return;
@@ -285,7 +283,7 @@ export default function ShoppingBagDrawer() {
 
         {/* Scrollable Content */}
         <div className="sepy-scrollbar-hidden min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-5 sm:px-7">
-          {!hasHydrated || loading ? (
+          {!hasHydrated ? (
             <div
               role="status"
               className="flex min-h-40 items-center justify-center text-sm text-text-secondary"
@@ -326,6 +324,13 @@ export default function ShoppingBagDrawer() {
                   Shop Womens
                 </Link>
               </div>
+            </div>
+          ) : loading && products.length === 0 ? (
+            <div
+              role="status"
+              className="flex min-h-40 items-center justify-center text-sm text-text-secondary"
+            >
+              Loading your bag...
             </div>
           ) : (
             <>
