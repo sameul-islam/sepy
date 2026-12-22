@@ -361,3 +361,34 @@ input[type="search"]:focus-visible {
   outline-offset: 0;
   box-shadow: none;
 }
+
+/* ================================
+   SEPY — Premium Checkout Controls
+   ================================ */
+
+.sepy-checkout-control,
+.sepy-checkout-select {
+  font-family: var(--font-sepy-sans), sans-serif;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.sepy-checkout-control::placeholder {
+  color: #a0a098;
+  opacity: 1;
+}
+
+.sepy-checkout-control:focus-visible,
+.sepy-checkout-select:focus-visible {
+  outline: none;
+}
+
+.sepy-checkout-control:disabled,
+.sepy-checkout-select:disabled {
+  cursor: not-allowed;
+}
+
+.sepy-checkout-control::selection {
+  background: #252520;
+  color: #ffffff;
+}

@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 export function CheckoutLoading() {
   return (
     <main className="flex min-h-dvh w-full items-center justify-center bg-white">
@@ -21,12 +23,12 @@ export function CheckoutEmpty() {
         <p className="mt-3 text-sm text-text-secondary">
           Add some products to your bag before checkout.
         </p>
-        <a
+        <Link
           href="/products"
           className="mt-6 inline-flex min-h-11 items-center justify-center bg-text-primary px-7 text-xs font-semibold uppercase tracking-wider text-white transition-opacity hover:opacity-90"
         >
           Continue Shopping
-        </a>
+        </Link>
       </div>
     </main>
   );
@@ -40,12 +42,12 @@ export function CheckoutError({ message }: { message: string }) {
           Unable to prepare your order
         </h1>
         <p className="mt-3 text-sm leading-6 text-text-secondary">{message}</p>
-        <a
+        <Link
           href="/products"
           className="mt-6 inline-flex min-h-11 items-center justify-center bg-text-primary px-7 text-xs font-semibold uppercase tracking-wider text-white transition-opacity hover:opacity-90"
         >
           Continue Shopping
-        </a>
+        </Link>
       </div>
     </main>
   );
