@@ -4,7 +4,6 @@ import { useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
-  MdArrowForward,
   MdInfoOutline,
   MdLocationPin,
   MdOutlineArrowRight,
@@ -18,7 +17,6 @@ import CheckoutSelect from "./CheckoutSelect";
 import type { CheckoutOption } from "./CheckoutSelect";
 
 import hierarchy from "@/data/bangladesh/hierarchy.json";
-import { RiSecurePaymentLine } from "react-icons/ri";
 
 type LocationItem = {
   id: string;

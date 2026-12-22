@@ -3,7 +3,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { FiSearch } from "react-icons/fi";
 
-import { MdCheck, MdExpandMore, MdSearch } from "react-icons/md";
+import { MdCheck, MdExpandMore } from "react-icons/md";
 
 export type CheckoutOption = {
   value: string;
