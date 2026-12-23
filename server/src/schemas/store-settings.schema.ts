@@ -47,7 +47,11 @@ const welcomeOfferSchema = z
       });
     }
 
-    if (value.discountType === "percentage" && value.maximumDiscount === null) {
+    if (
+      value.enabled &&
+      value.discountType === "percentage" &&
+      value.maximumDiscount === null
+    ) {
       ctx.addIssue({
         code: "custom",
         path: ["maximumDiscount"],
