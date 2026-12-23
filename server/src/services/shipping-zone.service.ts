@@ -151,8 +151,10 @@ export const updateShippingZone = async (
     throw new AppError("Shipping zone not found.", 404);
   }
 
-  if (input.coverage) {
+  if (input.coverage !== undefined) {
     await validateCoverage(input.coverage);
+  } else if (input.isActive === true) {
+    await validateCoverage(existingZone.coverage);
   }
 
   const updates: Record<string, unknown> = {

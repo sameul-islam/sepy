@@ -6,6 +6,8 @@ import type {
   UpdateGeographyInput,
 } from "../schemas/admin-geography.schema.js";
 
+import ShippingZone from "../models/ShippingZone.js";
+
 export const getAdminGeography = async (query: AdminGeographyListQuery) => {
   const { search, level, parentCode, isActive, page, limit, sort } = query;
 
@@ -118,6 +120,20 @@ export const updateGeographyArea = async (
     if (activeChild) {
       throw new AppError(
         "Deactivate the child areas before deactivating this area.",
+        409,
+      );
+    }
+  }
+
+  // Prevent deactivating an area assigned to a shipping zone.
+  if (input.isActive === false) {
+    const assignedZone = await ShippingZone.exists({
+      "coverage.areaCode": normalizedCode,
+    });
+
+    if (assignedZone) {
+      throw new AppError(
+        "This geography area is assigned to a shipping zone. Remove it from the shipping zone before deactivating it.",
         409,
       );
     }
