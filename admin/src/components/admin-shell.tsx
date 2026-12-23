@@ -16,6 +16,7 @@ import {
   LuDatabase,
   LuSettings2,
   LuMap,
+  LuTruck,
 } from "react-icons/lu";
 import { MdArrowRight } from "react-icons/md";
 import { RiCloseLargeLine } from "react-icons/ri";
@@ -70,6 +71,11 @@ const activeNavigation = [
     label: "Geography",
     href: "/geography",
     icon: LuMap,
+  },
+  {
+    label: "Shipping Zones",
+    href: "/shipping-zones",
+    icon: LuTruck,
   },
   {
     label: "Store Settings",
