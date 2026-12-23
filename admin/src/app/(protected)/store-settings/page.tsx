@@ -9,9 +9,10 @@ import {
   LuLoaderCircle,
   LuRefreshCw,
   LuSave,
-  LuSettings2,
   LuTruck,
 } from "react-icons/lu";
+
+import CustomSelect from "@/components/ui/custom-select";
 
 type StoreSettings = {
   delivery: {
@@ -490,8 +491,8 @@ export default function StoreSettingsPage() {
                 <div>
                   <h2 className="text-base font-bold">Welcome Offer</h2>
                   <p className="mt-1 text-xs leading-5 text-[#85857e]">
-                    Configure an incentive for a registered customer's first
-                    qualifying successful order.
+                    Configure an incentive for a registered Customer&apos;s
+                    first qualifying successful order.
                   </p>
                 </div>
               </div>
@@ -509,21 +510,20 @@ export default function StoreSettingsPage() {
             </div>
 
             <div className="mt-6 grid gap-5 sm:grid-cols-2">
-              <Field
+              <CustomSelect
                 label="Discount type"
-                description="Choose whether the welcome offer uses a percentage or fixed discount."
-              >
-                <select
-                  value={offer.discountType}
-                  onChange={(event) =>
-                    updateWelcomeOffer("discountType", event.target.value)
-                  }
-                  className={inputClass}
-                >
-                  <option value="percentage">Percentage discount</option>
-                  <option value="fixed">Fixed amount discount</option>
-                </select>
-              </Field>
+                value={offer.discountType}
+                options={[
+                  { label: "Percentage discount", value: "percentage" },
+                  { label: "Fixed amount discount", value: "fixed" },
+                ]}
+                onChange={(value) =>
+                  updateWelcomeOffer(
+                    "discountType",
+                    value === "fixed" ? "fixed" : "percentage",
+                  )
+                }
+              />
 
               <Field
                 label={

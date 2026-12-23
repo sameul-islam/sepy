@@ -201,6 +201,7 @@ export const createVariant = async (input: CreateVariantRequestInput) => {
             color: input.color,
             price: input.price,
             compareAtPrice: input.compareAtPrice,
+            weightGrams: input.weightGrams,
             stock: input.stock,
             isActive: true,
           },

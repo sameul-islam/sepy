@@ -40,6 +40,13 @@ export const updateVariantSchema = z
 
         compareAtPrice: z.number().finite().positive().nullable().optional(),
 
+        weightGrams: z
+          .number()
+          .int()
+          .positive()
+          .max(Number.MAX_SAFE_INTEGER)
+          .optional(),
+
         stock: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).optional(),
 
         isActive: z.boolean().optional(),
@@ -108,6 +115,13 @@ export const createVariantSchema = z
         price: z.number().finite().positive(),
 
         compareAtPrice: z.number().finite().positive().optional(),
+
+        weightGrams: z
+          .number()
+          .int()
+          .positive()
+          .max(Number.MAX_SAFE_INTEGER)
+          .optional(),
 
         stock: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).default(0),
       })

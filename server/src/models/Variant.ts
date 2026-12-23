@@ -31,6 +31,16 @@ const variantSchema = new mongoose.Schema(
       maxlength: 60,
     },
 
+    weightGrams: {
+      type: Number,
+      min: 1,
+      validate: {
+        validator: (value: number | undefined) =>
+          value === undefined || (Number.isSafeInteger(value) && value > 0),
+        message: "Weight must be a positive integer in grams",
+      },
+    },
+
     price: {
       type: Number,
       required: true,
