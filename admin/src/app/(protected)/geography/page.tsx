@@ -570,7 +570,7 @@ export default function GeographyPage() {
       <section className="space-y-4 rounded-2xl border border-[#e5e5e0] bg-white p-4 sm:p-5 md:p-8">
         <form
           onSubmit={handleSearch}
-          className="flex flex-col gap-3 lg:flex-row"
+          className="flex flex-col items-center gap-3 lg:flex-row"
         >
           <div className="flex min-w-0 flex-1 gap-2">
             <div className="relative min-w-0 flex-1">

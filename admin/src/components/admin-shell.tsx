@@ -15,6 +15,7 @@ import {
   LuUsers,
   LuDatabase,
   LuSettings2,
+  LuMap,
 } from "react-icons/lu";
 import { MdArrowRight } from "react-icons/md";
 import { RiCloseLargeLine } from "react-icons/ri";
@@ -64,6 +65,11 @@ const activeNavigation = [
     label: "Database Maintenance",
     href: "/database-maintenance",
     icon: LuDatabase,
+  },
+  {
+    label: "Geography",
+    href: "/geography",
+    icon: LuMap,
   },
   {
     label: "Store Settings",
