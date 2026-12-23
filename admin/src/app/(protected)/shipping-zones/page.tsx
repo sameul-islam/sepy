@@ -2,10 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  LuArrowLeft,
   LuCheck,
-  LuChevronDown,
-  LuChevronRight,
   LuCirclePlus,
   LuGlobe,
   LuLoaderCircle,
@@ -16,6 +13,8 @@ import {
   LuTruck,
   LuX,
 } from "react-icons/lu";
+
+import CustomSelect from "@/components/ui/custom-select";
 
 type GeographyLevel =
   | "division"
@@ -107,19 +106,6 @@ const EMPTY_FORM: ZoneForm = {
 const INPUT_CLASS =
   "h-11 w-full rounded-lg border border-[#e5e5e0] bg-white px-3 text-sm font-medium outline-none transition-colors focus:border-[#777] disabled:bg-[#f7f7f5]";
 
-function getErrorMessage(result: unknown, fallback: string) {
-  if (
-    typeof result === "object" &&
-    result !== null &&
-    "message" in result &&
-    typeof result.message === "string"
-  ) {
-    return result.message;
-  }
-
-  return fallback;
-}
-
 async function readResponse<T>(response: Response): Promise<T> {
   let result: ApiResponse<T>;
 
@@ -131,7 +117,7 @@ async function readResponse<T>(response: Response): Promise<T> {
 
   if (response.status === 401) {
     window.location.replace(
-      `/session/refresh?returnTo=${encodeURIComponent("/shipping-zones")}`,
+      `/session/refresh?returnTo=${encodeURIComponent("/shipping-zone")}`,
     );
     throw new Error("Authentication required.");
   }
@@ -250,7 +236,7 @@ export default function ShippingZonesPage() {
     if (search) params.set("search", search);
     if (status) params.set("isActive", status);
 
-    const response = await fetch(`/api/admin/shipping-zones?${params}`, {
+    const response = await fetch(`/api/admin/shipping-zone?${params}`, {
       credentials: "same-origin",
       cache: "no-store",
       headers: { Accept: "application/json" },
@@ -335,13 +321,14 @@ export default function ShippingZonesPage() {
   useEffect(() => {
     let cancelled = false;
 
-    Promise.all([loadZones(), loadAreas()])
+    Promise.resolve()
+      .then(() => loadZones())
       .catch((err: unknown) => {
         if (!cancelled) {
           setError(
             err instanceof Error
               ? err.message
-              : "Unable to load shipping zone data.",
+              : "Unable to load shipping zones.",
           );
         }
       })
@@ -352,7 +339,27 @@ export default function ShippingZonesPage() {
     return () => {
       cancelled = true;
     };
-  }, [loadZones, loadAreas, refreshKey]);
+  }, [loadZones, refreshKey]);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    Promise.resolve()
+      .then(() => loadAreas())
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Unable to load Bangladesh geography.",
+          );
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [loadAreas]);
 
   const divisions = useMemo(
     () =>
@@ -373,6 +380,24 @@ export default function ShippingZonesPage() {
         )
         .sort((a, b) => a.sortOrder - b.sortOrder),
     [areas, selectedDivision],
+  );
+
+  const divisionOptions = useMemo(
+    () =>
+      divisions.map((area) => ({
+        label: area.name.en,
+        value: area.code,
+      })),
+    [divisions],
+  );
+
+  const districtOptions = useMemo(
+    () =>
+      districts.map((area) => ({
+        label: area.name.en,
+        value: area.code,
+      })),
+    [districts],
   );
 
   const selectableAreas = useMemo(
@@ -430,7 +455,7 @@ export default function ShippingZonesPage() {
     setNotice("");
 
     try {
-      const response = await fetch(`/api/admin/shipping-zones/${zone._id}`, {
+      const response = await fetch(`/api/admin/shipping-zone/${zone._id}`, {
         cache: "no-store",
       });
 
@@ -560,8 +585,8 @@ export default function ShippingZonesPage() {
     try {
       const response = await fetch(
         editingId
-          ? `/api/admin/shipping-zones/${editingId}`
-          : "/api/admin/shipping-zones",
+          ? `/api/admin/shipping-zone/${editingId}`
+          : "/api/admin/shipping-zone",
         {
           method: editingId ? "PATCH" : "POST",
           credentials: "same-origin",
@@ -595,10 +620,6 @@ export default function ShippingZonesPage() {
       setSaving(false);
     }
   }
-
-  const selectedDivisionName = divisions.find(
-    (item) => item.code === selectedDivision,
-  )?.name.en;
 
   const selectedDistrictName = districts.find(
     (item) => item.code === selectedDistrict,
@@ -778,43 +799,29 @@ export default function ShippingZonesPage() {
                 <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(280px,0.85fr)]">
                   <div className="space-y-4 rounded-xl border border-[#e5e5e0] p-4">
                     <div className="grid gap-3 sm:grid-cols-2">
-                      <Field label="Division">
-                        <select
-                          value={selectedDivision}
-                          onChange={(event) => {
-                            setSelectedDivision(event.target.value);
-                            setSelectedDistrict("");
-                            setAreaSearch("");
-                          }}
-                          className={INPUT_CLASS}
-                        >
-                          <option value="">Choose division</option>
-                          {divisions.map((area) => (
-                            <option key={area.code} value={area.code}>
-                              {area.name.en}
-                            </option>
-                          ))}
-                        </select>
-                      </Field>
+                      <CustomSelect
+                        label="Division"
+                        value={selectedDivision}
+                        onChange={(value) => {
+                          setSelectedDivision(value);
+                          setSelectedDistrict("");
+                          setAreaSearch("");
+                        }}
+                        options={divisionOptions}
+                        placeholder="Choose division"
+                      />
 
-                      <Field label="District">
-                        <select
-                          value={selectedDistrict}
-                          disabled={!selectedDivision}
-                          onChange={(event) => {
-                            setSelectedDistrict(event.target.value);
-                            setAreaSearch("");
-                          }}
-                          className={INPUT_CLASS}
-                        >
-                          <option value="">Choose district</option>
-                          {districts.map((area) => (
-                            <option key={area.code} value={area.code}>
-                              {area.name.en}
-                            </option>
-                          ))}
-                        </select>
-                      </Field>
+                      <CustomSelect
+                        label="District"
+                        value={selectedDistrict}
+                        disabled={!selectedDivision}
+                        onChange={(value) => {
+                          setSelectedDistrict(value);
+                          setAreaSearch("");
+                        }}
+                        options={districtOptions}
+                        placeholder="Choose district"
+                      />
                     </div>
 
                     {selectedDistrict && (
@@ -861,7 +868,7 @@ export default function ShippingZonesPage() {
                           />
                         </div>
 
-                        <div className="max-h-72 divide-y divide-[#eeeeea] overflow-y-auto">
+                        <div className="max-h-72 divide-y divide-[#eeeeea] overflow-y-auto px-5">
                           {visibleAreas.length === 0 ? (
                             <p className="py-8 text-center text-xs text-[#85857e]">
                               No active areas found.
@@ -1161,7 +1168,7 @@ export default function ShippingZonesPage() {
       )}
 
       <section className="space-y-4 rounded-2xl border border-[#e5e5e0] bg-white p-4 sm:p-6 md:p-8">
-        <div className="flex flex-col gap-3 lg:flex-row">
+        <div className="flex flex-col items-center gap-3 lg:flex-row">
           <form
             className="flex min-w-0 flex-1 gap-2"
             onSubmit={(event) => {
@@ -1191,18 +1198,22 @@ export default function ShippingZonesPage() {
             </button>
           </form>
 
-          <select
+          <CustomSelect
+            label="Status"
             value={status}
-            onChange={(event) => {
-              setStatus(event.target.value);
-              setPagination((current) => ({ ...current, page: 1 }));
+            onChange={(value) => {
+              setStatus(value);
+              setPagination((current) => ({
+                ...current,
+                page: 1,
+              }));
             }}
-            className={`${INPUT_CLASS} lg:max-w-48`}
-          >
-            <option value="">All statuses</option>
-            <option value="true">Active</option>
-            <option value="false">Inactive</option>
-          </select>
+            options={[
+              { label: "All statuses", value: "" },
+              { label: "Active", value: "true" },
+              { label: "Inactive", value: "false" },
+            ]}
+          />
         </div>
 
         <div className="flex items-center justify-between border-b border-[#eeeeea] pb-4">
