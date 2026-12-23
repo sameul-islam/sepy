@@ -17,6 +17,7 @@ import adminAuditRoutes from "./routes/admin-audit.routes.js";
 import databaseMaintenanceRoutes from "./routes/database-maintenance.routes.js";
 import storeSettingsRoutes from "./routes/store-settings.routes.js";
 import geographyRoutes from "./routes/geography.routes.js";
+import adminGeographyRoutes from "./routes/admin-geography.routes.js";
 
 const app = express();
 
@@ -53,6 +54,7 @@ app.use("/api/v1/admin/customers", adminCustomerRoutes);
 app.use("/api/v1/admin/audit-logs", adminAuditRoutes);
 app.use("/api/v1/admin/database-maintenance", databaseMaintenanceRoutes);
 app.use("/api/v1/admin/store-settings", storeSettingsRoutes);
+app.use("/api/v1/admin/geography", adminGeographyRoutes);
 
 app.use(notFound);
 app.use(errorHandler);
