@@ -16,6 +16,7 @@ import adminCustomerRoutes from "./routes/customer-admin.routes.js";
 import adminAuditRoutes from "./routes/admin-audit.routes.js";
 import databaseMaintenanceRoutes from "./routes/database-maintenance.routes.js";
 import storeSettingsRoutes from "./routes/store-settings.routes.js";
+import geographyRoutes from "./routes/geography.routes.js";
 
 const app = express();
 
@@ -42,6 +43,7 @@ app.use(cookieParser());
 app.use("/api/v1/health", healthRoutes);
 app.use("/api/v1/categories", categoryRoutes);
 app.use("/api/v1/activities", activityRoutes);
+app.use("/api/v1/geography", geographyRoutes);
 app.use("/api/v1/products", productRoutes);
 app.use("/api/v1/variants", variantRoutes);
 app.use("/api/v1/auth", authRoutes);
