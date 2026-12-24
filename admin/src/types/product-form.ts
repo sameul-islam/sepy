@@ -41,6 +41,7 @@ export interface VariantDraft {
   sku: string;
   price: string;
   compareAtPrice: string;
+  weightGrams?: string;
   stock: string;
   enabled: boolean;
 }

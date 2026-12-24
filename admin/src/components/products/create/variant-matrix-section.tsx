@@ -47,8 +47,8 @@ export default function VariantMatrixSection({
         <h2 className="text-lg font-semibold text-[#22221f]">Variant Matrix</h2>
 
         <p className="mt-1 text-sm text-[#77766f]">
-          Manage SKU, pricing and inventory for every available product
-          combination.
+          Manage SKU, pricing, shipping weight and inventory for every available
+          product combination.
         </p>
       </div>
 
@@ -298,6 +298,37 @@ export default function VariantMatrixSection({
                         placeholder="Optional"
                         className="w-full rounded-lg border border-[#deddd6] bg-white px-3 py-2.5 text-sm text-[#292923] outline-none transition focus:border-[#77766f] focus:ring-2 focus:ring-[#e8e6e0]"
                       />
+                    </div>
+
+                    <div className="space-y-2">
+                      <label
+                        htmlFor={`variant-weight-${variantNumber}`}
+                        className="block text-sm font-medium text-[#45443e]"
+                      >
+                        Weight (grams) *
+                      </label>
+
+                      <input
+                        id={`variant-weight-${variantNumber}`}
+                        type="text"
+                        inputMode="numeric"
+                        pattern="[0-9]*"
+                        maxLength={16}
+                        value={variant.weightGrams ?? ""}
+                        onChange={(event) =>
+                          onUpdateVariant(
+                            combination.key,
+                            "weightGrams",
+                            event.target.value,
+                          )
+                        }
+                        placeholder="e.g. 250"
+                        className="w-full rounded-lg border border-[#deddd6] bg-white px-3 py-2.5 text-sm text-[#292923] outline-none transition focus:border-[#77766f] focus:ring-2 focus:ring-[#e8e6e0]"
+                      />
+
+                      <p className="text-xs text-[#85847d]">
+                        Enter the weight of one product unit in grams.
+                      </p>
                     </div>
 
                     <div className="space-y-2">

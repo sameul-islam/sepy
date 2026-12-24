@@ -12,6 +12,7 @@ export interface AdminProductVariant {
   color?: string;
   price: number;
   compareAtPrice?: number | null;
+  weightGrams?: number;
   stock: number;
   isActive: boolean;
   createdAt?: string;

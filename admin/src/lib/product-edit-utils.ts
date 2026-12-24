@@ -67,6 +67,10 @@ function isValidVariant(value: unknown): value is AdminProductVariant {
       (typeof value.compareAtPrice === "number" &&
         Number.isFinite(value.compareAtPrice) &&
         value.compareAtPrice > value.price)) &&
+    (value.weightGrams === undefined ||
+      (typeof value.weightGrams === "number" &&
+        Number.isSafeInteger(value.weightGrams) &&
+        value.weightGrams > 0)) &&
     typeof value.stock === "number" &&
     Number.isSafeInteger(value.stock) &&
     value.stock >= 0 &&
@@ -213,6 +217,8 @@ export function mapProductToEditableForm(
       price: String(variant.price),
       compareAtPrice:
         variant.compareAtPrice == null ? "" : String(variant.compareAtPrice),
+      weightGrams:
+        variant.weightGrams == null ? "" : String(variant.weightGrams),
       stock: String(variant.stock),
       enabled: variant.isActive,
     };

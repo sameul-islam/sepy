@@ -750,6 +750,15 @@ export default function NewProductPage() {
       }
     }
 
+    const weightGrams = variant.weightGrams ?? "";
+
+    if (
+      !/^[1-9]\d*$/.test(weightGrams) ||
+      !Number.isSafeInteger(Number(weightGrams))
+    ) {
+      return "Enter a valid product weight in whole grams.";
+    }
+
     if (
       !/^\d+$/.test(variant.stock) ||
       !Number.isSafeInteger(Number(variant.stock))
@@ -901,6 +910,8 @@ export default function NewProductPage() {
         ...(variant.compareAtPrice.trim()
           ? { compareAtPrice: Number(variant.compareAtPrice) }
           : {}),
+
+        weightGrams: Number(variant.weightGrams),
 
         stock: Number(variant.stock),
       };

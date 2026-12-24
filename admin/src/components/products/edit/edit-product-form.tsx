@@ -253,6 +253,16 @@ export default function EditProductForm({
       }
     }
 
+    const weightGrams = variant.weightGrams ?? "";
+
+    if (
+      !variant.id &&
+      (!/^[1-9]\d*$/.test(weightGrams) ||
+        !Number.isSafeInteger(Number(weightGrams)))
+    ) {
+      return "Enter a valid product weight in whole grams.";
+    }
+
     if (
       !/^\d+$/.test(variant.stock) ||
       !Number.isSafeInteger(Number(variant.stock))
@@ -759,6 +769,9 @@ export default function EditProductForm({
       ...(size ? { size } : {}),
       price,
       ...(compareAtPrice !== undefined ? { compareAtPrice } : {}),
+      ...((variant.weightGrams ?? "").trim()
+        ? { weightGrams: Number(variant.weightGrams) }
+        : {}),
       stock: Number(variant.stock),
     };
   }
@@ -1026,6 +1039,8 @@ export default function EditProductForm({
             (originalVariant.compareAtPrice ?? null) !==
               (variantPayload.compareAtPrice ?? null) ||
             originalVariant.stock !== variantPayload.stock ||
+            (originalVariant.weightGrams ?? null) !==
+              (variantPayload.weightGrams ?? null) ||
             !originalVariant.isActive;
 
           if (changed) {

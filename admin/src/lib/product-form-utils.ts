@@ -196,6 +196,13 @@ function isProductDraft(value: unknown): value is ProductDraft {
         variant.price.length > 32 ||
         typeof variant.compareAtPrice !== "string" ||
         variant.compareAtPrice.length > 32 ||
+        (variant.weightGrams !== undefined &&
+          (typeof variant.weightGrams !== "string" ||
+            variant.weightGrams.length > 16 ||
+            (variant.weightGrams !== "" &&
+              (!/^\d+$/.test(variant.weightGrams) ||
+                !Number.isSafeInteger(Number(variant.weightGrams)) ||
+                Number(variant.weightGrams) < 1)))) ||
         typeof variant.stock !== "string" ||
         variant.stock.length > 16 ||
         typeof variant.enabled !== "boolean"
@@ -375,6 +382,7 @@ function ensureVariantDrafts(
       sku,
       price: "",
       compareAtPrice: "",
+      weightGrams: "",
       stock: "0",
       enabled,
     };

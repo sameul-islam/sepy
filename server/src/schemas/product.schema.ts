@@ -88,6 +88,13 @@ const variantInputSchema = z
 
     compareAtPrice: z.number().finite().positive().optional(),
 
+    weightGrams: z
+      .number()
+      .int()
+      .positive()
+      .max(Number.MAX_SAFE_INTEGER)
+      .optional(),
+
     stock: z.number().int().min(0).max(Number.MAX_SAFE_INTEGER).default(0),
   })
   .strict()
