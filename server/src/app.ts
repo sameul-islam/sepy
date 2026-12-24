@@ -19,6 +19,7 @@ import storeSettingsRoutes from "./routes/store-settings.routes.js";
 import geographyRoutes from "./routes/geography.routes.js";
 import adminGeographyRoutes from "./routes/admin-geography.routes.js";
 import shippingZoneRoutes from "./routes/shipping-zone.routes.js";
+import shippingQuoteRoutes from "./routes/shipping-quote.routes.js";
 
 const app = express();
 
@@ -48,6 +49,7 @@ app.use("/api/v1/activities", activityRoutes);
 app.use("/api/v1/geography", geographyRoutes);
 app.use("/api/v1/products", productRoutes);
 app.use("/api/v1/variants", variantRoutes);
+app.use("/api/v1/shipping", shippingQuoteRoutes);
 app.use("/api/v1/auth", authRoutes);
 app.use("/api/v1/uploads", uploadRoutes);
 app.use("/api/v1/admin/dashboard", adminDashboardRoutes);
