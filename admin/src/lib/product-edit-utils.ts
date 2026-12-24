@@ -1,4 +1,4 @@
-import { PRODUCT_ACTIVITIES } from "@/constants/product-form";
+import { PRODUCT_ACTIVITY_SLUG_TO_LABEL } from "@/constants/product-form";
 
 import type {
   AdminProduct,
@@ -23,7 +23,7 @@ function isValidDetails(value: unknown): boolean {
   if (value === undefined) return true;
   if (!isRecord(value)) return false;
 
-  const validActivities: readonly string[] = PRODUCT_ACTIVITIES;
+  const validActivities = Object.keys(PRODUCT_ACTIVITY_SLUG_TO_LABEL);
 
   return (
     (value.material === undefined || typeof value.material === "string") &&
@@ -246,7 +246,14 @@ export function mapProductToEditableForm(
       material: details.material ?? "",
       fit: details.fit ?? "",
       careInstructions: [...(details.careInstructions ?? [])],
-      activity: [...(details.activity ?? [])],
+      activity: (details.activity ?? []).flatMap((activity) => {
+        const label =
+          PRODUCT_ACTIVITY_SLUG_TO_LABEL[
+            activity as keyof typeof PRODUCT_ACTIVITY_SLUG_TO_LABEL
+          ];
+
+        return label ? [label] : [];
+      }),
     },
     seo: {
       title: seo.title ?? "",

@@ -16,3 +16,19 @@ export const PRODUCT_ACTIVITIES = [
 ] as const;
 
 export type ProductActivity = (typeof PRODUCT_ACTIVITIES)[number];
+
+export const PRODUCT_ACTIVITY_SLUG_TO_LABEL = {
+  training: "Training",
+  running: "Running",
+  "yoga-studio": "Yoga & Studio",
+  "everyday-movement": "Everyday Movement",
+} as const;
+
+export type ProductActivitySlug = keyof typeof PRODUCT_ACTIVITY_SLUG_TO_LABEL;
+
+export const PRODUCT_ACTIVITY_LABEL_TO_SLUG = {
+  Training: "training",
+  Running: "running",
+  "Yoga & Studio": "yoga-studio",
+  "Everyday Movement": "everyday-movement",
+} as const satisfies Record<ProductActivity, ProductActivitySlug>;

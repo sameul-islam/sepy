@@ -18,6 +18,7 @@ import {
   MAX_PRODUCT_VARIANTS,
   MAX_POSSIBLE_VARIANT_COMBINATIONS,
   VARIANT_PAGE_SIZE,
+  PRODUCT_ACTIVITY_LABEL_TO_SLUG,
 } from "@/constants/product-form";
 
 import {
@@ -730,7 +731,9 @@ export default function EditProductForm({
         careInstructions: details.careInstructions
           .map((item) => item.trim())
           .filter(Boolean),
-        activity: details.activity,
+        activity: details.activity.map(
+          (activity) => PRODUCT_ACTIVITY_LABEL_TO_SLUG[activity],
+        ),
       },
       seo: {
         title: seo.title.trim() || null,
