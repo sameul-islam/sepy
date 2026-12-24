@@ -117,7 +117,7 @@ async function readResponse<T>(response: Response): Promise<T> {
 
   if (response.status === 401) {
     window.location.replace(
-      `/session/refresh?returnTo=${encodeURIComponent("/shipping-zone")}`,
+      `/session/refresh?returnTo=${encodeURIComponent("/shipping-zones")}`,
     );
     throw new Error("Authentication required.");
   }
@@ -1199,7 +1199,7 @@ export default function ShippingZonesPage() {
           </form>
 
           <CustomSelect
-            label="Status"
+            label=""
             value={status}
             onChange={(value) => {
               setStatus(value);
