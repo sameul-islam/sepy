@@ -293,12 +293,12 @@ export default function ShoppingBagDrawer() {
               Loading your bag...
             </div>
           ) : items.length === 0 ? (
-            <div className="flex min-h-[65vh] flex-col items-center justify-center px-2 text-center">
-              <FaOpencart
-                size={80}
-                strokeWidth={2.5}
-                aria-hidden="true"
-                className="text-text-primary"
+            <div className="flex min-h-[70vh] flex-col items-center justify-center px-2 text-center">
+              <Image
+                src="/icons/empty-bag.svg"
+                alt={"Empty Bag"}
+                width={170}
+                height={170}
               />
 
               <h3 className="mt-7 text-xl font-extrabold text-text-primary">

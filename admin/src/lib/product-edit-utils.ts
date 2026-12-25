@@ -65,7 +65,9 @@ function isValidVariant(value: unknown): value is AdminProductVariant {
     (value.costPrice === undefined ||
       (typeof value.costPrice === "number" &&
         Number.isFinite(value.costPrice) &&
-        Number.isSafeInteger(value.costPrice * 100) &&
+        Number.isSafeInteger(Math.round(value.costPrice * 100)) &&
+        Math.abs(value.costPrice * 100 - Math.round(value.costPrice * 100)) <
+          1e-8 &&
         value.costPrice >= 0)) &&
     (value.compareAtPrice === undefined ||
       value.compareAtPrice === null ||
