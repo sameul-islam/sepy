@@ -1287,7 +1287,7 @@ export const getAdminProductById = async (productId: string) => {
     product: product._id,
   })
     .select(
-      "sku size color price compareAtPrice weightGrams stock isActive createdAt updatedAt",
+      "sku size color price costPrice compareAtPrice weightGrams stock isActive createdAt updatedAt",
     )
     .sort({
       createdAt: 1,

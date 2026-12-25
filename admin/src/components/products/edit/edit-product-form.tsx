@@ -492,6 +492,18 @@ export default function EditProductForm({
       return "Enter a valid selling price greater than zero.";
     }
 
+    const costPrice = Number(variant.costPrice);
+
+    if (
+      !variant.costPrice.trim() ||
+      !/^\d+(?:\.\d{1,2})?$/.test(variant.costPrice.trim()) ||
+      !Number.isFinite(costPrice) ||
+      costPrice < 0 ||
+      !Number.isSafeInteger(Math.round(costPrice * 100))
+    ) {
+      return "Enter a valid cost price (zero or greater, up to two decimal places).";
+    }
+
     if (variant.compareAtPrice.trim()) {
       const compareAtPrice = Number(variant.compareAtPrice);
 
@@ -1025,6 +1037,7 @@ export default function EditProductForm({
     const [color, size] = JSON.parse(combinationKey) as [string, string];
 
     const price = Number(variant.price);
+    const costPrice = Number(variant.costPrice);
     const compareAtPrice = variant.compareAtPrice.trim()
       ? Number(variant.compareAtPrice)
       : undefined;
@@ -1034,6 +1047,7 @@ export default function EditProductForm({
       ...(color ? { color } : {}),
       ...(size ? { size } : {}),
       price,
+      costPrice,
       ...(compareAtPrice !== undefined ? { compareAtPrice } : {}),
       ...((variant.weightGrams ?? "").trim()
         ? { weightGrams: Number(variant.weightGrams) }
@@ -1309,6 +1323,7 @@ export default function EditProductForm({
             !originalVariant ||
             originalVariant.sku !== variantPayload.sku ||
             originalVariant.price !== variantPayload.price ||
+            originalVariant.costPrice !== variantPayload.costPrice ||
             (originalVariant.compareAtPrice ?? null) !==
               (variantPayload.compareAtPrice ?? null) ||
             originalVariant.stock !== variantPayload.stock ||
