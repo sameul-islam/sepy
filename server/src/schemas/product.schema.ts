@@ -90,9 +90,14 @@ const variantInputSchema = z
       .number()
       .finite()
       .min(0)
-      .refine((value) => Number.isSafeInteger(value * 100), {
-        message: "Cost price must have at most two decimal places",
-      }),
+      .refine(
+        (value) =>
+          Number.isSafeInteger(Math.round(value * 100)) &&
+          Math.abs(value * 100 - Math.round(value * 100)) < 1e-8,
+        {
+          message: "Cost price must have at most two decimal places",
+        },
+      ),
 
     compareAtPrice: z.number().finite().positive().optional(),
 
