@@ -6,7 +6,7 @@ import type {
   Category,
   ImageUploadState,
   ProductDetailsDraft,
-  ProductDraft,
+  ProductEditDraft,
   ProductImage,
   ProductSeoDraft,
   VariantDraft,
@@ -27,7 +27,7 @@ import {
   buildVariantCombinations,
   ensureVariantDrafts,
   generateSlug,
-  isProductDraft,
+  isProductEditDraft,
 } from "@/lib/product-form-utils";
 
 import { uploadProductImage } from "@/lib/cloudinary-upload";
@@ -219,7 +219,193 @@ export default function EditProductForm({
   const [isCleaningUploadedImages, setIsCleaningUploadedImages] =
     useState(false);
 
-    
+  useEffect(() => {
+    try {
+      const savedDraft = localStorage.getItem(editDraftStorageKey);
+
+      if (!savedDraft) {
+        setDraftStatus("No previous unsaved changes.");
+        return;
+      }
+
+      const parsed: unknown = JSON.parse(savedDraft);
+
+      if (!isProductEditDraft(parsed)) {
+        setDraftIssue(
+          "An invalid local draft was found. Discard it before continuing.",
+        );
+        return;
+      }
+
+      if (parsed.productId !== product._id) {
+        setDraftIssue(
+          "This local draft belongs to a different product. Discard it before continuing.",
+        );
+        return;
+      }
+
+      if (parsed.baseFingerprint !== productBaselineFingerprint) {
+        setDraftIssue(
+          "The product has changed on the server since this draft was created. Reload and review the latest product data before continuing.",
+        );
+        return;
+      }
+
+      const restoredImages = parsed.images;
+      const originalPublicIds = new Set(
+        initialForm.images
+          .map(
+            (image) =>
+              image.publicId ||
+              getCloudinaryPublicIdFromUrl(image.url, "product"),
+          )
+          .filter((id): id is string => Boolean(id)),
+      );
+
+      // Track images uploaded in the recovered draft so cancellation
+      // can clean up only images that were not in the original product.
+      for (const image of restoredImages) {
+        const publicId =
+          image.publicId || getCloudinaryPublicIdFromUrl(image.url, "product");
+
+        if (publicId && !originalPublicIds.has(publicId)) {
+          uploadedImagePublicIds.current.add(publicId);
+        }
+      }
+
+      setName(parsed.name);
+      setSlug(parsed.slug);
+      setSlugManuallyEdited(parsed.slugManuallyEdited);
+      setDescription(parsed.description);
+      setCategory(parsed.category);
+      setAudience(parsed.audience);
+      setStatus(parsed.status);
+
+      setImages(restoredImages);
+      setColors(parsed.colors);
+      setNewColor(parsed.newColor);
+      setSizes(parsed.sizes);
+      setNewSize(parsed.newSize);
+      setVariantDrafts(parsed.variantDrafts);
+
+      setHighlights(parsed.highlights ?? []);
+
+      setDetails(
+        parsed.details ?? {
+          material: "",
+          fit: "",
+          careInstructions: [],
+          activity: [],
+        },
+      );
+
+      setSeo(
+        parsed.seo ?? {
+          title: "",
+          description: "",
+        },
+      );
+
+      setIsFeatured(parsed.isFeatured ?? false);
+      setFeaturedOrder(parsed.featuredOrder ?? "0");
+
+      setDraftStatus("Recovered unsaved changes from this device.");
+    } catch (error) {
+      console.error("Unable to restore product edit draft:", error);
+
+      setDraftIssue(
+        "The saved local draft could not be read. Discard it before continuing.",
+      );
+    } finally {
+      setIsDraftLoaded(true);
+    }
+  }, [
+    editDraftStorageKey,
+    product._id,
+    productBaselineFingerprint,
+    initialForm.images,
+  ]);
+
+  useEffect(() => {
+    if (!isDraftLoaded || draftIssue || isImageUploading) {
+      return;
+    }
+
+    const draft: ProductEditDraft & {
+      productId: string;
+      baseFingerprint: string;
+    } = {
+      version: 1,
+
+      productId: product._id,
+      baseFingerprint: productBaselineFingerprint,
+
+      name,
+      slug,
+      slugManuallyEdited,
+      description,
+      category,
+      audience,
+      status,
+
+      images,
+      colors,
+      newColor,
+
+      sizes,
+      newSize,
+
+      variantDrafts,
+
+      highlights,
+      details,
+      seo,
+      isFeatured,
+      featuredOrder,
+    };
+
+    const timeoutId = window.setTimeout(() => {
+      try {
+        setDraftStatus("Saving draft...");
+
+        localStorage.setItem(editDraftStorageKey, JSON.stringify(draft));
+
+        setDraftStatus("Draft saved on this device.");
+      } catch (error) {
+        console.error("Unable to save product edit draft:", error);
+        setDraftStatus("Unable to save the local draft.");
+      }
+    }, 700);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+    };
+  }, [
+    isDraftLoaded,
+    draftIssue,
+    isImageUploading,
+    editDraftStorageKey,
+    product._id,
+    productBaselineFingerprint,
+    name,
+    slug,
+    slugManuallyEdited,
+    description,
+    category,
+    audience,
+    status,
+    images,
+    colors,
+    newColor,
+    sizes,
+    newSize,
+    variantDrafts,
+    highlights,
+    details,
+    seo,
+    isFeatured,
+    featuredOrder,
+  ]);
 
   // Variant calculations
   const combinations = useMemo(
@@ -407,6 +593,19 @@ export default function EditProductForm({
         return false;
       }
 
+      try {
+        localStorage.removeItem(editDraftStorageKey);
+        setDraftStatus("");
+      } catch (error) {
+        console.error("Unable to clear product edit draft:", error);
+
+        setCleanupError(
+          "Uploaded images were cleaned up, but the local draft could not be cleared. Please retry.",
+        );
+
+        return false;
+      }
+
       return true;
     } catch (error) {
       console.error("Unable to clean up uploaded product images:", error);
@@ -421,7 +620,7 @@ export default function EditProductForm({
     } finally {
       setIsCleaningUploadedImages(false);
     }
-  }, []);
+  }, [editDraftStorageKey]);
 
   useEffect(() => {
     onRegisterCancelHandler(cleanupUploadedImagesBeforeCancel);
@@ -1148,6 +1347,13 @@ export default function EditProductForm({
         }
       }
 
+      try {
+        localStorage.removeItem(editDraftStorageKey);
+        setDraftStatus("Product changes saved successfully.");
+      } catch (error) {
+        console.error("Unable to clear product edit draft:", error);
+      }
+
       setSubmissionSuccess(
         "Product updated successfully. Reloading the latest product data...",
       );
@@ -1179,6 +1385,38 @@ export default function EditProductForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
+      {draftIssue ? (
+        <div
+          role="alert"
+          className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3"
+        >
+          <p className="text-sm leading-6 text-amber-800">{draftIssue}</p>
+
+          <button
+            type="button"
+            onClick={() => {
+              try {
+                localStorage.removeItem(editDraftStorageKey);
+                setDraftIssue("");
+                setDraftStatus("Previous draft discarded.");
+              } catch (error) {
+                console.error("Unable to discard product draft:", error);
+                setDraftStatus("Unable to discard the local draft.");
+              }
+            }}
+            className="mt-2 text-sm font-semibold text-amber-900 underline"
+          >
+            Discard Previous Draft
+          </button>
+        </div>
+      ) : (
+        draftStatus && (
+          <p role="status" className="text-xs text-[#85857e]">
+            {draftStatus}
+          </p>
+        )
+      )}
+
       <BasicInformationSection
         name={name}
         slug={slug}

@@ -1,6 +1,7 @@
 import type {
   CategoryResponse,
   ProductDraft,
+  ProductEditDraft,
   VariantCombination,
   VariantDraft,
 } from "@/types/product-form";
@@ -259,6 +260,22 @@ function isProductDraft(value: unknown): value is ProductDraft {
     validSizes &&
     validVariants &&
     validMerchandising
+  );
+}
+
+export function isProductEditDraft(value: unknown): value is ProductEditDraft {
+  if (!isProductDraft(value)) {
+    return false;
+  }
+
+  const candidate = value as ProductDraft & {
+    productId?: unknown;
+    baseFingerprint?: unknown;
+  };
+
+  return (
+    typeof candidate.productId === "string" &&
+    typeof candidate.baseFingerprint === "string"
   );
 }
 

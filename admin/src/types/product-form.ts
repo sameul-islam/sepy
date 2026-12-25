@@ -68,6 +68,11 @@ export interface ProductDraft {
   featuredOrder?: string;
 }
 
+export interface ProductEditDraft extends ProductDraft {
+  productId: string;
+  baseFingerprint: string;
+}
+
 export interface ProductDetailsDraft {
   material: string;
   fit: string;
