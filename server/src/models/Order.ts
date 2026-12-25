@@ -314,6 +314,32 @@ const orderSchema = new mongoose.Schema(
       required: true,
     },
 
+    verification: {
+      status: {
+        type: String,
+        enum: ["pending", "verified", "failed"],
+        required: true,
+        default: "pending",
+      },
+
+      method: {
+        type: String,
+        enum: ["phone_call", "otp", "admin_review"],
+        default: null,
+      },
+
+      verifiedAt: {
+        type: Date,
+        default: null,
+      },
+
+      verifiedBy: {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "User",
+        default: null,
+      },
+    },
+
     currency: {
       type: String,
       required: true,
@@ -341,6 +367,14 @@ const orderSchema = new mongoose.Schema(
         type: Number,
         required: true,
         min: 0,
+        validate: isValidMoney,
+      },
+
+      courierCost: {
+        type: Number,
+        required: true,
+        min: 0,
+        default: 0,
         validate: isValidMoney,
       },
 
@@ -439,6 +473,16 @@ const orderSchema = new mongoose.Schema(
       ],
       required: true,
       default: "unfulfilled",
+    },
+
+    stockReservedUntil: {
+      type: Date,
+      required: true,
+    },
+
+    stockReleasedAt: {
+      type: Date,
+      default: null,
     },
 
     confirmedAt: {
