@@ -798,7 +798,7 @@ export const createProduct = async (input: CreateProductInput) => {
       isActive: true,
     })
       .select(
-        "sku size color price compareAtPrice weightGrams stock isActive createdAt",
+        "sku size color price costPrice compareAtPrice weightGrams stock isActive createdAt",
       )
       .sort({ createdAt: 1 })
       .lean();
@@ -1118,6 +1118,7 @@ export const getAdminProducts = async (query: AdminProductListQuery) => {
               size: 1,
               color: 1,
               price: 1,
+              costPrice: 1,
               compareAtPrice: 1,
               weightGrams: 1,
               stock: 1,

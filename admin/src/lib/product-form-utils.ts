@@ -399,6 +399,7 @@ function ensureVariantDrafts(
     next[combination.key] = {
       sku,
       price: "",
+      costPrice: "",
       compareAtPrice: "",
       weightGrams: "",
       stock: "0",

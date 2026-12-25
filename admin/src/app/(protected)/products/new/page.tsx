@@ -907,6 +907,8 @@ export default function NewProductPage() {
 
         price: Number(variant.price),
 
+        costPrice: Number(variant.costPrice),
+
         ...(variant.compareAtPrice.trim()
           ? { compareAtPrice: Number(variant.compareAtPrice) }
           : {}),

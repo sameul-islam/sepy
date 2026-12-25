@@ -11,6 +11,7 @@ export interface AdminProductVariant {
   size?: string;
   color?: string;
   price: number;
+  costPrice?: number;
   compareAtPrice?: number | null;
   weightGrams?: number;
   stock: number;

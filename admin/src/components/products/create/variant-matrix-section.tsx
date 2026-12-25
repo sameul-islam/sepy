@@ -276,6 +276,32 @@ export default function VariantMatrixSection({
 
                     <div className="space-y-2">
                       <label
+                        htmlFor={`variant-price-${variantNumber}`}
+                        className="block text-sm font-medium text-[#45443e]"
+                      >
+                        Cost Price (BDT) *
+                      </label>
+
+                      <input
+                        id={`variant-price-${variantNumber}`}
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={variant.costPrice}
+                        onChange={(event) =>
+                          onUpdateVariant(
+                            combination.key,
+                            "costPrice",
+                            event.target.value,
+                          )
+                        }
+                        placeholder="e.g. 750"
+                        className="w-full rounded-lg border border-[#deddd6] bg-white px-3 py-2.5 text-sm text-[#292923] outline-none transition focus:border-[#77766f] focus:ring-2 focus:ring-[#e8e6e0]"
+                      />
+                    </div>
+
+                    <div className="space-y-2">
+                      <label
                         htmlFor={`variant-compare-${variantNumber}`}
                         className="block text-sm font-medium text-[#45443e]"
                       >

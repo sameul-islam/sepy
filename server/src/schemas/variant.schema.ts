@@ -38,6 +38,15 @@ export const updateVariantSchema = z
 
         price: z.number().finite().positive().optional(),
 
+        costPrice: z
+          .number()
+          .finite()
+          .min(0)
+          .refine((value) => Number.isSafeInteger(value * 100), {
+            message: "Cost price must have at most two decimal places",
+          })
+          .optional(),
+
         compareAtPrice: z.number().finite().positive().nullable().optional(),
 
         weightGrams: z
@@ -113,6 +122,14 @@ export const createVariantSchema = z
           .optional(),
 
         price: z.number().finite().positive(),
+
+        costPrice: z
+          .number()
+          .finite()
+          .min(0)
+          .refine((value) => Number.isSafeInteger(value * 100), {
+            message: "Cost price must have at most two decimal places",
+          }),
 
         compareAtPrice: z.number().finite().positive().optional(),
 

@@ -40,6 +40,7 @@ export interface VariantDraft {
   id?: string;
   sku: string;
   price: string;
+  costPrice: string;
   compareAtPrice: string;
   weightGrams?: string;
   stock: string;

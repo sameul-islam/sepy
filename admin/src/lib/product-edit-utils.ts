@@ -215,6 +215,7 @@ export function mapProductToEditableForm(
       id: variant._id,
       sku: variant.sku,
       price: String(variant.price),
+      costPrice: variant.costPrice == null ? "" : String(variant.costPrice),
       compareAtPrice:
         variant.compareAtPrice == null ? "" : String(variant.compareAtPrice),
       weightGrams:

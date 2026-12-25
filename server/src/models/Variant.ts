@@ -51,6 +51,19 @@ const variantSchema = new mongoose.Schema(
       },
     },
 
+    costPrice: {
+      type: Number,
+      min: 0,
+      validate: {
+        validator: (value: number | undefined) =>
+          value === undefined ||
+          (Number.isFinite(value) &&
+            Number.isSafeInteger(value * 100) &&
+            value >= 0),
+        message: "Cost price must be a valid non-negative monetary amount",
+      },
+    },
+
     compareAtPrice: {
       type: Number,
       min: 0,
