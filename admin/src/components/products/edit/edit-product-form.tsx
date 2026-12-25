@@ -6,6 +6,7 @@ import type {
   Category,
   ImageUploadState,
   ProductDetailsDraft,
+  ProductDraft,
   ProductImage,
   ProductSeoDraft,
   VariantDraft,
@@ -19,12 +20,14 @@ import {
   MAX_POSSIBLE_VARIANT_COMBINATIONS,
   VARIANT_PAGE_SIZE,
   PRODUCT_ACTIVITY_LABEL_TO_SLUG,
+  PRODUCT_EDIT_DRAFT_STORAGE_PREFIX,
 } from "@/constants/product-form";
 
 import {
   buildVariantCombinations,
   ensureVariantDrafts,
   generateSlug,
+  isProductDraft,
 } from "@/lib/product-form-utils";
 
 import { uploadProductImage } from "@/lib/cloudinary-upload";
@@ -68,6 +71,19 @@ function getApiErrorMessage(result: unknown, fallback: string): string {
   }
 
   return fallback;
+}
+
+function getProductBaselineFingerprint(product: AdminProduct): string {
+  const form = mapProductToEditableForm(product);
+
+  const sortedVariantDrafts = Object.fromEntries(
+    Object.entries(form.variantDrafts).sort(([a], [b]) => a.localeCompare(b)),
+  );
+
+  return JSON.stringify({
+    ...form,
+    variantDrafts: sortedVariantDrafts,
+  });
 }
 
 async function requestJson(
@@ -127,6 +143,14 @@ export default function EditProductForm({
 }: EditProductFormProps) {
   const [initialForm] = useState(() => mapProductToEditableForm(product));
 
+  const [isDraftLoaded, setIsDraftLoaded] = useState(false);
+  const [draftIssue, setDraftIssue] = useState("");
+  const [draftStatus, setDraftStatus] = useState("");
+
+  const editDraftStorageKey = `${PRODUCT_EDIT_DRAFT_STORAGE_PREFIX}_${product._id}`;
+
+  const productBaselineFingerprint = getProductBaselineFingerprint(product);
+
   // Basic information
   const [name, setName] = useState(initialForm.name);
   const [slug, setSlug] = useState(initialForm.slug);
@@ -159,7 +183,14 @@ export default function EditProductForm({
 
   const [variantDrafts, setVariantDrafts] = useState<
     Record<string, VariantDraft>
-  >(initialForm.variantDrafts);
+  >(() =>
+    ensureVariantDrafts(
+      buildVariantCombinations(initialForm.colors, initialForm.sizes),
+      initialForm.variantDrafts,
+      initialForm.slug,
+      false,
+    ),
+  );
 
   const [currentVariantPage, setCurrentVariantPage] = useState(1);
 
@@ -187,6 +218,8 @@ export default function EditProductForm({
   const [cleanupError, setCleanupError] = useState("");
   const [isCleaningUploadedImages, setIsCleaningUploadedImages] =
     useState(false);
+
+    
 
   // Variant calculations
   const combinations = useMemo(

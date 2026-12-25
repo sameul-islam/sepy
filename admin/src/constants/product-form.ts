@@ -8,6 +8,9 @@ export const VARIANT_PAGE_SIZE = 20;
 
 export const PRODUCT_DRAFT_STORAGE_KEY = "sepy_admin_create_product_draft_v1";
 
+export const PRODUCT_EDIT_DRAFT_STORAGE_PREFIX =
+  "sepy_admin_edit_product_draft_v1";
+
 export const PRODUCT_ACTIVITIES = [
   "Training",
   "Running",

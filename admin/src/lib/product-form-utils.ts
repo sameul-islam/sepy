@@ -320,6 +320,7 @@ function ensureVariantDrafts(
   combinations: VariantCombination[],
   existingDrafts: Record<string, VariantDraft>,
   slug: string,
+  enableNewVariants = true,
 ): Record<string, VariantDraft> {
   const next = { ...existingDrafts };
 
@@ -376,7 +377,7 @@ function ensureVariantDrafts(
 
     usedSkus.add(sku);
 
-    const enabled = enabledCount < MAX_PRODUCT_VARIANTS;
+    const enabled = enableNewVariants && enabledCount < MAX_PRODUCT_VARIANTS;
 
     next[combination.key] = {
       sku,
