@@ -135,7 +135,7 @@ const stackingSchema = z
   })
   .strict();
 
-const promotionFieldsSchema = z
+const promotionFieldsObjectSchema = z
   .object({
     name: z.string().trim().min(2).max(160),
 
@@ -174,22 +174,33 @@ const promotionFieldsSchema = z
 
     stacking: stackingSchema.optional(),
   })
-  .strict()
-  .superRefine((promotion, ctx) => {
-    const { startsAt, endsAt } = promotion;
+  .strict();
 
-    if (
-      startsAt instanceof Date &&
-      endsAt instanceof Date &&
-      startsAt >= endsAt
-    ) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["endsAt"],
-        message: "Promotion end date must be after its start date.",
-      });
-    }
-  });
+const validatePromotionDates = (
+  promotion: {
+    startsAt?: Date | null;
+    endsAt?: Date | null;
+  },
+  ctx: z.RefinementCtx,
+) => {
+  const { startsAt, endsAt } = promotion;
+
+  if (
+    startsAt instanceof Date &&
+    endsAt instanceof Date &&
+    startsAt >= endsAt
+  ) {
+    ctx.addIssue({
+      code: "custom",
+      path: ["endsAt"],
+      message: "Promotion end date must be after its start date.",
+    });
+  }
+};
+
+const promotionFieldsSchema = promotionFieldsObjectSchema.superRefine(
+  validatePromotionDates,
+);
 
 export const createPromotionSchema = z
   .object({
@@ -201,8 +212,9 @@ export const createPromotionSchema = z
 
 export const updatePromotionSchema = z
   .object({
-    body: promotionFieldsSchema
+    body: promotionFieldsObjectSchema
       .partial()
+      .superRefine(validatePromotionDates)
       .refine((value) => Object.keys(value).length > 0, {
         message: "At least one field is required for update.",
       }),

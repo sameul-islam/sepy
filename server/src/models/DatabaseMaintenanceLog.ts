@@ -28,7 +28,7 @@ const databaseMaintenanceLogSchema = new mongoose.Schema(
 
     collections: [
       {
-        collection: {
+        collectionName: {
           type: String,
           required: true,
         },

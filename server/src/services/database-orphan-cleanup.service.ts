@@ -173,7 +173,7 @@ export const cleanupDatabaseOrphans = async (adminId: string) => {
         operationId: string;
         totalDeleted: number;
         collections: Array<{
-          collection: string;
+          collectionName: string;
           deletedCount: number;
         }>;
         completedAt: string;
@@ -215,7 +215,7 @@ export const cleanupDatabaseOrphans = async (adminId: string) => {
       }
 
       const collectionsResult: Array<{
-        collection: string;
+        collectionName: string;
         deletedCount: number;
       }> = [];
 
@@ -244,7 +244,7 @@ export const cleanupDatabaseOrphans = async (adminId: string) => {
         }
 
         collectionsResult.push({
-          collection: collection.name,
+          collectionName: collection.name,
           deletedCount: deleteResult.deletedCount,
         });
 
@@ -275,7 +275,7 @@ export const cleanupDatabaseOrphans = async (adminId: string) => {
       }
 
       collectionsResult.push({
-        collection: "GoogleOAuthTransaction",
+        collectionName: "GoogleOAuthTransaction",
         deletedCount: googleOAuthDeleteResult.deletedCount,
       });
 
