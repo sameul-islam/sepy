@@ -215,6 +215,10 @@ export default function EditProductForm({
 
   const submissionLock = useRef(false);
 
+  const draftSaveTimeoutRef = useRef<number | null>(null);
+  const isLeavingRef = useRef(false);
+  const isDraftClearedRef = useRef(false);
+
   const [cleanupError, setCleanupError] = useState("");
   const [isCleaningUploadedImages, setIsCleaningUploadedImages] =
     useState(false);
@@ -327,7 +331,14 @@ export default function EditProductForm({
   ]);
 
   useEffect(() => {
-    if (!isDraftLoaded || draftIssue || isImageUploading) {
+    if (
+      !isDraftLoaded ||
+      draftIssue ||
+      isImageUploading ||
+      isSubmitting ||
+      isLeavingRef.current ||
+      isDraftClearedRef.current
+    ) {
       return;
     }
 
@@ -365,6 +376,16 @@ export default function EditProductForm({
     };
 
     const timeoutId = window.setTimeout(() => {
+      draftSaveTimeoutRef.current = null;
+
+      if (
+        isLeavingRef.current ||
+        isDraftClearedRef.current ||
+        submissionLock.current
+      ) {
+        return;
+      }
+
       try {
         setDraftStatus("Saving draft...");
 
@@ -377,13 +398,20 @@ export default function EditProductForm({
       }
     }, 700);
 
+    draftSaveTimeoutRef.current = timeoutId;
+
     return () => {
       window.clearTimeout(timeoutId);
+
+      if (draftSaveTimeoutRef.current === timeoutId) {
+        draftSaveTimeoutRef.current = null;
+      }
     };
   }, [
     isDraftLoaded,
     draftIssue,
     isImageUploading,
+    isSubmitting,
     editDraftStorageKey,
     product._id,
     productBaselineFingerprint,
@@ -555,67 +583,73 @@ export default function EditProductForm({
       return false;
     }
 
-    const publicIds = [...uploadedImagePublicIds.current];
+    // Immediately prevent any pending or future autosave.
+    isLeavingRef.current = true;
 
-    if (publicIds.length === 0) {
-      setCleanupError("");
-      return true;
+    if (draftSaveTimeoutRef.current !== null) {
+      window.clearTimeout(draftSaveTimeoutRef.current);
+      draftSaveTimeoutRef.current = null;
     }
 
     setIsCleaningUploadedImages(true);
     setCleanupError("");
 
     try {
-      const cleanup = await cleanupUnusedCloudinaryImages("product", publicIds);
+      const publicIds = [...uploadedImagePublicIds.current];
 
-      const failedPublicIds = new Set(
-        cleanup.failed.map((item) => item.publicId),
-      );
+      // Clean uploaded images only when there are images to clean.
+      if (publicIds.length > 0) {
+        const cleanup = await cleanupUnusedCloudinaryImages(
+          "product",
+          publicIds,
+        );
 
-      // Remove successfully deleted or already-deleted IDs.
-      // Keep failed IDs so the user can retry.
-      for (const publicId of publicIds) {
-        if (!failedPublicIds.has(publicId)) {
-          uploadedImagePublicIds.current.delete(publicId);
+        const failedPublicIds = new Set(
+          cleanup.failed.map((item) => item.publicId),
+        );
+
+        for (const publicId of publicIds) {
+          if (!failedPublicIds.has(publicId)) {
+            uploadedImagePublicIds.current.delete(publicId);
+          }
+        }
+
+        if (cleanup.failed.length > 0) {
+          console.warn(
+            "Product edit cancellation cleanup failures:",
+            cleanup.failed,
+          );
+
+          setCleanupError(
+            `${cleanup.failed.length} uploaded image(s) could not be cleaned up. Please retry before leaving this page.`,
+          );
+
+          isLeavingRef.current = false;
+          return false;
         }
       }
 
-      if (cleanup.failed.length > 0) {
-        setCleanupError(
-          `${cleanup.failed.length} uploaded image(s) could not be cleaned up. Please retry before leaving this page.`,
-        );
+      // Always clear the local draft, even if no image was uploaded.
+      localStorage.removeItem(editDraftStorageKey);
 
-        console.warn(
-          "Product edit cancellation cleanup failures:",
-          cleanup.failed,
-        );
-
-        return false;
+      if (localStorage.getItem(editDraftStorageKey) !== null) {
+        throw new Error("The local product draft could not be removed.");
       }
 
-      try {
-        localStorage.removeItem(editDraftStorageKey);
-        setDraftStatus("");
-      } catch (error) {
-        console.error("Unable to clear product edit draft:", error);
-
-        setCleanupError(
-          "Uploaded images were cleaned up, but the local draft could not be cleared. Please retry.",
-        );
-
-        return false;
-      }
+      isDraftClearedRef.current = true;
+      setDraftStatus("");
 
       return true;
     } catch (error) {
-      console.error("Unable to clean up uploaded product images:", error);
+      console.error("Unable to complete product edit cancellation:", error);
 
       setCleanupError(
         error instanceof Error
           ? error.message
-          : "Unable to clean up uploaded images. Please try again.",
+          : "Unable to clean up the local product draft. Please try again.",
       );
 
+      isLeavingRef.current = false;
       return false;
     } finally {
       setIsCleaningUploadedImages(false);
@@ -1193,6 +1227,13 @@ export default function EditProductForm({
     submissionLock.current = true;
     setIsSubmitting(true);
 
+    isLeavingRef.current = false;
+
+    if (draftSaveTimeoutRef.current !== null) {
+      window.clearTimeout(draftSaveTimeoutRef.current);
+      draftSaveTimeoutRef.current = null;
+    }
+
     let temporarilyDrafted = false;
     let keepDraftDuringSync = false;
     let hasStartedMutating = false;
@@ -1347,11 +1388,29 @@ export default function EditProductForm({
         }
       }
 
+      // Stop all future autosaves before clearing the saved draft.
+      isDraftClearedRef.current = true;
+      isLeavingRef.current = true;
+
+      if (draftSaveTimeoutRef.current !== null) {
+        window.clearTimeout(draftSaveTimeoutRef.current);
+        draftSaveTimeoutRef.current = null;
+      }
+
       try {
         localStorage.removeItem(editDraftStorageKey);
+
+        if (localStorage.getItem(editDraftStorageKey) !== null) {
+          throw new Error("The local product draft could not be removed.");
+        }
+
         setDraftStatus("Product changes saved successfully.");
       } catch (error) {
         console.error("Unable to clear product edit draft:", error);
+
+        setDraftIssue(
+          "Product changes were saved, but the previous local draft could not be removed. Please discard the previous draft after the page reloads.",
+        );
       }
 
       setSubmissionSuccess(
