@@ -119,9 +119,9 @@ const createIdempotencyContext = (
       phone: normalizedPhone,
     },
     shippingAddress: {
-      divisionId: input.shippingAddress.divisionId,
-      districtId: input.shippingAddress.districtId,
-      upazilaId: input.shippingAddress.upazilaId,
+      divisionId: input.shippingAddress.divisionId.trim().toUpperCase(),
+      districtId: input.shippingAddress.districtId.trim().toUpperCase(),
+      upazilaId: input.shippingAddress.upazilaId.trim().toUpperCase(),
       streetAddress: input.shippingAddress.streetAddress
         .trim()
         .replace(/\s+/g, " ")
@@ -202,9 +202,11 @@ export const createOrder = async (
   const session = await mongoose.startSession();
 
   let createdOrder: mongoose.HydratedDocument<OrderDocument> | null = null;
+  let alreadyExisted = false;
 
   try {
     await session.withTransaction(async () => {
+      alreadyExisted = false;
       const existingInsideTransaction = await Order.findOne({
         idempotencyKey: input.idempotencyKey,
       })
@@ -219,7 +221,11 @@ export const createOrder = async (
         );
 
         createdOrder = existingInsideTransaction;
-        return;
+        alreadyExisted = true;
+        return {
+          order: createdOrder,
+          alreadyExisted,
+        };
       }
 
       let customerSnapshot: {
