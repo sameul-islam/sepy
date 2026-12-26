@@ -222,10 +222,7 @@ export const createOrder = async (
 
         createdOrder = existingInsideTransaction;
         alreadyExisted = true;
-        return {
-          order: createdOrder,
-          alreadyExisted,
-        };
+        return;
       }
 
       let customerSnapshot: {
@@ -642,7 +639,7 @@ export const createOrder = async (
 
     return {
       order: createdOrder,
-      alreadyExisted: false,
+      alreadyExisted,
     };
   } catch (error) {
     // Handle concurrent retries with the same idempotency key.
