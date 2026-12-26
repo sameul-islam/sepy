@@ -365,8 +365,12 @@ export const createOrder = async (
       // Find the active shipping zone for the selected upazila.
       const zone = await ShippingZone.findOne({
         isActive: true,
-        "coverage.areaCode": upazila.code,
-        "coverage.areaType": "upazila",
+        coverage: {
+          $elemMatch: {
+            areaCode: upazila.code,
+            areaType: "upazila",
+          },
+        },
       })
         .session(session)
         .lean();

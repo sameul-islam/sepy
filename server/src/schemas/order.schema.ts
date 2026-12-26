@@ -40,14 +40,6 @@ const customerSchema = z
     name: z.string().trim().min(2).max(100),
 
     phone: phoneSchema,
-
-    email: z
-      .string()
-      .trim()
-      .email()
-      .max(254)
-      .transform((value) => value.toLowerCase())
-      .optional(),
   })
   .strict();
 
