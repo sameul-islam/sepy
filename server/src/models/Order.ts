@@ -524,6 +524,12 @@ orderSchema.index({ "customer.phone": 1, createdAt: -1 });
 orderSchema.index({ status: 1, createdAt: -1 });
 orderSchema.index({ "payment.status": 1, createdAt: -1 });
 orderSchema.index({ fulfillmentStatus: 1, createdAt: -1 });
+orderSchema.index({
+  status: 1,
+  "verification.status": 1,
+  stockReleasedAt: 1,
+  stockReservedUntil: 1,
+});
 
 export type OrderDocument = InferSchemaType<typeof orderSchema>;
 

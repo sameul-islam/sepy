@@ -18,7 +18,9 @@
     "worker:cloudinary-cleanup": "node dist/workers/cloudinary-cleanup.worker.js",
     "reconcile:cloudinary-orphans": "tsx src/scripts/reconcileCloudinaryOrphans.ts",
     "reconcile:cloudinary-orphans:prod": "node dist/scripts/reconcileCloudinaryOrphans.js --apply",
-    "import:geography:bangladesh": "tsx src/scripts/importBangladeshGeography.ts"
+    "import:geography:bangladesh": "tsx src/scripts/importBangladeshGeography.ts",
+    "dev:worker:order-stock-release": "tsx watch src/workers/order-stock-release.worker.ts",
+    "worker:order-stock-release": "node dist/workers/order-stock-release.worker.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
