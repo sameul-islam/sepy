@@ -10,13 +10,18 @@ const adminAuditLogSchema = new mongoose.Schema(
 
     action: {
       type: String,
-      enum: ["customer.status_changed", "customer.deleted"],
+      enum: [
+        "customer.status_changed",
+        "customer.deleted",
+        "order.verified",
+        "order.cancelled",
+      ],
       required: true,
     },
 
     targetType: {
       type: String,
-      enum: ["customer"],
+      enum: ["customer", "order"],
       required: true,
     },
 
@@ -26,27 +31,8 @@ const adminAuditLogSchema = new mongoose.Schema(
     },
 
     details: {
-      previousStatus: {
-        type: String,
-        enum: ["pending_verification", "active", "suspended"],
-        required: false,
-      },
-
-      newStatus: {
-        type: String,
-        enum: ["active", "suspended"],
-        required: false,
-      },
-
-      deletedRecords: {
-        customer: Number,
-        customerIdentity: Number,
-        customerSession: Number,
-        customerEmailVerification: Number,
-        customerPasswordReset: Number,
-        customerEmailChange: Number,
-        googleOAuthTransaction: Number,
-      },
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
     },
   },
   {
@@ -76,7 +62,7 @@ adminAuditLogSchema.index({
   createdAt: -1,
 });
 
-// Find history related to a specific customer.
+// Find history related to a specific customer or order.
 adminAuditLogSchema.index({
   targetId: 1,
   createdAt: -1,
