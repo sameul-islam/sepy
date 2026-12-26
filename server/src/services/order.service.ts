@@ -1,5 +1,5 @@
 import mongoose from "mongoose";
-import { randomBytes } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 
 import Order from "../models/Order.js";
 import type { OrderDocument } from "../models/Order.js";
@@ -82,6 +82,92 @@ const generateOrderNumber = (): string => {
   return `SEPY-${timestamp}-${random}`;
 };
 
+const createIdempotencyContext = (
+  input: CreateOrderInput,
+  customerAuth: OrderCustomerAuth | null,
+) => {
+  const normalizedName = input.customer.name
+    .trim()
+    .replace(/\s+/g, " ")
+    .toLowerCase();
+
+  const normalizedPhone = input.customer.phone.replace(/\D/g, "");
+
+  // Registered customer: bind the key to the customer account.
+  // Guest: bind it to a hash of the guest's name and phone.
+  const idempotencyOwner = customerAuth
+    ? `customer:${customerAuth.customerId}`
+    : `guest:${createHash("sha256")
+        .update(
+          JSON.stringify({
+            name: normalizedName,
+            phone: normalizedPhone,
+          }),
+        )
+        .digest("hex")}`;
+
+  const normalizedItems = input.items
+    .map((item) => ({
+      variantId: item.variantId.toLowerCase(),
+      quantity: item.quantity,
+    }))
+    .sort((a, b) => a.variantId.localeCompare(b.variantId));
+
+  const requestPayload = {
+    customer: {
+      name: normalizedName,
+      phone: normalizedPhone,
+    },
+    shippingAddress: {
+      divisionId: input.shippingAddress.divisionId,
+      districtId: input.shippingAddress.districtId,
+      upazilaId: input.shippingAddress.upazilaId,
+      streetAddress: input.shippingAddress.streetAddress
+        .trim()
+        .replace(/\s+/g, " ")
+        .toLowerCase(),
+      deliveryNote:
+        input.shippingAddress.deliveryNote
+          ?.trim()
+          .replace(/\s+/g, " ")
+          .toLowerCase() ?? null,
+    },
+    items: normalizedItems,
+    paymentMethod: input.paymentMethod,
+    promotionCode: input.promotionCode?.trim().toUpperCase() ?? null,
+  };
+
+  const idempotencyRequestHash = createHash("sha256")
+    .update(JSON.stringify(requestPayload))
+    .digest("hex");
+
+  return {
+    idempotencyOwner,
+    idempotencyRequestHash,
+  };
+};
+
+const assertIdempotentReplayMatches = (
+  order: {
+    idempotencyOwner?: string | null;
+    idempotencyRequestHash?: string | null;
+  },
+  idempotencyOwner: string,
+  idempotencyRequestHash: string,
+) => {
+  if (
+    !order.idempotencyOwner ||
+    !order.idempotencyRequestHash ||
+    order.idempotencyOwner !== idempotencyOwner ||
+    order.idempotencyRequestHash !== idempotencyRequestHash
+  ) {
+    throw new AppError(
+      "This idempotency key has already been used for a different checkout request.",
+      409,
+    );
+  }
+};
+
 export const createOrder = async (
   input: CreateOrderInput,
   customerAuth: OrderCustomerAuth | null,
@@ -93,16 +179,24 @@ export const createOrder = async (
     );
   }
 
+  const { idempotencyOwner, idempotencyRequestHash } = createIdempotencyContext(
+    input,
+    customerAuth,
+  );
+
   // Return an existing order when the same request is retried.
   const existingOrder = await Order.findOne({
     idempotencyKey: input.idempotencyKey,
-  }).select("+idempotencyKey");
+  }).select("+idempotencyKey +idempotencyOwner +idempotencyRequestHash");
 
   if (existingOrder) {
-    return {
-      order: existingOrder,
-      alreadyExisted: true,
-    };
+    assertIdempotentReplayMatches(
+      existingOrder,
+      idempotencyOwner,
+      idempotencyRequestHash,
+    );
+
+    return { order: existingOrder, alreadyExisted: true };
   }
 
   const session = await mongoose.startSession();
@@ -114,10 +208,16 @@ export const createOrder = async (
       const existingInsideTransaction = await Order.findOne({
         idempotencyKey: input.idempotencyKey,
       })
-        .select("+idempotencyKey")
+        .select("+idempotencyKey +idempotencyOwner +idempotencyRequestHash")
         .session(session);
 
       if (existingInsideTransaction) {
+        assertIdempotentReplayMatches(
+          existingInsideTransaction,
+          idempotencyOwner,
+          idempotencyRequestHash,
+        );
+
         createdOrder = existingInsideTransaction;
         return;
       }
@@ -466,6 +566,9 @@ export const createOrder = async (
         orderNumber: generateOrderNumber(),
         idempotencyKey: input.idempotencyKey,
 
+        idempotencyOwner,
+        idempotencyRequestHash,
+
         customer: customerSnapshot,
 
         items: orderItems,
@@ -545,13 +648,16 @@ export const createOrder = async (
     ) {
       const duplicateOrder = await Order.findOne({
         idempotencyKey: input.idempotencyKey,
-      }).select("+idempotencyKey");
+      }).select("+idempotencyKey +idempotencyOwner +idempotencyRequestHash");
 
       if (duplicateOrder) {
-        return {
-          order: duplicateOrder,
-          alreadyExisted: true,
-        };
+        assertIdempotentReplayMatches(
+          duplicateOrder,
+          idempotencyOwner,
+          idempotencyRequestHash,
+        );
+
+        return { order: duplicateOrder, alreadyExisted: true };
       }
     }
 

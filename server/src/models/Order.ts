@@ -294,6 +294,19 @@ const orderSchema = new mongoose.Schema(
       select: false,
     },
 
+    idempotencyOwner: {
+      type: String,
+      trim: true,
+      maxlength: 128,
+      select: false,
+    },
+
+    idempotencyRequestHash: {
+      type: String,
+      match: /^[a-f0-9]{64}$/,
+      select: false,
+    },
+
     customer: {
       type: orderCustomerSchema,
       required: true,
