@@ -106,6 +106,8 @@ export const deleteAdminCustomer = async (
         googleOAuthTransaction: oauthResult.deletedCount,
       };
 
+      const deletedAt = new Date();
+
       const auditLog = new AdminAuditLog({
         adminId,
         action: "customer.deleted",
@@ -113,6 +115,7 @@ export const deleteAdminCustomer = async (
         targetId: customer._id,
         details: {
           previousStatus: customer.status,
+          deletedAt,
           deletedRecords,
         },
       });

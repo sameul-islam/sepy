@@ -229,6 +229,13 @@ export const updateAdminOrderVerification = async (
         );
       }
 
+      const restoredStockItems: Array<{
+        variantId: string;
+        sku: string;
+        productName: string;
+        quantity: number;
+      }> = [];
+
       if (!isVerified) {
         for (const item of existingOrder.items) {
           const stockUpdate = await Variant.updateOne(
@@ -251,6 +258,13 @@ export const updateAdminOrderVerification = async (
               409,
             );
           }
+
+          restoredStockItems.push({
+            variantId: item.variantId.toString(),
+            sku: item.sku,
+            productName: item.productName,
+            quantity: item.quantity,
+          });
         }
       }
 
@@ -261,11 +275,13 @@ export const updateAdminOrderVerification = async (
             action: isVerified ? "order.verified" : "order.cancelled",
             targetType: "order",
             targetId: existingOrder._id,
+
             details: isVerified
               ? {
                   previousStatus: "placed",
                   newStatus: "confirmed",
                   verificationMethod: input.method,
+                  verifiedAt: now,
                   note: input.note ?? null,
                 }
               : {
@@ -273,8 +289,18 @@ export const updateAdminOrderVerification = async (
                   newStatus: "cancelled",
                   verificationMethod: input.method,
                   failureReason: input.failureReason,
+                  cancelledAt: now,
                   note: input.note ?? null,
-                  stockReleased: true,
+
+                  stockRestoration: {
+                    status: "completed",
+                    itemCount: restoredStockItems.length,
+                    totalUnits: restoredStockItems.reduce(
+                      (total, item) => total + item.quantity,
+                      0,
+                    ),
+                    items: restoredStockItems,
+                  },
                 },
           },
         ],

@@ -158,6 +158,7 @@ export const updateAdminCustomerStatus = async (
   const mongoSession = await mongoose.startSession();
 
   let updatedStatus: string | undefined;
+  let revokedSessionsCount = 0;
 
   try {
     await mongoSession.withTransaction(async () => {
@@ -222,10 +223,11 @@ export const updateAdminCustomerStatus = async (
       }
 
       // Immediately revoke all active sessions when suspended.
+
       if (nextStatus === "suspended") {
         const now = new Date();
 
-        await CustomerSession.updateMany(
+        const sessionRevokeResult = await CustomerSession.updateMany(
           {
             customerId: customer._id,
             revokedAt: null,
@@ -244,9 +246,12 @@ export const updateAdminCustomerStatus = async (
             session: mongoSession,
           },
         );
+
+        revokedSessionsCount = sessionRevokeResult.modifiedCount;
       }
 
       // Record the administrative action in the same transaction.
+
       const auditLog = new AdminAuditLog({
         adminId,
         action: "customer.status_changed",
@@ -256,6 +261,8 @@ export const updateAdminCustomerStatus = async (
         details: {
           previousStatus: currentStatus,
           newStatus: updatedCustomer.status,
+          changedAt: new Date(),
+          sessionsRevoked: revokedSessionsCount,
         },
       });
 
