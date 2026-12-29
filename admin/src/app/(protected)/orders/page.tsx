@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+
 import { useCallback, useEffect, useState } from "react";
 import {
   LuSearch,
@@ -520,6 +522,12 @@ export default function OrdersPage() {
                     </div>
 
                     <div className="flex flex-wrap gap-2">
+                      <Link
+                        href={`/orders/${order._id}`}
+                        className="inline-flex items-center rounded-lg border border-[#e5e5e0] px-3 py-2 text-[10px] font-bold text-[#555550] transition-colors hover:bg-[#f1f1ee]"
+                      >
+                        View details
+                      </Link>
                       <StatusBadge status={order.status} />
                       <StatusBadge status={order.verification.status} />
                     </div>
