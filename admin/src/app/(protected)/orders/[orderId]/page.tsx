@@ -18,6 +18,7 @@ import {
   LuActivity,
   LuCopy,
 } from "react-icons/lu";
+import Image from "next/image";
 
 type OrderStatus =
   | "placed"
@@ -667,9 +668,12 @@ export default function OrderDetailsPage() {
             >
               <div className="flex min-w-0 flex-1 items-center gap-3">
                 {item.imageUrl ? (
-                  <img
+                  <Image
                     src={item.imageUrl}
                     alt={item.productName}
+                    width={64}
+                    height={64}
+                    unoptimized
                     className="size-16 shrink-0 rounded-lg border border-[#e5e5e0] bg-[#f7f7f5] object-cover"
                   />
                 ) : (
