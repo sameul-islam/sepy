@@ -455,9 +455,9 @@ export default function DatabaseMaintenancePage() {
                   </div>
 
                   <div className="overflow-hidden rounded-xl border border-[#e5e5e0]">
-                    {log.collections.map((item) => (
+                    {log.collections.map((item, index) => (
                       <div
-                        key={item.collection}
+                        key={`${item.collection}-${index}`}
                         className="flex items-center justify-between gap-3 border-b border-[#e5e5e0] px-3 py-3 last:border-b-0 sm:px-4"
                       >
                         <span className="text-xs font-semibold text-[#555550]">
