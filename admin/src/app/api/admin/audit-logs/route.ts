@@ -61,7 +61,14 @@ export async function GET(request: NextRequest) {
     );
   }
 
-  if (action && action !== "customer.status_changed") {
+  const allowedActions = new Set([
+    "customer.status_changed",
+    "customer.deleted",
+    "order.verified",
+    "order.cancelled",
+  ]);
+
+  if (action && !allowedActions.has(action)) {
     return jsonResponse(
       { success: false, message: "Invalid audit action" },
       400,

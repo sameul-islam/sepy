@@ -16,6 +16,8 @@ import CustomSelect from "@/components/ui/custom-select";
 
 type AuditLog = {
   id: string;
+  eventTitle: string;
+  eventDescription: string;
   admin: {
     id: string;
     email: string;
@@ -23,10 +25,7 @@ type AuditLog = {
   action: string;
   targetType: string;
   targetId: string;
-  details: {
-    previousStatus: string;
-    newStatus: string;
-  };
+  details: Record<string, unknown> | null;
   createdAt: string;
 };
 
@@ -54,6 +53,18 @@ const actionOptions = [
     label: "Customer status changed",
     value: "customer.status_changed",
   },
+  {
+    label: "Customer permanently deleted",
+    value: "customer.deleted",
+  },
+  {
+    label: "Order verified",
+    value: "order.verified",
+  },
+  {
+    label: "Order cancelled",
+    value: "order.cancelled",
+  },
 ];
 
 const initialPagination: Pagination = {
@@ -74,25 +85,6 @@ function formatDate(value: string) {
     dateStyle: "medium",
     timeStyle: "short",
   }).format(date);
-}
-
-function statusLabel(status: string) {
-  if (status === "active") return "Active";
-  if (status === "suspended") return "Suspended";
-  if (status === "pending_verification") return "Pending verification";
-  return status;
-}
-
-function statusClass(status: string) {
-  if (status === "active") {
-    return "bg-[#eaf4ed] text-[#27643b]";
-  }
-
-  if (status === "suspended") {
-    return "bg-[#f8eeee] text-[#934646]";
-  }
-
-  return "bg-[#fff5e6] text-[#95601d]";
 }
 
 export default function AuditLogsPage() {
@@ -189,7 +181,8 @@ export default function AuditLogsPage() {
         </h1>
 
         <p className="mt-3 max-w-xl text-sm font-medium leading-6 text-[#77776f]">
-          Review administrative actions and changes made to customer accounts.
+          Review important administrative actions across customer accounts and
+          orders.
         </p>
       </div>
 
@@ -334,29 +327,41 @@ export default function AuditLogsPage() {
                 </div>
 
                 <div className="rounded-xl border border-[#e5e5e0] bg-[#fafaf9] p-4">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#85857e]">
-                    Customer status changed
-                  </p>
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#555550]">
+                      {log.eventTitle}
+                    </p>
 
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <span
-                      className={`rounded-md px-2.5 py-1 text-[10px] font-bold ${statusClass(log.details.previousStatus)}`}
-                    >
-                      {statusLabel(log.details.previousStatus)}
-                    </span>
-
-                    <LuArrowRight size={15} className="text-[#85857e]" />
-
-                    <span
-                      className={`rounded-md px-2.5 py-1 text-[10px] font-bold ${statusClass(log.details.newStatus)}`}
-                    >
-                      {statusLabel(log.details.newStatus)}
+                    <span className="rounded-md bg-white px-2.5 py-1 text-[9px] font-bold text-[#77776f]">
+                      {log.targetType}
                     </span>
                   </div>
 
-                  <p className="mt-3 break-all text-[10px] font-medium text-[#85857e]">
-                    Customer ID: {log.targetId}
+                  <p className="mt-3 text-xs font-medium leading-6 text-[#555550]">
+                    {log.eventDescription}
                   </p>
+
+                  <div className="mt-4 border-t border-[#e5e5e0] pt-3">
+                    <p className="text-[10px] font-semibold text-[#85857e]">
+                      Target ID
+                    </p>
+
+                    <p className="mt-1 break-all font-mono text-[10px] text-[#555550]">
+                      {log.targetId}
+                    </p>
+                  </div>
+
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[9px] font-bold uppercase tracking-wider text-[#85857e]">
+                      {log.action}
+                    </span>
+
+                    <span className="text-[9px] font-semibold text-[#85857e]">
+                      {log.details
+                        ? "Event details available"
+                        : "No additional details"}
+                    </span>
+                  </div>
                 </div>
               </article>
             ))}
