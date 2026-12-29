@@ -85,6 +85,39 @@ const getAuditEventPresentation = (action: string, details: AuditDetails) => {
       };
     }
 
+    case "order.expired": {
+      const stockRestoration =
+        value.stockRestoration && typeof value.stockRestoration === "object"
+          ? (value.stockRestoration as Record<string, unknown>)
+          : null;
+
+      const restoredItems = Array.isArray(stockRestoration?.items)
+        ? stockRestoration.items.length
+        : 0;
+
+      const restoredUnits =
+        typeof stockRestoration?.totalUnits === "number"
+          ? stockRestoration.totalUnits
+          : 0;
+
+      const reservedUntil =
+        value.stockReservedUntil instanceof Date
+          ? value.stockReservedUntil.toISOString()
+          : typeof value.stockReservedUntil === "string"
+            ? value.stockReservedUntil
+            : null;
+
+      return {
+        eventTitle: "Order automatically expired and cancelled",
+        eventDescription:
+          `Order status changed from ${previousStatus} to ${newStatus} ` +
+          `because phone verification was not completed before the reservation expired. ` +
+          `Stock restoration: ${restoredUnits} units across ` +
+          `${restoredItems} product variants.` +
+          (reservedUntil ? ` Reservation expired at ${reservedUntil}.` : ""),
+      };
+    }
+
     default:
       return {
         eventTitle: "Administrative action",

@@ -4,6 +4,7 @@ import mongoose from "mongoose";
 import connectDatabase from "../config/database.js";
 import Order from "../models/Order.js";
 import Variant from "../models/Variant.js";
+import AdminAuditLog from "../models/AdminAuditLog.js";
 
 const POLL_INTERVAL_MS = 5000;
 const BATCH_SIZE = 25;
@@ -22,8 +23,8 @@ process.once("SIGTERM", () => {
 /**
  * Releases stock for an expired, unverified order.
  *
- * The order update and inventory restoration happen inside
- * one MongoDB transaction to prevent partial stock releases.
+ * Order cancellation, inventory restoration, and audit logging
+ * are committed together in one MongoDB transaction.
  */
 const releaseExpiredOrderStock = async (
   orderId: mongoose.Types.ObjectId,
@@ -36,8 +37,8 @@ const releaseExpiredOrderStock = async (
     await session.withTransaction(async () => {
       const now = new Date();
 
-      // Claim the order inside the transaction.
-      // Only one worker can successfully transition this order.
+      // Atomically claim the order.
+      // Only one worker can transition an eligible order.
       const order = await Order.findOneAndUpdate(
         {
           _id: orderId,
@@ -57,6 +58,7 @@ const releaseExpiredOrderStock = async (
         {
           new: true,
           session,
+          runValidators: true,
         },
       );
 
@@ -64,9 +66,18 @@ const releaseExpiredOrderStock = async (
         return;
       }
 
+      const restoredStockItems: Array<{
+        variantId: string;
+        sku: string;
+        productName: string;
+        quantity: number;
+      }> = [];
+
+      let totalRestoredUnits = 0;
+
       // Restore every reserved variant quantity.
       for (const item of order.items) {
-        const result = await Variant.updateOne(
+        const stockUpdate = await Variant.updateOne(
           {
             _id: item.variantId,
           },
@@ -80,12 +91,61 @@ const releaseExpiredOrderStock = async (
           },
         );
 
-        if (result.matchedCount !== 1) {
+        if (stockUpdate.matchedCount !== 1) {
           throw new Error(
-            `Unable to restore stock for variant ${item.variantId} in order ${order.orderNumber}.`,
+            `Unable to restore stock for variant ${item.variantId.toString()} in order ${order.orderNumber}.`,
           );
         }
+
+        restoredStockItems.push({
+          variantId: item.variantId.toString(),
+          sku: item.sku,
+          productName: item.productName,
+          quantity: item.quantity,
+        });
+
+        totalRestoredUnits += item.quantity;
       }
+
+      if (!Number.isSafeInteger(totalRestoredUnits)) {
+        throw new Error(
+          `Invalid restored stock quantity for order ${order.orderNumber}.`,
+        );
+      }
+
+      // Record the system-generated event in the same transaction.
+      await AdminAuditLog.create(
+        [
+          {
+            adminId: null,
+            action: "order.expired",
+            targetType: "order",
+            targetId: order._id,
+
+            details: {
+              previousStatus: "placed",
+              newStatus: "cancelled",
+
+              previousVerificationStatus: "pending",
+              newVerificationStatus: "failed",
+
+              cancellationReason: "verification_timeout",
+
+              expiredAt: now,
+              stockReservedUntil: order.stockReservedUntil,
+              stockReleasedAt: now,
+
+              stockRestoration: {
+                status: "completed",
+                itemCount: restoredStockItems.length,
+                totalUnits: totalRestoredUnits,
+                items: restoredStockItems,
+              },
+            },
+          },
+        ],
+        { session },
+      );
 
       released = true;
     });
@@ -121,7 +181,7 @@ const processExpiredOrders = async (): Promise<void> => {
 
       if (released) {
         console.info(
-          "Expired order stock released successfully:",
+          "Expired order stock released and audit recorded successfully:",
           order._id.toString(),
         );
       }

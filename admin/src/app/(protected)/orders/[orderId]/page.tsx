@@ -972,7 +972,7 @@ export default function OrderDetailsPage() {
 
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-[10px] font-semibold text-[#77776f]">
-                    {log.admin?.email ?? "System / unavailable"}
+                    {log.admin?.email ?? "System"}
                   </p>
                   <span className="rounded-md bg-[#f1f1ee] px-2 py-1 text-[9px] font-bold text-[#555550]">
                     {formatLabel(log.action)}

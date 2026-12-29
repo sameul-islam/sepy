@@ -5,7 +5,7 @@ const adminAuditLogSchema = new mongoose.Schema(
     adminId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
-      required: true,
+      default: null,
     },
 
     action: {
@@ -15,6 +15,7 @@ const adminAuditLogSchema = new mongoose.Schema(
         "customer.deleted",
         "order.verified",
         "order.cancelled",
+        "order.expired",
       ],
       required: true,
     },

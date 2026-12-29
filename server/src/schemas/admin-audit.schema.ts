@@ -23,6 +23,7 @@ export const adminAuditListQuerySchema = z
             "customer.deleted",
             "order.verified",
             "order.cancelled",
+            "order.expired",
           ])
           .optional(),
 

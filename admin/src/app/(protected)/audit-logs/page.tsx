@@ -64,6 +64,10 @@ const actionOptions = [
     label: "Order cancelled",
     value: "order.cancelled",
   },
+  {
+    label: "Order automatically expired",
+    value: "order.expired",
+  },
 ];
 
 const initialPagination: Pagination = {
@@ -310,7 +314,7 @@ export default function AuditLogsPage() {
 
                     <div className="min-w-0">
                       <p className="break-all text-xs font-bold">
-                        {log.admin?.email ?? "Admin account unavailable"}
+                        {log.admin?.email ?? "System"}
                       </p>
 
                       <p className="mt-1 text-[10px] font-semibold text-[#85857e]">

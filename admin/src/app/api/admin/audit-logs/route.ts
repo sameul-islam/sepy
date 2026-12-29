@@ -66,6 +66,7 @@ export async function GET(request: NextRequest) {
     "customer.deleted",
     "order.verified",
     "order.cancelled",
+    "order.expired",
   ]);
 
   if (action && !allowedActions.has(action)) {
