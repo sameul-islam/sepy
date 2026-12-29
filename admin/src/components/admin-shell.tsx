@@ -17,6 +17,7 @@ import {
   LuSettings2,
   LuMap,
   LuTruck,
+  LuShoppingBag,
 } from "react-icons/lu";
 import { MdArrowRight } from "react-icons/md";
 import { RiCloseLargeLine } from "react-icons/ri";
@@ -81,6 +82,11 @@ const activeNavigation = [
     label: "Store Settings",
     href: "/store-settings",
     icon: LuSettings2,
+  },
+  {
+    label: "Orders",
+    href: "/orders",
+    icon: LuShoppingBag,
   },
 ];
 
