@@ -85,7 +85,11 @@ function formatAction(action: string) {
   return action;
 }
 
-function formatCollectionName(value: string) {
+function formatCollectionName(value: unknown): string {
+  if (typeof value !== "string" || !value.trim()) {
+    return "Unknown collection";
+  }
+
   return value.replace(/([a-z])([A-Z])/g, "$1 $2");
 }
 

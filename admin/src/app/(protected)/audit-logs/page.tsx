@@ -8,7 +8,6 @@ import {
   LuChevronRight,
   LuShieldCheck,
   LuUser,
-  LuArrowRight,
   LuClock3,
 } from "react-icons/lu";
 
