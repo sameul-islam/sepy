@@ -3,6 +3,7 @@ import type {
   ApiResponse,
   Category,
   FeaturedProductsData,
+  GeographyArea,
   HomepageActivity,
   HomepageCategory,
   ProductDetail,
@@ -163,6 +164,36 @@ export async function getProductSearchSuggestions(
 
   return fetchApi<ProductSearchSuggestionsData>(
     `/products/search/suggestions?${searchParams.toString()}`,
+    signal,
+  );
+}
+
+export async function getDivisions(
+  signal?: AbortSignal,
+): Promise<GeographyArea[]> {
+  return fetchApi<GeographyArea[]>("/geography/divisions", signal);
+}
+
+export async function getDistricts(
+  parentCode: string,
+  signal?: AbortSignal,
+): Promise<GeographyArea[]> {
+  const searchParams = new URLSearchParams({ parentCode });
+
+  return fetchApi<GeographyArea[]>(
+    `/geography/districts?${searchParams.toString()}`,
+    signal,
+  );
+}
+
+export async function getDeliveryAreas(
+  parentCode: string,
+  signal?: AbortSignal,
+): Promise<GeographyArea[]> {
+  const searchParams = new URLSearchParams({ parentCode });
+
+  return fetchApi<GeographyArea[]>(
+    `/geography/areas?${searchParams.toString()}`,
     signal,
   );
 }

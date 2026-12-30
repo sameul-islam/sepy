@@ -16,7 +16,6 @@ import { getProductBySlug } from "@/lib/api";
 import type { ProductDetail, ProductVariant } from "@/lib/api-types";
 import { useCartStore } from "@/stores/cart-store";
 import { GrClose } from "react-icons/gr";
-import { FaOpencart } from "react-icons/fa6";
 import { AiOutlineMinus, AiOutlinePlus } from "react-icons/ai";
 
 type CartProduct = {

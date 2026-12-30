@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -16,24 +16,13 @@ import CheckoutSelect from "./CheckoutSelect";
 
 import type { CheckoutOption } from "./CheckoutSelect";
 
-import hierarchy from "@/data/bangladesh/hierarchy.json";
+import { getDivisions, getDistricts, getDeliveryAreas } from "@/lib/api";
 
-type LocationItem = {
-  id: string;
-  name: {
-    local: string;
-    en: string;
-    slug: string;
-  };
-  district?: LocationItem[];
-  upazila?: LocationItem[];
-};
+import type { GeographyArea } from "@/lib/api-types";
 
-const divisions = hierarchy.data as LocationItem[];
-
-function toOptions(items: LocationItem[]): CheckoutOption[] {
+function toOptions(items: GeographyArea[]): CheckoutOption[] {
   return items.map((item) => ({
-    value: item.id,
+    value: item.code,
     label: item.name.en,
     secondaryLabel: item.name.local,
   }));
@@ -44,19 +33,114 @@ export default function CheckoutForm() {
   const [districtId, setDistrictId] = useState("");
   const [upazilaId, setUpazilaId] = useState("");
 
-  const selectedDivision = divisions.find((item) => item.id === divisionId);
+  const [divisions, setDivisions] = useState<GeographyArea[]>([]);
+  const [districts, setDistricts] = useState<GeographyArea[]>([]);
+  const [upazilas, setUpazilas] = useState<GeographyArea[]>([]);
 
-  const districts = selectedDivision?.district ?? [];
+  const [divisionLoading, setDivisionLoading] = useState(true);
+  const [districtLoading, setDistrictLoading] = useState(false);
+  const [upazilaLoading, setUpazilaLoading] = useState(false);
 
-  const selectedDistrict = districts.find((item) => item.id === districtId);
+  const [divisionError, setDivisionError] = useState("");
+  const [districtError, setDistrictError] = useState("");
+  const [upazilaError, setUpazilaError] = useState("");
 
-  const upazilas = selectedDistrict?.upazila ?? [];
+  // Fetch divisions
+  useEffect(() => {
+    const controller = new AbortController();
 
-  const divisionOptions = useMemo(() => toOptions(divisions), []);
+    async function loadDivisions() {
+      try {
+        setDivisionError("");
 
-  const districtOptions = toOptions(districts);
+        const data = await getDivisions(controller.signal);
 
-  const upazilaOptions = toOptions(upazilas);
+        setDivisions(data);
+      } catch (error) {
+        if (controller.signal.aborted) return;
+
+        setDivisionError(
+          error instanceof Error ? error.message : "Unable to load divisions.",
+        );
+      } finally {
+        if (!controller.signal.aborted) {
+          setDivisionLoading(false);
+        }
+      }
+    }
+
+    void loadDivisions();
+
+    return () => controller.abort();
+  }, []);
+
+  // Fetch districts when division changes
+  useEffect(() => {
+    if (!divisionId) return;
+
+    const controller = new AbortController();
+
+    async function loadDistricts() {
+      try {
+        setDistrictError("");
+
+        const data = await getDistricts(divisionId, controller.signal);
+
+        setDistricts(data);
+      } catch (error) {
+        if (controller.signal.aborted) return;
+
+        setDistrictError(
+          error instanceof Error ? error.message : "Unable to load districts.",
+        );
+      } finally {
+        if (!controller.signal.aborted) {
+          setDistrictLoading(false);
+        }
+      }
+    }
+
+    void loadDistricts();
+
+    return () => controller.abort();
+  }, [divisionId]);
+
+  // Fetch upazilas when district changes
+  useEffect(() => {
+    if (!districtId) return;
+
+    const controller = new AbortController();
+
+    async function loadUpazilas() {
+      try {
+        setUpazilaError("");
+
+        const data = await getDeliveryAreas(districtId, controller.signal);
+
+        setUpazilas(data.filter((area) => area.level === "upazila"));
+      } catch (error) {
+        if (controller.signal.aborted) return;
+
+        setUpazilaError(
+          error instanceof Error ? error.message : "Unable to load upazilas.",
+        );
+      } finally {
+        if (!controller.signal.aborted) {
+          setUpazilaLoading(false);
+        }
+      }
+    }
+
+    void loadUpazilas();
+
+    return () => controller.abort();
+  }, [districtId]);
+
+  const divisionOptions = useMemo(() => toOptions(divisions), [divisions]);
+
+  const districtOptions = useMemo(() => toOptions(districts), [districts]);
+
+  const upazilaOptions = useMemo(() => toOptions(upazilas), [upazilas]);
 
   return (
     <section className="order-2 min-w-0 bg-white px-5 pb-12 pt-8 lg:order-1 lg:px-10 lg:py-12 ">
@@ -124,40 +208,88 @@ export default function CheckoutForm() {
 
             <div className="space-y-5">
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <CheckoutSelect
-                  placeholder="Choose division"
-                  value={divisionId}
-                  options={divisionOptions}
-                  onChange={(value) => {
-                    setDivisionId(value);
-                    setDistrictId("");
-                    setUpazilaId("");
-                  }}
-                />
+                <div>
+                  <CheckoutSelect
+                    placeholder={
+                      divisionLoading
+                        ? "Loading divisions..."
+                        : "Choose division"
+                    }
+                    value={divisionId}
+                    options={divisionOptions}
+                    onChange={(value) => {
+                      setDivisionId(value);
 
+                      setDistrictId("");
+                      setUpazilaId("");
+
+                      setDistricts([]);
+                      setUpazilas([]);
+
+                      setDistrictError("");
+                      setUpazilaError("");
+
+                      setDistrictLoading(true);
+                      setUpazilaLoading(false);
+                    }}
+                  />
+                  {divisionError && (
+                    <p className="mt-1 text-[11px] text-red-600">
+                      {divisionError}
+                    </p>
+                  )}
+                </div>
+
+                <div>
+                  <CheckoutSelect
+                    placeholder={
+                      !divisionId
+                        ? "Select division first"
+                        : districtLoading
+                          ? "Loading districts..."
+                          : "Choose district"
+                    }
+                    value={districtId}
+                    options={districtOptions}
+                    disabled={!divisionId}
+                    onChange={(value) => {
+                      setDistrictId(value);
+
+                      setUpazilaId("");
+                      setUpazilas([]);
+
+                      setUpazilaError("");
+
+                      setUpazilaLoading(true);
+                    }}
+                  />
+                  {districtError && (
+                    <p className="mt-1 text-[11px] text-red-600">
+                      {districtError}
+                    </p>
+                  )}
+                </div>
+              </div>
+              <div>
                 <CheckoutSelect
                   placeholder={
-                    divisionId ? "Choose district" : "Select division first"
+                    !districtId
+                      ? "Select district first"
+                      : upazilaLoading
+                        ? "Loading upazilas..."
+                        : "Choose upazila"
                   }
-                  value={districtId}
-                  options={districtOptions}
-                  disabled={!divisionId}
-                  onChange={(value) => {
-                    setDistrictId(value);
-                    setUpazilaId("");
-                  }}
+                  value={upazilaId}
+                  options={upazilaOptions}
+                  disabled={!districtId}
+                  onChange={setUpazilaId}
                 />
+                {upazilaError && (
+                  <p className="mt-1 text-[11px] text-red-600">
+                    {upazilaError}
+                  </p>
+                )}
               </div>
-
-              <CheckoutSelect
-                placeholder={
-                  districtId ? "Choose upazila" : "Select district first"
-                }
-                value={upazilaId}
-                options={upazilaOptions}
-                disabled={!districtId}
-                onChange={setUpazilaId}
-              />
 
               <label className="block">
                 <span className="pb-1.5 block text-[13px] font-bold text-[#3d3d3a]">

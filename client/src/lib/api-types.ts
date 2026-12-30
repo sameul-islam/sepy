@@ -145,3 +145,21 @@ export type ProductSearchSuggestion = {
 export type ProductSearchSuggestionsData = {
   suggestions: ProductSearchSuggestion[];
 };
+
+export type GeographyArea = {
+  _id: string;
+  code: string;
+  level:
+    | "division"
+    | "district"
+    | "upazila"
+    | "city_corporation"
+    | "metro_thana";
+  parentCode: string | null;
+  name: {
+    local: string;
+    en: string;
+  };
+  slug: string;
+  sortOrder: number;
+};
