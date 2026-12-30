@@ -65,7 +65,12 @@ export const createShippingQuote = async (input: CreateShippingQuoteInput) => {
 
   const zone = await ShippingZone.findOne({
     isActive: true,
-    "coverage.areaCode": areaCode,
+    coverage: {
+      $elemMatch: {
+        areaCode,
+        areaType: area.level,
+      },
+    },
   }).lean();
 
   if (!zone) {
