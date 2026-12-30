@@ -16,6 +16,8 @@ import CheckoutSelect from "./CheckoutSelect";
 
 import type { CheckoutOption } from "./CheckoutSelect";
 
+import { useCustomerAuth } from "@/context/customer-auth-context";
+
 import { getDivisions, getDistricts, getDeliveryAreas } from "@/lib/api";
 
 import type { GeographyArea } from "@/lib/api-types";
@@ -29,6 +31,10 @@ function toOptions(items: GeographyArea[]): CheckoutOption[] {
 }
 
 export default function CheckoutForm() {
+  const { customer, status, isAuthenticated } = useCustomerAuth();
+
+  const [fullName, setFullName] = useState("");
+
   const [divisionId, setDivisionId] = useState("");
   const [districtId, setDistrictId] = useState("");
   const [upazilaId, setUpazilaId] = useState("");
@@ -185,6 +191,11 @@ export default function CheckoutForm() {
                 name="fullName"
                 placeholder="Enter your full name"
                 autoComplete="name"
+                value={
+                  fullName || (isAuthenticated ? (customer?.name ?? "") : "")
+                }
+                onChange={setFullName}
+                disabled={status === "loading"}
               />
 
               <FormField
@@ -194,8 +205,31 @@ export default function CheckoutForm() {
                 placeholder="Phone Number"
                 autoComplete="tel"
                 inputMode="tel"
+                disabled={status === "loading"}
               />
             </div>
+
+            {status === "loading" && (
+              <p className="mt-2 text-[10px] font-medium text-[#77776f]">
+                Checking your account...
+              </p>
+            )}
+
+            {isAuthenticated && customer && (
+              <div className="mt-3 border border-[#e8e8e2] bg-[#fafaf8] px-3 py-2.5">
+                <p className="text-[10px] font-semibold text-[#696960]">
+                  Signed in as
+                </p>
+
+                <p className="mt-1 text-[12px] font-bold text-[#252520]">
+                  {customer.email}
+                </p>
+
+                <p className="mt-1 text-[10px] font-medium text-[#77776f]">
+                  Your account email will be used for this order.
+                </p>
+              </div>
+            )}
           </section>
 
           <section>
