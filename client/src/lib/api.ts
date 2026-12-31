@@ -9,6 +9,8 @@ import type {
   ProductDetail,
   ProductListData,
   ProductSearchSuggestionsData,
+  CreateShippingQuoteInput,
+  ShippingQuote,
 } from "./api-types";
 
 const API_BASE_URL =
@@ -24,12 +26,18 @@ export class ApiError extends Error {
   }
 }
 
-async function fetchApi<T>(path: string, signal?: AbortSignal): Promise<T> {
+async function fetchApi<T>(
+  path: string,
+  signal?: AbortSignal,
+  init?: RequestInit,
+): Promise<T> {
   const response = await fetch(`${API_BASE_URL}${path}`, {
+    ...init,
     cache: "no-store",
     signal,
     headers: {
       Accept: "application/json",
+      ...init?.headers,
     },
   });
 
@@ -196,4 +204,17 @@ export async function getDeliveryAreas(
     `/geography/areas?${searchParams.toString()}`,
     signal,
   );
+}
+
+export async function createShippingQuote(
+  input: CreateShippingQuoteInput,
+  signal?: AbortSignal,
+): Promise<ShippingQuote> {
+  return fetchApi<ShippingQuote>("/shipping/quote", signal, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(input),
+  });
 }

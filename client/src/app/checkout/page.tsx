@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import Image from "next/image";
 import Link from "next/link";
 
 import { getProductBySlug } from "@/lib/api";
+import type { ShippingQuote } from "@/lib/api-types";
 import { useCartStore } from "@/stores/cart-store";
 
 import type { CheckoutProduct } from "@/components/checkout/checkout-types";
@@ -25,6 +26,29 @@ export default function CheckoutPage() {
   const hasHydrated = useCartStore((state) => state.hasHydrated);
 
   const [products, setProducts] = useState<CheckoutProduct[]>([]);
+  const [shippingState, setShippingState] = useState<{
+    quote: ShippingQuote | null;
+    loading: boolean;
+    error: string;
+    areaSelected: boolean;
+  }>({
+    quote: null,
+    loading: false,
+    error: "",
+    areaSelected: false,
+  });
+
+  const handleQuoteChange = useCallback(
+    (state: {
+      quote: ShippingQuote | null;
+      loading: boolean;
+      error: string;
+      areaSelected: boolean;
+    }) => {
+      setShippingState(state);
+    },
+    [],
+  );
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
 
@@ -172,9 +196,16 @@ export default function CheckoutPage() {
         </div>
       </header>
       <div className="mx-auto grid min-h-dvh w-full grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(390px,0.85fr)]">
-        <OrderSummary products={products} subtotal={subtotal} />
+        <OrderSummary
+          products={products}
+          subtotal={shippingState.quote?.itemSubtotal ?? subtotal}
+          shippingQuote={shippingState.quote}
+          quoteLoading={shippingState.loading}
+          quoteError={shippingState.error}
+          deliveryAreaSelected={shippingState.areaSelected}
+        />
 
-        <CheckoutForm />
+        <CheckoutForm products={products} onQuoteChange={handleQuoteChange} />
       </div>
     </main>
   );

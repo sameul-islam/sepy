@@ -7,18 +7,32 @@ import { MdAdd, MdLockOutline, MdRemove } from "react-icons/md";
 import type { CheckoutProduct } from "./checkout-types";
 import { formatPrice } from "./checkout-utils";
 
+import type { ShippingQuote } from "@/lib/api-types";
+
 type OrderSummaryProps = {
   products: CheckoutProduct[];
   subtotal: number;
+  shippingQuote: ShippingQuote | null;
+  quoteLoading: boolean;
+  quoteError: string;
+  deliveryAreaSelected: boolean;
 };
 
 export default function OrderSummary({
   products,
   subtotal,
+  shippingQuote,
+  quoteLoading,
+  quoteError,
+  deliveryAreaSelected,
 }: OrderSummaryProps) {
   const [expanded, setExpanded] = useState(false);
 
   const itemCount = products.reduce((total, item) => total + item.quantity, 0);
+
+  const grandTotal = shippingQuote
+    ? subtotal + shippingQuote.shippingCharge
+    : subtotal;
 
   return (
     <aside className="order-1 min-w-0 bg-[#F5F5F4] px-5 py-5 lg:order-2 lg:min-h-screen lg:px-10 lg:py-12">
@@ -174,8 +188,19 @@ export default function OrderSummary({
                   <span className="text-text-secondary font-bold">
                     Delivery Charge
                   </span>
+
                   <span className="text-right text-[11px] font-semibold">
-                    To be confirmed
+                    {quoteLoading
+                      ? "Calculating..."
+                      : shippingQuote
+                        ? shippingQuote.freeShippingApplied
+                          ? "Free"
+                          : formatPrice(shippingQuote.shippingCharge)
+                        : quoteError
+                          ? "Unavailable"
+                          : deliveryAreaSelected
+                            ? "Unable to calculate"
+                            : "Select delivery area"}
                   </span>
                 </div>
 
@@ -183,13 +208,17 @@ export default function OrderSummary({
                   <span className="text-[15px] font-bold text-text-primary">
                     Total
                   </span>
+
                   <span className="text-[18px] font-semibold tabular-nums text-text-primary">
-                    {formatPrice(subtotal)}
-                    <span className="ml-1 text-[10px] font-semibold text-text-secondary">
-                      + delivery
-                    </span>
+                    {formatPrice(grandTotal)}
                   </span>
                 </div>
+
+                {quoteError && (
+                  <p className="text-[10px] leading-relaxed font-medium text-red-600">
+                    {quoteError}
+                  </p>
+                )}
               </div>
 
               <div className="mt-6 flex items-center justify-center gap-2 border-t border-[#deded8] pt-4">

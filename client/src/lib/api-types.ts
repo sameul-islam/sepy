@@ -163,3 +163,31 @@ export type GeographyArea = {
   slug: string;
   sortOrder: number;
 };
+
+export type ShippingQuote = {
+  available: true;
+  area: {
+    code: string;
+    name: {
+      local: string;
+      en: string;
+    };
+    level: "upazila" | "city_corporation" | "metro_thana";
+  };
+  zone: {
+    name: string;
+  };
+  itemSubtotal: number;
+  totalWeightGrams: number;
+  shippingCharge: number;
+  freeShippingApplied: boolean;
+  currency: string;
+};
+
+export type CreateShippingQuoteInput = {
+  areaCode: string;
+  items: {
+    variantId: string;
+    quantity: number;
+  }[];
+};

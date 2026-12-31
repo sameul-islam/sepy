@@ -18,9 +18,16 @@ import type { CheckoutOption } from "./CheckoutSelect";
 
 import { useCustomerAuth } from "@/context/customer-auth-context";
 
-import { getDivisions, getDistricts, getDeliveryAreas } from "@/lib/api";
+import {
+  createShippingQuote,
+  getDivisions,
+  getDistricts,
+  getDeliveryAreas,
+} from "@/lib/api";
 
-import type { GeographyArea } from "@/lib/api-types";
+import type { GeographyArea, ShippingQuote } from "@/lib/api-types";
+
+import type { CheckoutProduct } from "./checkout-types";
 
 function toOptions(items: GeographyArea[]): CheckoutOption[] {
   return items.map((item) => ({
@@ -30,7 +37,20 @@ function toOptions(items: GeographyArea[]): CheckoutOption[] {
   }));
 }
 
-export default function CheckoutForm() {
+type CheckoutFormProps = {
+  products: CheckoutProduct[];
+  onQuoteChange: (state: {
+    quote: ShippingQuote | null;
+    loading: boolean;
+    error: string;
+    areaSelected: boolean;
+  }) => void;
+};
+
+export default function CheckoutForm({
+  products,
+  onQuoteChange,
+}: CheckoutFormProps) {
   const { customer, status, isAuthenticated } = useCustomerAuth();
 
   const [fullName, setFullName] = useState("");
@@ -38,6 +58,13 @@ export default function CheckoutForm() {
   const [divisionId, setDivisionId] = useState("");
   const [districtId, setDistrictId] = useState("");
   const [upazilaId, setUpazilaId] = useState("");
+
+  const [quoteState, setQuoteState] = useState<{
+    key: string;
+    status: "loading" | "success" | "error";
+    data?: ShippingQuote;
+    message?: string;
+  } | null>(null);
 
   const [divisions, setDivisions] = useState<GeographyArea[]>([]);
   const [districts, setDistricts] = useState<GeographyArea[]>([]);
@@ -147,6 +174,94 @@ export default function CheckoutForm() {
   const districtOptions = useMemo(() => toOptions(districts), [districts]);
 
   const upazilaOptions = useMemo(() => toOptions(upazilas), [upazilas]);
+
+  const quoteItems = useMemo(
+    () =>
+      products.map((item) => ({
+        variantId: item.variant._id,
+        quantity: item.quantity,
+      })),
+    [products],
+  );
+
+  const quoteKey = useMemo(
+    () =>
+      upazilaId
+        ? JSON.stringify({
+            areaCode: upazilaId,
+            items: quoteItems,
+          })
+        : "",
+    [upazilaId, quoteItems],
+  );
+
+  useEffect(() => {
+    if (!upazilaId || quoteItems.length === 0) {
+      return;
+    }
+
+    const controller = new AbortController();
+
+    const timeoutId = window.setTimeout(() => {
+      setQuoteState({
+        key: quoteKey,
+        status: "loading",
+      });
+
+      void createShippingQuote(
+        {
+          areaCode: upazilaId,
+          items: quoteItems,
+        },
+        controller.signal,
+      )
+        .then((data) => {
+          if (controller.signal.aborted) return;
+
+          setQuoteState({
+            key: quoteKey,
+            status: "success",
+            data,
+          });
+        })
+        .catch((error) => {
+          if (controller.signal.aborted) return;
+
+          setQuoteState({
+            key: quoteKey,
+            status: "error",
+            message:
+              error instanceof Error
+                ? error.message
+                : "Unable to calculate delivery charge.",
+          });
+        });
+    }, 300);
+
+    return () => {
+      window.clearTimeout(timeoutId);
+      controller.abort();
+    };
+  }, [upazilaId, quoteItems, quoteKey]);
+
+  const activeQuoteState = quoteState?.key === quoteKey ? quoteState : null;
+
+  const shippingQuote =
+    activeQuoteState?.status === "success"
+      ? (activeQuoteState.data ?? null)
+      : null;
+
+  useEffect(() => {
+    onQuoteChange({
+      quote: shippingQuote,
+      loading: activeQuoteState?.status === "loading",
+      error:
+        activeQuoteState?.status === "error"
+          ? (activeQuoteState.message ?? "Unable to calculate delivery charge.")
+          : "",
+      areaSelected: Boolean(upazilaId),
+    });
+  }, [shippingQuote, activeQuoteState, upazilaId, onQuoteChange]);
 
   return (
     <section className="order-2 min-w-0 bg-white px-5 pb-12 pt-8 lg:order-1 lg:px-10 lg:py-12 ">
